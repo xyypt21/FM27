@@ -48,17 +48,17 @@ crates/fm27-growth-model/   纯规则：增长、年龄、ACA/APA、阵型、出
 crates/fm27-game-read/      只读的游戏读取层
 crates/fm27-growth-gui/     增长窗口
 crates/fm27-squad-gui/      阵容窗口
-docs/growth/                规则、使用、构建与实现说明
+docs/                       规则、使用、构建与实现说明
 .github/workflows/          growth-release.yml
 ```
 
 ## 文档
 
-- [增长规则](docs/growth/rules.md)
-- [阵容规则](docs/growth/squad.md)
-- [使用说明](docs/growth/usage.md)
-- [构建与发布](docs/growth/build.md)
-- [实现说明](docs/growth/implementation.md)
+- [增长规则](docs/rules.md)
+- [阵容规则](docs/squad.md)
+- [使用说明](docs/usage.md)
+- [构建与发布](docs/build.md)
+- [实现说明](docs/implementation.md)
 
 ## 升级上游
 

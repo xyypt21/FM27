@@ -12,7 +12,7 @@
 | 新 crate | `crates/fm27-squad-gui`：阵容窗口、定时读取线程 |
 | 工作区配置 | 根 `Cargo.toml` 定义 workspace、上游 git 依赖、`eframe`、`[profile.dev]` |
 | 发布 | `growth-release.yml` 构建并发布两个 growth exe |
-| 文档 | 本仓库 `README.md` 与 `docs/growth/` |
+| 文档 | 本仓库 `README.md` 与 `docs/` |
 | 依赖锁 | `Cargo.lock` 固定上游 git revision 与全部依赖 |
 
 ## 文件清单
@@ -24,7 +24,8 @@ crates/fm27-growth-model/                 规则层：settings / date / squad
 crates/fm27-game-read/                    读取层：lib / pointer / player
 crates/fm27-growth-gui/                   增长窗口：growth / main / worker
 crates/fm27-squad-gui/                    阵容窗口：main / worker
-README.md / docs/growth/*                 文档
+crates/*/src/*/tests.rs                    各模块的单元测试，与实现分开存放
+README.md / docs/*                       文档
 ```
 
 ## 共享规则 crate：`crates/fm27-growth-model`
@@ -210,9 +211,9 @@ incremental = true
 
 只有 `growth-release.yml`。`growth-v*` 标签或手动运行时依次执行 `fmt`、`clippy`、`test`、release 构建；标签运行还会打包 zip、创建 draft Release，手动运行只上传 artifact。详见[构建与发布](build.md)。
 
-### `README.md` 与 `docs/growth/`
+### `README.md` 与 `docs/`
 
-README 说明两个窗口、上游 git 依赖、启动与构建方式；规则、使用、构建发布、本文件放在 `docs/growth/`。
+README 说明两个窗口、上游 git 依赖、启动与构建方式；规则、使用、构建发布、本文件放在 `docs/`。
 
 ## 没有改什么
 
