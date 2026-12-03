@@ -44,7 +44,7 @@ pub(crate) fn read_player(
         return None;
     }
     let class = process.read_u64(object).ok()?;
-    let shift = *shifts.entry(class).or_insert_with(|| person_shift(process, p, object));
+    let shift = *shifts.entry(class).or_insert_with(|| person_shift(process, p, c, object));
     let at = |offset: u64| object + p.at(offset, shift);
     let uid = process.read_u32(at(p.uid)).ok().filter(|&uid| uid != 0)?;
     let u16_at =
@@ -114,11 +114,12 @@ fn display_name(
         .unwrap_or_else(|| format!("UID {uid}"))
 }
 
-/// 根据姓名读取结果判断该对象的人员区块偏移量。
-fn person_shift(process: &Process, p: &PlayerLayout, object: u64) -> u64 {
+/// 判断该对象的人员区块偏移：给每个候选打分，取得分最高的一个。
+/// 分数相同时保留较小的偏移，普通球员因此优先。
+fn person_shift(process: &Process, p: &PlayerLayout, c: &ContractLayout, object: u64) -> u64 {
     let mut best = (0, 0);
     for &shift in &p.person_block_shifts {
-        let score = name_score(process, p, object, shift);
+        let score = shift_score(process, p, c, object, shift);
         if score > best.0 {
             best = (score, shift);
         }
@@ -126,7 +127,42 @@ fn person_shift(process: &Process, p: &PlayerLayout, object: u64) -> u64 {
     best.1
 }
 
-/// 在 `shift` 下能读出多少个姓名片段（完整姓名、名、姓）；UID 未设置时返回 0。
+/// 某个候选偏移的可信度，0 表示基本可以排除。
+///
+/// 只有随人员区块移动的字段参与判断，因此不同候选会得到不同结果：
+///
+/// - 合同必须指回本对象的身份区块，这是最强判据：偏移读对时两个独立字段必然吻合；
+/// - 生日必须是真实日期：一年中的第 1..=366 天，年份在合理范围内；
+/// - 姓名片段只是辅助，不能单独决定结果。
+fn shift_score(process: &Process, p: &PlayerLayout, c: &ContractLayout, object: u64, shift: u64) -> u32 {
+    let at = |offset: u64| object + p.at(offset, shift);
+    if !process.read_u32(at(p.uid)).is_ok_and(|uid| uid != 0) {
+        return 0;
+    }
+    let mut score = 1;
+
+    // 合同保存着身份区块的起始地址；读对偏移时它必须等于 object + identity + shift。
+    if let Ok(contract) = process.read_u64(at(p.contract))
+        && is_user_pointer(contract)
+        && process.read_u64(contract + c.owner).is_ok_and(|owner| owner == object + p.identity() + shift)
+    {
+        score += 8;
+    }
+
+    // 生日是真实日期时加分：读错偏移通常得到 0、越界的日或荒唐的年份。
+    if let Ok(bytes) = process.read_bytes(at(p.date_of_birth), 4) {
+        let day = u16::from_le_bytes([bytes[0], bytes[1]]);
+        let year = u16::from_le_bytes([bytes[2], bytes[3]]);
+        if (1..=366).contains(&day) && (1900..=2100).contains(&year) {
+            score += 4;
+        }
+    }
+
+    score + name_score(process, p, object, shift)
+}
+
+/// 在 `shift` 下能读出多少个像名字的姓名片段（完整姓名、名、姓）；UID 未设置时返回 0。
+/// 单独看它并不可靠，只作为 [`shift_score`] 的辅助信号。
 fn name_score(process: &Process, p: &PlayerLayout, object: u64, shift: u64) -> u32 {
     if !process.read_u32(object + p.at(p.uid, shift)).is_ok_and(|uid| uid != 0) {
         return 0;
