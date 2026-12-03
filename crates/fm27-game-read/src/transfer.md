@@ -69,35 +69,63 @@ profile.training_manager - 0x9C8
 
 报价列表里绝大多数还没同意。若对每条报价都做 RTTI 类名查找，整个插件要多花很多秒，所以先按状态过滤，再检查类名。
 
-## 例子
+## 内存示例
 
-列出所有已同意、尚未执行的转会：
+转会经理与报价列表（地址为示例）：
 
-```rust
-use fmlibre_core::Session;
-use fm27_game_read::GameRead;
-
-fn print_moves(session: &Session) -> Result<(), String> {
-    for moved in session.agreed_moves()? {
-        let kind = if moved.loan { "loan" } else { "transfer" };
-        println!(
-            "{}: {:#x} -> {:#x} on {:?} ({kind})",
-            moved.name, moved.seller_team, moved.buyer_team, moved.move_day
-        );
-    }
-    Ok(())
-}
+```text
+转会经理 0x0000_01F2_1A2B_8000
+  +0x20  offers begin     0x0000_01F2_1A2C_0000   (报价指针数组)
+  +0x28  offers end       0x0000_01F2_1A2C_1000
+  +0x30  offers capacity  0x0000_01F2_1A2C_1000
 ```
 
-只关心加入我方球队的转会：
+数组里每个元素指向一条报价对象：
 
-```rust
-let ours = [team_a, team_b];
-for moved in session.agreed_moves()? {
-    if ours.contains(&moved.buyer_team) {
-        println!("{} joins on {:?}", moved.name, moved.move_day);
-    }
-}
+```text
+[0x0000_01F2_1A2C_0000] → 报价 0x0000_01F2_1A2C_0800
+```
+
+一条已同意的报价：
+
+```text
+报价 0x0000_01F2_1A2C_0800
+  +0x8D  u8   state       0x13                      (19, 已同意)
+  +0x86  u8   kind        0x02                      (2 转会, 1 租借)
+  +0x38  u64  person      0x0000_01F2_1A2C_1288     (球员身份区块)
+  +0x40  u64  buyer       0x0000_01F2_1A2B_5000     (加入的球队)
+  +0x50  u64  seller      0x0000_01F2_1A2C_3000     (雇用的球队)
+  +0x7C  u32  move_day    0x07EB_00B6               (2027 年第 182 天)
+```
+
+`move_day` 的拆法：
+
+```text
+0x07EB_00B6
+  & 0xFFFF  = 0x00B6 = 182   → 一年中的第几天
+  >> 16     = 0x07EB = 2027  → 年份
+```
+
+球员对象不在报价里直接给出，而是身份区块：
+
+```text
+person            = 0x0000_01F2_1A2C_1288
+identity 偏移     = 0x288
+球员对象          = 0x0000_01F2_1A2C_1000
+```
+
+过滤规则在这个例子里表现为：
+
+- `state != 0x13` → 跳过；
+- `move_day <= 今天` → 跳过；
+- 同一 UID 有多条报价 → 只留 `move_day` 最晚的。
+
+## 租借
+
+`kind == 0x01` 时标记为租借：
+
+```text
+  +0x86  u8   kind        0x01   → loan = true
 ```
 
 ## 相关文件

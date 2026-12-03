@@ -71,48 +71,74 @@ loan_listed     = listing & 2 != 0;
 
 `natural_positions` 只保留评分不低于 `PLAYABLE_RATING` 的位置，按评分降序；同分时保持 `POSITIONS` 中的顺序。
 
-## 例子
+## 内存示例
 
-在 crate 内部，从对象地址读取一名球员：
+一个球员对象（地址和值都是示例）：
 
-```rust
-use std::collections::HashMap;
-
-let mut shifts = HashMap::new();
-let player = player::read_player(
-    &session.process,
-    &session.layout.player,
-    &session.layout.contract,
-    object,
-    &mut shifts,
-)
-.ok_or("the object is not a player")?;
-
-println!(
-    "{}  CA {}  PA {}  positions {:?}",
-    player.name, player.current_ability, player.potential_ability, player.positions
-);
+```text
+球员 0x0000_01F2_1A2B_7000
+  +0x294  u32  uid                0x03A3_0B96
+  +0x264  u16  current_ability    0x00B4                (180)
+  +0x266  i16  potential_ability  0x00B4                (180)
+  +0x310  u16  day_of_year        0x00B6                (182)
+  +0x312  u16  year               0x07EB                (2027)
+  +0x2C8  u64  full_name          0x0000_01F2_1A2B_7100 → "Harry Kane"
+  +0x2D8  u64  first_name         0x0000_01F2_1A2B_7120
+  +0x2E0  u64  last_name          0x0000_01F2_1A2B_7140
+  +0x2E8  u64  common_name        0x0000_0000_0000_0000  (无常用名)
+  +0x150  u8×15 positions         [1, 1, 1, 16, 1, 2, 1, 17, 1, 2, 20, 2, 20, 1, 1]
+  +0x330  u64  contract           0x0000_01F2_1A2B_7200
+  +0x130  u64  team               0x0000_01F2_1A2B_5000
 ```
 
-判断一名球员是否已被挂牌或列入租借名单：
+`positions` 的 15 个字节依次对应：
 
-```rust
-if player.transfer_listed {
-    println!("{} is on the transfer list", player.name);
-}
-if player.loan_listed {
-    println!("{} is on the loan list", player.name);
-}
+```text
+GK SW DL DC DR DM ML MC MR AML AMC AMR ST WBL WBR
+ 1  1  1  16 1  2  1  17 1  2   20  2   20 1   1
 ```
 
-判断他是否被租借到其他俱乐部：
+`PLAYABLE_RATING = 15`，所以只保留评分不低于 15 的位置，按评分从高到低：
+`AMC`、`ST`（同为 20，按 `POSITIONS` 顺序）、`MC`、`DC`。
 
-```rust
-if let (Some(team), Some(employer)) = (player.team, player.employer_team)
-    && team != employer
-{
-    println!("{} is on loan from {employer:#x}", player.name);
-}
+### 偏移在内存里怎么用
+
+普通球员的字段从 `person_block = 0x288` 起按原偏移读取：
+
+```text
+uid 在 +0x294
+```
+
+球员兼教练的对象前面多一个 0xF8 的区块，所有人员区块字段整体后移：
+
+```text
+uid 在 0x294 + 0xF8 = +0x38C
+```
+
+`person_shift` 用姓名片段给 `[0x0, 0xF8]` 打分，选出能读出最多有效姓名的那个。
+
+### 合同对象
+
+```text
+合同 0x0000_01F2_1A2B_7200
+  +0x10  u64  team      0x0000_01F2_1A2B_5000   (雇主球队)
+  +0x57  u8   listing   0x03
+```
+
+`listing` 的位：
+
+```text
+0x01 → transfer_listed = true
+0x02 → loan_listed     = true
+0x03 → 两者都是
+```
+
+判断租借在外：
+
+```text
+team          = 0x0000_01F2_1A2B_5000   (目前效力的球队)
+employer_team = 0x0000_01F2_1A2C_3000   (合同所属球队)
+team != employer_team → 租借在外
 ```
 
 ## 相关文件

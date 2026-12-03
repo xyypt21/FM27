@@ -60,40 +60,33 @@ const MOST_TEAMS: u64 = 16;
 - 球队的 `club` 字段必须指回所属俱乐部；
 - 关联球队必须属于另一个有效俱乐部，并且被对方球队列表收录。
 
-## 例子
+## 内存示例
 
-读取一个俱乐部的球队和关联球队：
+一个俱乐部对象（地址为示例）：
 
-```rust
-use fmlibre_core::Session;
-use fm27_game_read::{ClubIdentity, GameRead};
-
-fn show_club(session: &Session, club: &ClubIdentity) -> Result<(), String> {
-    let teams = session.team_objects_at(club.address, club.uid)?;
-    let linked = session.linked_team_addresses(club.address);
-
-    println!("{} (UID {})", club.name, club.uid);
-    println!("  teams:  {}", teams.len());
-    println!("  linked: {}", linked.len());
-    Ok(())
-}
+```text
+俱乐部 0x0000_01F2_1A2B_3000
+  +0x0C  u32  uid                  0x0000_02D8            (728)
+  +0xC0  u64  name                 0x0000_01F2_1A2B_5100 → "Tottenham Hotspur"
+  +0x18  u64  teams begin          0x0000_01F2_1A2B_4100
+  +0x20  u64  teams end            0x0000_01F2_1A2B_4108
+  +0x28  u64  teams capacity       0x0000_01F2_1A2B_4110
+  +0x30  u64  linked_teams begin   0x0000_0000_0000_0000 (无)
+  +0x38  u64  linked_teams end     0x0000_0000_0000_0000
+  +0x40  u64  linked_teams capacity 0x0000_0000_0000_0000
+  +0xB9  u8   women                0x00                  (男足俱乐部)
 ```
 
-直接按地址读取俱乐部，不经过总表：
+`teams` 的三个指针直接位于俱乐部对象内；`0x…4100` 起才是球队指针数组：
 
-```rust
-if let Some(club) = session.club_at(address) {
-    println!("{} (UID {})", club.name, club.uid);
-}
+```text
+[0x0000_01F2_1A2B_4100] → 0x0000_01F2_1A2B_5000  球队
+   +0x30  club = 0x0000_01F2_1A2B_3000   ← 必须等于俱乐部地址
 ```
 
-读取人类经理的俱乐部：
+若 `teams` 的 `begin == end`，说明俱乐部没有球队，结果为 `Ok(vec![])`。
 
-```rust
-for club in session.human_clubs()? {
-    println!("{} at {:#x}", club.name, club.address);
-}
-```
+关联球队的检查更严格：`linked_teams` 里的每个球队，其 `+0x30 club` 必须是另一个有效俱乐部，而且那家俱乐部的 `teams` 列表也要收录这支球队。
 
 ## 相关文件
 

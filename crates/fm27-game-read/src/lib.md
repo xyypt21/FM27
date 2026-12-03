@@ -64,31 +64,32 @@ fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, String> {
 
 整个 crate 只在 Windows 和 macOS 上编译。
 
-## 例子
+## 内存示例
 
-连接游戏，列出人类经理的俱乐部和球员：
+一次完整读取在内存里走过的链条（地址和值都是示例，实际取决于本次进程）：
 
-```rust
-use fm27_game_read::{GameRead, connect, date_text};
-
-fn list_players() -> Result<(), String> {
-    let session = connect()?;
-
-    for club in session.human_clubs()? {
-        for team in session.team_objects_at(club.address, club.uid)? {
-            let players = session.team_players(team)?;
-            println!("{}: {} players", club.name, players.len());
-        }
-    }
-
-    if let Some(date) = session.game_date() {
-        println!("in-game date: {}", date_text(date));
-    }
-    Ok(())
-}
+```text
+game_plugin.dll 基址              0x0000_07FF_2A00_0000
+  + training_manager RVA          0x0000_0000_0012_3456
+  └─ 训练经理                    0x0000_01F2_1A2B_0000
+       +0x40 managers begin       0x0000_01F2_1A2B_1000
+       +0x48 managers end         0x0000_01F2_1A2B_1010   → 2 名人类经理
+         [0x…1000] → 经理         0x0000_01F2_1A2B_2000
+             +0x78 club → 俱乐部   0x0000_01F2_1A2B_3000
+                 +0x0C uid        0x0000_02D8            (728, Tottenham Hotspur)
+                 +0xC0 name →     "Tottenham Hotspur"
+                 +0x18 teams begin     0x0000_01F2_1A2B_4100
+                 +0x20 teams end       0x0000_01F2_1A2B_4108
+                 +0x28 teams capacity  0x0000_01F2_1A2B_4110
+                       [0x…4100] → 球队 0x0000_01F2_1A2B_5000
+                           +0x30 club = 0x0000_01F2_1A2B_3000  ← 必须指回
+                           +0x38 players begin     0x0000_01F2_1A2B_6100
+                           +0x40 players end       0x0000_01F2_1A2B_61C8  → 25 名球员
+                           +0x48 players capacity  0x0000_01F2_1A2B_61C8
+                                 [0x…6100] → 球员 0x0000_01F2_1A2B_7000
 ```
 
-只用 `GameRead` 的方法，不接触 `Process` 或偏移。
+每一步都只读指针指向的对象，不扫描俱乐部数组或球员总表。
 
 ## 相关文件
 

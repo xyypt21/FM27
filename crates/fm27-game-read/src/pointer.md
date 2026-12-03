@@ -53,32 +53,62 @@ pub(crate) const LONGEST_LIST: u64 = 2_000;
 
 游戏自身的列表远小于这个值，超限说明地址不是列表。
 
-## 例子
+## 内存示例
 
-在 crate 内部读取球队的球员列表：
+一个合法的列表头（地址为示例）：
 
-```rust
-let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)? else {
-    return Ok(Vec::new());
-};
-
-println!("{} players", list.len());
-for object in list.elements(&session.process)? {
-    println!("player object at {object:#x}");
-}
+```text
+列表头 0x0000_01F2_1A2B_6000
+  +0x00  begin     0x0000_01F2_1A2B_6100
+  +0x08  end       0x0000_01F2_1A2B_61C8
+  +0x10  capacity  0x0000_01F2_1A2B_61C8
 ```
 
-指定更小的上限，用于报价列表这类可能很大的容器：
+逐条检查：
 
-```rust
-const MOST_OFFERS: u64 = 200_000;
-
-let Some(offers) = PointerList::read_up_to(&session.process, manager + t.offers, MOST_OFFERS)? else {
-    return Ok(Vec::new());
-};
+```text
+is_user_pointer(0x…6100)                         ✓
+0x6100 <= 0x61C8 <= 0x61C8                       ✓
+0x61C8 − 0x6100 = 0xC8 = 200，是 8 的倍数          ✓
+0x61C8 − 0x6100 = 200 <= 8 × 2000                ✓
 ```
 
-头部不合法时返回 `None`，调用方应当把它当作“没有列表”，而不是错误地址继续读取。
+长度：
+
+```text
+len = (0x61C8 − 0x6100) / 8 = 200 / 8 = 25
+```
+
+指针区：
+
+```text
+0x0000_01F2_1A2B_6100  → 0x0000_01F2_1A2B_7000
+0x0000_01F2_1A2B_6108  → 0x0000_01F2_1A2B_7040
+...
+0x0000_01F2_1A2B_61C0  → 0x0000_01F2_1A2B_7F00
+```
+
+### 非法头部
+
+```text
+列表头 0x0000_01F2_1A2B_6000
+  +0x00  begin     0x0000_0000_0000_0010   ← 不是用户指针
+  +0x08  end       0x0000_0000_0000_0018
+  +0x10  capacity  0x0000_0000_0000_0020
+```
+
+`is_user_pointer(begin)` 失败，`read()` 返回 `None`。调用方应把它当作“没有列表”，而不是继续读。
+
+### 空列表
+
+```text
+列表头 0x0000_01F2_1A2B_6000
+  +0x00  begin     0x0000_01F2_1A2B_6100
+  +0x08  end       0x0000_01F2_1A2B_6100
+  +0x10  capacity  0x0000_01F2_1A2B_6100
+```
+
+合法但长度为 0，`elements()` 返回空 `Vec`。
 
 ## 相关文件
 
