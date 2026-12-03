@@ -1,4 +1,6 @@
-# `club.rs` — 俱乐部与球队
+# 定向读取：俱乐部与球队
+
+实现在 `fmlibre-core` 的 `growth` 模块（`growth::club_at`、`human_clubs`、`team_objects_at`、`linked_team_addresses`）。
 
 ## 职责
 
@@ -90,5 +92,5 @@ const MOST_TEAMS: u64 = 16;
 
 ## 相关文件
 
-- `lib.md`：入口与接口
-- `squad.md`：拿到球队地址后读取名单
+- [lib.md](../crates/fm27-game-read/src/lib.md)：入口与接口
+- `game-read-squad.md`：拿到球队地址后读取名单

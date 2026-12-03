@@ -7,7 +7,7 @@
 | 类别 | 内容 |
 | --- | --- |
 | 新 crate | `crates/fm27-growth-model`：增长、年龄、ACA/APA、阵型与出售规则 |
-| 新 crate | `crates/fm27-game-read`：受控俱乐部、球队、球员与已同意转会的定向读取 |
+| 新 crate | `crates/fm27-game-read`：窗口使用的 `GameRead` 接口，读取委托给 core 的 `growth` |
 | 新 crate | `crates/fm27-growth-gui`：增长窗口、监听线程 |
 | 新 crate | `crates/fm27-squad-gui`：阵容窗口、定时读取线程 |
 | 工作区配置 | 根 `Cargo.toml` 定义 workspace、上游 git 依赖、`eframe`、`[profile.dev]` |
@@ -21,7 +21,7 @@
 .github/workflows/growth-release.yml     两个 exe 的检查、构建与发布
 Cargo.toml                                workspace、上游 git 依赖与 eframe
 crates/fm27-growth-model/                 规则层：settings / date / squad
-crates/fm27-game-read/                    读取层：lib / player / club
+crates/fm27-game-read/                    读取层：lib（委托给 core）
 crates/fm27-growth-gui/                   增长窗口：growth / main / worker
 crates/fm27-squad-gui/                    阵容窗口：main / worker
 crates/*/src/*/tests.rs                    各模块的单元测试，与实现分开存放
@@ -57,12 +57,13 @@ formation             默认阵型文本；可写 0，合计 11，全部 15 个�
 
 ## 共享读取 crate：`crates/fm27-game-read`
 
-`fmlibre-core` 不再包含 growth 专用读取。`fm27-game-read` 只依赖 `fmlibre-core` 的公开类型和 `fmlibre-mem`，把上游私有的定向读取逻辑放在自己的代码里，指针列表则直接用 core 的 `PointerList`（见 [pointer-lists.md](pointer-lists.md)）：
+定向读取的实现在本地 `fmlibre-core` 分支的 `growth` 模块里：俱乐部、球队、关联球队、球员和已同意的转会都直接读取 `Session`，与 layout 偏移放在一起。`fm27-game-read` 只剩连接、日期格式化和 `GameRead` 包装：
 
 | 文件 | 内容 |
 | --- | --- |
-| `player.rs` | `TeamPlayer` 与单球员读取；人员块偏移探测、姓名与位置解析也在这里 |
-| `lib.rs` | `GameRead` trait 与 `Session` 实现：`club_at`、`human_clubs`、`team_objects_at`、`linked_team_addresses`、`team_players`、`agreed_moves` |
+| `lib.rs` | `connect`、`date_text`、`GameRead` trait 与其 `Session` 实现，全部委托给 `fmlibre_core::growth` |
+
+具体读取见 [game-read.md](game-read.md)。
 
 这些方法只做只读访问，并且只从游戏自身给出的指针开始（训练经理的经理列表、俱乐部球队列表、球队球员列表），不扫描 staff、俱乐部数组或全量球员数组。
 
@@ -71,9 +72,9 @@ formation             默认阵型文本；可写 0，合计 11，全部 15 个�
 `agreed_moves()` 读取转会经理的提议列表，取 state 19（已同意）且移动日期在游戏日期之后的转会/租借：
 
 - 转会经理位置：先按已知构建的关系，取训练经理静态指针前 `0x9C8` 的位置，并用 `rtti::class_of` 校验类名；校验失败才用 `rtti::vtables` + `rtti::objects` 按类名查找；
-- 找到的位置按插件基址、经理地址和 vtable 缓存在读取 crate 内，vtable 变化（读档后游戏重建经理）时自动重找；
+- 找到的位置按插件基址、经理地址和 vtable 缓存在 `growth` 模块内，vtable 变化（读档后游戏重建经理）时自动重找；
 - 只对 state 19 的少量提议用 `rtti::class_of` 校验类名，避免每次刷新都扫描整个插件；
-- 按 person 指针反推球员对象，用与球队列表相同的 `player.rs` 读取，按 UID 去重并保留移动日期最晚的一条。
+- 按 person 指针反推球员对象，用与球队列表相同的 `growth::read_player` 读取，按 UID 去重并保留移动日期最晚的一条。
 
 构建档案里没有新增 `transfer_manager` 字段，profile TOML 与上游保持一致。
 
@@ -85,7 +86,7 @@ formation             默认阵型文本；可写 0，合计 11，全部 15 个�
 eframe               窗口（glow 渲染，无 webview）
 fmlibre-core         游戏连接、写入能力
 fmlibre-mem          进程与指针类型
-fm27-game-read       受控俱乐部、球队、球员读取
+fm27-game-read       窗口使用的读取接口（委托给 core）
 fm27-growth-model    共享规则
 ```
 
@@ -139,7 +140,7 @@ chrono             本地时间，用于状态行的更新时间
 eframe             窗口
 fmlibre-core       游戏连接与球员摘要类型
 fmlibre-mem        启动进程
-fm27-game-read     受控俱乐部、球队、球员与已同意转会读取
+fm27-game-read     窗口使用的读取接口（委托给 core）
 fm27-growth-model  ACA/APA、阵型、缺口与出售规则
 ```
 
@@ -166,14 +167,14 @@ fm27-growth-model  ACA/APA、阵型、缺口与出售规则
 
 ## `fmlibre-core` 的引用方式
 
-本仓库不包含 `fmlibre-core` 源码。`D:\My\git\FMLibreEditor` 的 `develop` 分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，只多出一个提交：把 `transfer.rs` 的 `PointerList` 及其读取方法改为公开，让定向读取能遍历游戏的指针列表。根 `Cargo.toml` 引用这个分支：
+本仓库不包含 `fmlibre-core` 源码。`xyypt21/FMLibreEditor` 的 `develop` 分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，多出两个提交：公开 `transfer.rs` 的 `PointerList`，以及新增 `growth` 模块。根 `Cargo.toml` 引用这个分支：
 
 ```toml
-fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
-fmlibre-mem = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+fmlibre-core = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
+fmlibre-mem = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
 ```
 
-growth 需要的其余读取由 `fm27-game-read` 在公开 API 之上重新实现：
+`fm27-game-read` 保留的接口：
 
 ```rust
 pub trait GameRead {
@@ -186,7 +187,7 @@ pub trait GameRead {
 }
 ```
 
-`ClubIdentity`、`TeamPlayer`、`AgreedMove` 也都定义在 `fm27-game-read` 里，GUI 直接 `use fm27_game_read::*`。
+`ClubIdentity`、`TeamPlayer`、`AgreedMove` 定义在 `fmlibre_core::growth`，由 `fm27-game-read` 重新导出，GUI 仍然 `use fm27_game_read::*`。
 
 ## 其他文件
 
@@ -239,4 +240,4 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-如果上游改了本仓库用到的公开 API，编译错误会落在 `fm27-game-read` 或 GUI 的读取代码里。补丁只改 `PointerList` 的可见性，rebase 冲突通常也只落在 `transfer.rs` 的这几行。
+如果上游改了本仓库用到的公开 API，编译错误会落在 `fm27-game-read` 或 GUI 的读取代码里。补丁集中在 `PointerList` 的可见性和新增的 `growth` 模块，rebase 冲突通常只落在 `transfer.rs` 的这几行。

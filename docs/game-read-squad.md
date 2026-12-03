@@ -1,4 +1,6 @@
-# `squad.rs` — 球队名单
+# 定向读取：球队名单
+
+实现在 `fmlibre-core` 的 `growth` 模块（`growth::team_players`）。
 
 ## 职责
 
@@ -16,7 +18,7 @@ pub(crate) fn team_players(session: &Session, team: u64) -> Result<Vec<TeamPlaye
 team + layout.team.players
   → PointerList::read()
   → PointerList::elements()
-  → 每个对象交给 player::read_player()
+  → 每个对象交给 growth::read_player()
   → 过滤掉读不出的对象
 ```
 
@@ -74,6 +76,6 @@ len = (0x61C8 − 0x6100) / 8 = 25
 
 ## 相关文件
 
-- `player.md`：单个球员的读取细节
-- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：指针列表
-- `club.md`：球队地址来自俱乐部
+- `game-read-player.md`：单个球员的读取细节
+- [pointer-lists.md](pointer-lists.md)：指针列表
+- `game-read-club.md`：球队地址来自俱乐部

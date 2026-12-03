@@ -1,4 +1,6 @@
-# `player.rs` — 单个球员
+# 定向读取：单个球员
+
+实现在 `fmlibre-core` 的 `growth` 模块（`growth::read_player`、`growth::team_players`）。
 
 ## 职责
 
@@ -174,5 +176,5 @@ team != employer_team → 租借在外
 
 ## 相关文件
 
-- `squad.md`：球队名单一次读取多名球员
-- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：列表读取
+- `game-read-squad.md`：球队名单一次读取多名球员
+- [pointer-lists.md](pointer-lists.md)：列表读取

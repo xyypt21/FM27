@@ -1,4 +1,6 @@
-# `transfer.rs` — 已同意的转会
+# 定向读取：已同意的转会
+
+实现在 `fmlibre-core` 的 `growth` 模块（`growth::agreed_moves`）。
 
 ## 职责
 
@@ -130,6 +132,6 @@ identity 偏移     = 0x288
 
 ## 相关文件
 
-- `player.md`：`TeamPlayer` 的读取
-- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：报价列表
-- `lib.md`：`GameRead::agreed_moves`
+- `game-read-player.md`：`TeamPlayer` 的读取
+- [pointer-lists.md](pointer-lists.md)：报价列表
+- [lib.md](../crates/fm27-game-read/src/lib.md)：`GameRead::agreed_moves`

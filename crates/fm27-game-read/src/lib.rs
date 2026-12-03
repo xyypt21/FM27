@@ -1,35 +1,19 @@
 //! 成长工具对 FM27 的定向读取。
 //!
-//! 这些读取与编辑器阵容界面使用的定向读取相同：人类经理执教的俱乐部、俱乐部的球队、关联球队、
-//! 球队球员，以及游戏已同意的转会。只使用 core 的公开 API：指针列表由 `fmlibre-core` 提供，
-//! 其余读取放在这里，直到 core 也提供同样的定向接口。
+//! 读取逻辑在本地维护的 `fmlibre-core` 分支的 `growth` 模块里：人类经理执教的俱乐部、
+//! 俱乐部的球队、关联球队、球队球员，以及游戏已同意的转会，都与布局偏移放在一起。
+//! 这里只保留连接、日期格式化和窗口使用的 [`GameRead`] 接口，公开类型直接复用 core。
 //!
-//! 每次读取都从游戏自己给出的指针开始（训练经理的经理列表、俱乐部的球队列表），因此不会扫描整张表。
-//! 唯一的例外是转会经理：在已读取的版本中，其静态指针位于训练经理之前一个固定距离；如果该检查失败，
-//! 再按类名查找一次。
-//!
-//! 按读取内容分为几个模块：
-//!
-//! - `club`：俱乐部与球队
-//! - `squad`：球队名单
-//! - `transfer`：已同意的转会
-//! - `player`：单个球员
-//!
-//! 公开接口仍是 [`connect`]、[`date_text`] 和 [`GameRead`]，窗口不需要关心模块划分。
+//! 每次读取都从游戏自己给出的指针开始（训练经理的经理列表、俱乐部的球队列表），
+//! 因此不会扫描整张表。
 
 #![cfg(any(windows, target_os = "macos"))]
 
-mod club;
-mod player;
-mod squad;
-mod transfer;
-
+use fmlibre_core::growth;
 use fmlibre_core::{ArraySource, FmDate, Session, find_game};
 use fmlibre_mem::Process;
 
-pub use club::ClubIdentity;
-pub use player::TeamPlayer;
-pub use transfer::AgreedMove;
+pub use fmlibre_core::growth::{AgreedMove, ClubIdentity, TeamPlayer};
 
 /// 连接正在运行的 FM27：找到游戏进程，以可读写方式打开，然后建立会读取构建 layout 与 profile 的会话。
 /// 连接由调用方持有，可在游戏运行期间一直保留。
@@ -67,26 +51,26 @@ pub trait GameRead {
 
 impl GameRead for Session {
     fn club_at(&self, address: u64) -> Option<ClubIdentity> {
-        club::club_at(self, address)
+        growth::club_at(self, address)
     }
 
     fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String> {
-        club::human_clubs(self)
+        growth::human_clubs(self)
     }
 
     fn team_objects_at(&self, club: u64, uid: u32) -> Result<Vec<u64>, String> {
-        club::team_objects_at(self, club, uid)
+        growth::team_objects_at(self, club, uid)
     }
 
     fn linked_team_addresses(&self, club: u64) -> Vec<u64> {
-        club::linked_team_addresses(self, club)
+        growth::linked_team_addresses(self, club)
     }
 
     fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, String> {
-        squad::team_players(self, team)
+        growth::team_players(self, team)
     }
 
     fn agreed_moves(&self) -> Result<Vec<AgreedMove>, String> {
-        transfer::agreed_moves(self)
+        growth::agreed_moves(self)
     }
 }

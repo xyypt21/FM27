@@ -9,14 +9,14 @@
 
 ## 与上游的关系
 
-`fmlibre-core` 与 `fmlibre-mem` 来自本地维护的上游分支 `D:\My\git\FMLibreEditor` 的 `develop`。该分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，只额外公开了 `PointerList`，补丁不提交给上游：
+`fmlibre-core` 与 `fmlibre-mem` 来自 `xyypt21/FMLibreEditor` 的 `develop` 分支（本地在 `D:\My\git\FMLibreEditor`）。该分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，多出公开 `PointerList` 与新增 `growth` 模块两个提交，补丁不提交给上游：
 
 ```toml
-fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
-fmlibre-mem = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+fmlibre-core = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
+fmlibre-mem = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
 ```
 
-所有 FM27 定向读取都在本仓库的 `fm27-game-read` 里，其余部分只使用 `fmlibre-core` 的公开 API。
+FM27 的定向读取在 `fmlibre-core` 的 `growth` 模块里；本仓库的 `fm27-game-read` 只保留 `GameRead` 包装。
 
 ## 快速开始
 
@@ -45,7 +45,7 @@ target\release\fm27-squad-gui.exe
 ```text
 Cargo.toml                  workspace 与上游 git 依赖
 crates/fm27-growth-model/   纯规则：增长、年龄、ACA/APA、阵型、出售
-crates/fm27-game-read/      只读的游戏读取层
+crates/fm27-game-read/      窗口使用的读取接口（读取实现在 core）
 crates/fm27-growth-gui/     增长窗口
 crates/fm27-squad-gui/      阵容窗口
 docs/                       规则、使用、构建与实现说明

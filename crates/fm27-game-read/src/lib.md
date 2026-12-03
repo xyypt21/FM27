@@ -6,10 +6,10 @@
 
 - 连接正在运行的 FM27；
 - 定义 `GameRead` 接口；
-- 把接口实现委托给各读取模块；
+- 把接口实现委托给 `fmlibre-core` 的 `growth` 模块；
 - 对外重新导出数据类型。
 
-窗口和测试只依赖这里，不需要知道内部模块怎么划分。
+窗口和测试只依赖这里，不需要知道读取逻辑在 core 里怎么组织。
 
 ## 公开接口
 
@@ -26,9 +26,7 @@ pub trait GameRead {
     fn agreed_moves(&self) -> Result<Vec<AgreedMove>, String>;
 }
 
-pub use club::ClubIdentity;
-pub use player::TeamPlayer;
-pub use transfer::AgreedMove;
+pub use fmlibre_core::growth::{AgreedMove, ClubIdentity, TeamPlayer};
 ```
 
 ## 连接
@@ -44,15 +42,15 @@ connect()
 
 ## 委托关系
 
-`impl GameRead for Session` 每个方法只有一行：
+`impl GameRead for Session` 每个方法只有一行，调用 core 的 `growth` 模块：
 
 ```rust
 fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, String> {
-    squad::team_players(self, team)
+    growth::team_players(self, team)
 }
 ```
 
-之所以不把实现分散到各模块的 `impl` 里，是因为 Rust 不允许同一 trait、同一类型存在两个实现块。
+`growth` 直接在 `Session` 上读取，因此这里不需要再拼装 `Process` 或 layout。
 
 ## 平台限制
 
@@ -93,8 +91,8 @@ game_plugin.dll 基址              0x0000_07FF_2A00_0000
 
 ## 相关文件
 
-- `club.md`：俱乐部与球队
-- `squad.md`：球队名单
-- `transfer.md`：已同意转会
-- `player.md`：单个球员
-- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：指针列表（来自 `fmlibre-core`）
+- [game-read-club.md](../../../docs/game-read-club.md)：俱乐部与球队
+- [game-read-squad.md](../../../docs/game-read-squad.md)：球队名单
+- [game-read-transfer.md](../../../docs/game-read-transfer.md)：已同意转会
+- [game-read-player.md](../../../docs/game-read-player.md)：单个球员
+- [pointer-lists.md](../../../docs/pointer-lists.md)：指针列表（来自 `fmlibre-core`）

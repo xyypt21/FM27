@@ -51,14 +51,14 @@ cargo clippy -p fm27-growth-model -p fm27-game-read -p fm27-growth-gui -p fm27-s
 | `develop` | 日常开发 |
 | `main` | 稳定分支；`growth-v*` 标签从这里打 |
 
-上游不放进本仓库，也不做 merge。`Cargo.toml` 引用 `D:\My\git\FMLibreEditor` 的 `develop` 分支：
+上游不放进本仓库，也不做 merge。`Cargo.toml` 引用 `xyypt21/FMLibreEditor` 的 `develop` 分支：
 
 ```toml
-fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
-fmlibre-mem = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+fmlibre-core = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
+fmlibre-mem = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
 ```
 
-该分支基于上游 `eb17f8f06007a570e550401358f6fa331bfb7610`，只多一个公开 `PointerList` 的提交。
+该分支基于上游 `eb17f8f06007a570e550401358f6fa331bfb7610`，多出公开 `PointerList` 和新增 `growth` 模块两个提交。
 
 升级上游：
 

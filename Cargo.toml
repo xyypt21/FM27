@@ -10,9 +10,9 @@ license = "GPL-3.0-or-later"
 authors = ["FMLibreEditor contributors"]
 
 [workspace.dependencies]
-# 本地维护的上游分支：D:\My\git\FMLibreEditor 的 develop（上游 eb17f8f + 定向读取所需的补丁）。
-fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
-fmlibre-mem = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+# 本地维护的上游分支：xyypt21/FMLibreEditor 的 develop（上游 eb17f8f + 定向读取）。
+fmlibre-core = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
+fmlibre-mem = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
 
 fm27-game-read = { path = "crates/fm27-game-read" }
 fm27-growth-model = { path = "crates/fm27-growth-model" }

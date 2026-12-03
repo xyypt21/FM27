@@ -108,16 +108,16 @@ len = (0x61C8 − 0x6100) / 8 = 200 / 8 = 25
 
 ## 上游分支
 
-`D:\My\git\FMLibreEditor` 的 `develop` 分支基于上游提交
-`eb17f8f06007a570e550401358f6fa331bfb7610`，只多出 `PointerList` 的公开化。
-本仓库通过 `file://` 引用这个分支；换成推送后的地址即可用于 CI：
+`xyypt21/FMLibreEditor` 的 `develop` 分支基于上游提交
+`eb17f8f06007a570e550401358f6fa331bfb7610`，多出 `PointerList` 的公开化和 `growth` 模块。
+本仓库直接引用这个分支：
 
 ```toml
-fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+fmlibre-core = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
 ```
 
 ## 相关文件
 
-- `club.md`：俱乐部与球队列表
-- `squad.md`：球员列表
-- `transfer.md`：报价列表
+- [game-read-club.md](game-read-club.md)：俱乐部与球队列表
+- [game-read-squad.md](game-read-squad.md)：球员列表
+- [game-read-transfer.md](game-read-transfer.md)：报价列表
