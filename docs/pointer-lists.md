@@ -1,18 +1,22 @@
-# `pointer.rs` — 指针列表
+# 指针列表
 
-## 职责
+## 来源
 
-读取游戏用 `(begin, end, capacity)` 三个指针保存的列表。
-
-这是 `fmlibre-core` 私有列表读取逻辑的副本，让成长工具无需 core 暴露接口也能遍历列表。
-
-## 结构
+游戏用 `(begin, end, capacity)` 三个指针保存列表。读取它的 `PointerList` 由 `fmlibre-core`
+提供，本仓库不再保留副本；本地 `develop` 分支把上游的 `pub(crate)` 接口公开了出来，见
+「上游分支」一节。
 
 ```rust
-pub(crate) struct PointerList {
-    begin: u64,
-    end: u64,
-    capacity: u64,
+pub struct PointerList {
+    // 私有字段
+}
+
+impl PointerList {
+    pub fn read(process: &Process, header: u64) -> Result<Option<Self>, MoveError>;
+    pub fn read_or_empty(process: &Process, header: u64) -> Result<Option<Self>, MoveError>;
+    pub fn read_up_to(process: &Process, header: u64, longest: u64) -> Result<Option<Self>, MoveError>;
+    pub fn len(&self) -> u64;
+    pub fn elements(&self, process: &Process) -> Result<Vec<u64>, MoveError>;
 }
 ```
 
@@ -36,22 +40,14 @@ capacity - begin <= 8 * longest
 
 任何一条不满足就返回 `None`，调用方把它当作“不是列表”，而不是继续乱读。
 
-## 函数
-
-| 函数 | 说明 |
-| --- | --- |
-| `read(process, header)` | 使用默认上限读取 |
-| `read_up_to(process, header, longest)` | 指定该列表允许的最大元素数 |
-| `len()` | `(end - begin) / 8` |
-| `elements(process)` | 把 `[begin, end)` 读成 `Vec<u64>` |
-
 ## 上限
 
 ```rust
-pub(crate) const LONGEST_LIST: u64 = 2_000;
+const LONGEST_LIST: u64 = 2_000;
 ```
 
-游戏自身的列表远小于这个值，超限说明地址不是列表。
+游戏自身的列表远小于这个值，超限说明地址不是列表。报价列表这类容器用
+`read_up_to(..., 200_000)` 指定更大的上限。
 
 ## 内存示例
 
@@ -109,6 +105,16 @@ len = (0x61C8 − 0x6100) / 8 = 200 / 8 = 25
 ```
 
 合法但长度为 0，`elements()` 返回空 `Vec`。
+
+## 上游分支
+
+`D:\My\git\FMLibreEditor` 的 `develop` 分支基于上游提交
+`eb17f8f06007a570e550401358f6fa331bfb7610`，只多出 `PointerList` 的公开化。
+本仓库通过 `file://` 引用这个分支；换成推送后的地址即可用于 CI：
+
+```toml
+fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+```
 
 ## 相关文件
 

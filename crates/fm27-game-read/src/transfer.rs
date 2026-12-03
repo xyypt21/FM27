@@ -6,11 +6,10 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use fmlibre_core::{FmDate, Session, rtti};
+use fmlibre_core::{FmDate, PointerList, Session, rtti};
 use fmlibre_mem::is_user_pointer;
 
 use crate::player::{self, TeamPlayer};
-use crate::pointer::PointerList;
 
 /// 转会经理的报价列表最多允许的条目数。
 const MOST_OFFERS: u64 = 200_000;
@@ -45,7 +44,8 @@ pub(crate) fn agreed_moves(session: &Session) -> Result<Vec<AgreedMove>, String>
     let Some(manager) = transfer_manager(session, &t.manager_class) else {
         return Ok(Vec::new());
     };
-    let offers = PointerList::read_up_to(&session.process, manager + t.offers, MOST_OFFERS)?
+    let offers = PointerList::read_up_to(&session.process, manager + t.offers, MOST_OFFERS)
+        .map_err(|error| error.to_string())?
         .ok_or("the transfer manager's offers are not a list the editor understands")?;
     let transfer_class = rtti::mangled(&t.offer_class);
     let loan_class = t.loan.as_ref().map(|loan| rtti::mangled(&loan.offer_class));
@@ -53,7 +53,7 @@ pub(crate) fn agreed_moves(session: &Session) -> Result<Vec<AgreedMove>, String>
     let today = session.game_date();
     let mut shifts: HashMap<u64, u64> = HashMap::new();
     let mut moves: Vec<AgreedMove> = Vec::new();
-    for offer in offers.elements(&session.process)? {
+    for offer in offers.elements(&session.process).map_err(|error| error.to_string())? {
         if !is_user_pointer(offer) {
             continue;
         }

@@ -175,4 +175,4 @@ team != employer_team → 租借在外
 ## 相关文件
 
 - `squad.md`：球队名单一次读取多名球员
-- `pointer.md`：列表读取
+- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：列表读取

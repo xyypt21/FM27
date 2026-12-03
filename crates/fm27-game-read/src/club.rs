@@ -3,11 +3,10 @@
 //! 读取从游戏自己保存的指针开始（训练经理的经理列表、俱乐部的球队列表），
 //! 每一步都校验指针，并限制数量，因此不会扫描整张表。
 
-use fmlibre_core::{Manager, Session, is_name_like, read_fm_string};
+use fmlibre_core::{Manager, PointerList, Session, is_name_like, read_fm_string};
 use fmlibre_mem::is_user_pointer;
 
 use crate::GameRead;
-use crate::pointer::PointerList;
 
 /// 存档中最多允许列出的经理数量；超过这个数量说明训练经理不是编辑器能理解的对象。
 const MOST_MANAGERS: u64 = 64;
@@ -82,13 +81,13 @@ pub(crate) fn team_objects_at(session: &Session, club: u64, uid: u32) -> Result<
     if !is_user_pointer(club) || session.process.read_u32(club + c.uid).map_err(|error| error.to_string())? != uid {
         return Err(not_a_club());
     }
-    let Some(list) = PointerList::read(&session.process, club + c.teams)? else {
+    let Some(list) = PointerList::read(&session.process, club + c.teams).map_err(|error| error.to_string())? else {
         return Ok(Vec::new());
     };
     if list.len() > MOST_TEAMS {
         return Err(not_a_club());
     }
-    let teams = list.elements(&session.process)?;
+    let teams = list.elements(&session.process).map_err(|error| error.to_string())?;
     for &team in &teams {
         if !is_user_pointer(team) || session.process.read_u64(team + t.club).map_err(|error| error.to_string())? != club
         {

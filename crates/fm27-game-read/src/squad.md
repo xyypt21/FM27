@@ -75,5 +75,5 @@ len = (0x61C8 − 0x6100) / 8 = 25
 ## 相关文件
 
 - `player.md`：单个球员的读取细节
-- `pointer.md`：指针列表
+- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：指针列表
 - `club.md`：球队地址来自俱乐部

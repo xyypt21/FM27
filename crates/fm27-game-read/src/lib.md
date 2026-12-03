@@ -97,4 +97,4 @@ game_plugin.dll 基址              0x0000_07FF_2A00_0000
 - `squad.md`：球队名单
 - `transfer.md`：已同意转会
 - `player.md`：单个球员
-- `pointer.md`：指针列表
+- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：指针列表（来自 `fmlibre-core`）

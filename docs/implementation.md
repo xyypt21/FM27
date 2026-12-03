@@ -1,6 +1,6 @@
 # 改动清单与文件说明
 
-本仓库通过 Cargo git 依赖把上游 `FMLibreEditor` 的 `fmlibre-core` 与 `fmlibre-mem` 固定在 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，不复制、也不修改上游源码。所有游戏读取都通过 `fmlibre-core` 的公开 API 完成。没有修改任何内存偏移常量，也没有新增写接口。
+本仓库通过 Cargo git 依赖引用本地维护的上游分支 `D:\My\git\FMLibreEditor` 的 `develop`。该分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，只额外把 `PointerList` 改为公开，补丁不提交给上游。所有游戏读取都通过 `fmlibre-core` 的公开 API 完成。没有修改任何内存偏移常量，也没有新增写接口。
 
 ## 改了哪些东西
 
@@ -13,7 +13,7 @@
 | 工作区配置 | 根 `Cargo.toml` 定义 workspace、上游 git 依赖、`eframe`、`[profile.dev]` |
 | 发布 | `growth-release.yml` 构建并发布两个 growth exe |
 | 文档 | 本仓库 `README.md` 与 `docs/` |
-| 依赖锁 | `Cargo.lock` 固定上游 git revision 与全部依赖 |
+| 依赖锁 | `Cargo.lock` 固定本地 `develop` 的提交与全部依赖 |
 
 ## 文件清单
 
@@ -21,7 +21,7 @@
 .github/workflows/growth-release.yml     两个 exe 的检查、构建与发布
 Cargo.toml                                workspace、上游 git 依赖与 eframe
 crates/fm27-growth-model/                 规则层：settings / date / squad
-crates/fm27-game-read/                    读取层：lib / pointer / player
+crates/fm27-game-read/                    读取层：lib / player / club
 crates/fm27-growth-gui/                   增长窗口：growth / main / worker
 crates/fm27-squad-gui/                    阵容窗口：main / worker
 crates/*/src/*/tests.rs                    各模块的单元测试，与实现分开存放
@@ -57,11 +57,10 @@ formation             默认阵型文本；可写 0，合计 11，全部 15 个�
 
 ## 共享读取 crate：`crates/fm27-game-read`
 
-`fmlibre-core` 不再包含 growth 专用读取。`fm27-game-read` 只依赖 `fmlibre-core` 的公开类型和 `fmlibre-mem`，把上游私有的定向读取逻辑复制到自己的代码里：
+`fmlibre-core` 不再包含 growth 专用读取。`fm27-game-read` 只依赖 `fmlibre-core` 的公开类型和 `fmlibre-mem`，把上游私有的定向读取逻辑放在自己的代码里，指针列表则直接用 core 的 `PointerList`（见 [pointer-lists.md](pointer-lists.md)）：
 
 | 文件 | 内容 |
 | --- | --- |
-| `pointer.rs` | `PointerList`：按 `(begin, end, capacity)` 读指针列表，复制自上游 `transfer.rs` 的私有实现 |
 | `player.rs` | `TeamPlayer` 与单球员读取；人员块偏移探测、姓名与位置解析也在这里 |
 | `lib.rs` | `GameRead` trait 与 `Session` 实现：`club_at`、`human_clubs`、`team_objects_at`、`linked_team_addresses`、`team_players`、`agreed_moves` |
 
@@ -167,14 +166,14 @@ fm27-growth-model  ACA/APA、阵型、缺口与出售规则
 
 ## `fmlibre-core` 的引用方式
 
-本仓库不包含 `fmlibre-core` 源码。根 `Cargo.toml` 通过 git 依赖按 revision 固定：
+本仓库不包含 `fmlibre-core` 源码。`D:\My\git\FMLibreEditor` 的 `develop` 分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，只多出一个提交：把 `transfer.rs` 的 `PointerList` 及其读取方法改为公开，让定向读取能遍历游戏的指针列表。根 `Cargo.toml` 引用这个分支：
 
 ```toml
-fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
-fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
+fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+fmlibre-mem = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
 ```
 
-growth 需要的读取由 `fm27-game-read` 在公开 API 之上重新实现：
+growth 需要的其余读取由 `fm27-game-read` 在公开 API 之上重新实现：
 
 ```rust
 pub trait GameRead {
@@ -225,7 +224,14 @@ README 说明两个窗口、上游 git 依赖、启动与构建方式；规则�
 
 ## 升级上游时
 
-只改根 `Cargo.toml` 里的两个 `rev`，然后：
+先在 `D:\My\git\FMLibreEditor` 里同步上游，再把补丁 rebase 上去：
+
+```powershell
+git -C D:\My\git\FMLibreEditor fetch upstream
+git -C D:\My\git\FMLibreEditor rebase upstream/main
+```
+
+然后让本仓库重新锁定：
 
 ```powershell
 cargo update -p fmlibre-core -p fmlibre-mem
@@ -233,4 +239,4 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-如果上游改了本仓库用到的公开 API，编译错误会落在 `fm27-game-read` 或 GUI 的读取代码里，不会产生 git 冲突。
+如果上游改了本仓库用到的公开 API，编译错误会落在 `fm27-game-read` 或 GUI 的读取代码里。补丁只改 `PointerList` 的可见性，rebase 冲突通常也只落在 `transfer.rs` 的这几行。

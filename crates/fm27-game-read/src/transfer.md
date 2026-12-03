@@ -131,5 +131,5 @@ identity 偏移     = 0x288
 ## 相关文件
 
 - `player.md`：`TeamPlayer` 的读取
-- `pointer.md`：报价列表
+- [docs/pointer-lists.md](../../../docs/pointer-lists.md)：报价列表
 - `lib.md`：`GameRead::agreed_moves`

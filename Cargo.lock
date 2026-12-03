@@ -501,7 +501,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -586,7 +586,7 @@ dependencies = [
 [[package]]
 name = "fmlibre-core"
 version = "0.5.6"
-source = "git+https://github.com/tozmoz/FMLibreEditor.git?rev=eb17f8f06007a570e550401358f6fa331bfb7610#eb17f8f06007a570e550401358f6fa331bfb7610"
+source = "git+file:///D:/My/git/FMLibreEditor?branch=develop#01a5a0690bf3b415e166775111c7fa8fed04172a"
 dependencies = [
  "bcdec_rs",
  "flate2",
@@ -603,7 +603,7 @@ dependencies = [
 [[package]]
 name = "fmlibre-mem"
 version = "0.5.6"
-source = "git+https://github.com/tozmoz/FMLibreEditor.git?rev=eb17f8f06007a570e550401358f6fa331bfb7610#eb17f8f06007a570e550401358f6fa331bfb7610"
+source = "git+file:///D:/My/git/FMLibreEditor?branch=develop#01a5a0690bf3b415e166775111c7fa8fed04172a"
 dependencies = [
  "libc",
  "mach2",
@@ -1665,7 +1665,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2140,7 +2140,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

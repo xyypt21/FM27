@@ -51,21 +51,26 @@ cargo clippy -p fm27-growth-model -p fm27-game-read -p fm27-growth-gui -p fm27-s
 | `develop` | 日常开发 |
 | `main` | 稳定分支；`growth-v*` 标签从这里打 |
 
-上游不放进本仓库，也不做 merge。`Cargo.toml` 里固定 revision：
+上游不放进本仓库，也不做 merge。`Cargo.toml` 引用 `D:\My\git\FMLibreEditor` 的 `develop` 分支：
 
 ```toml
-fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
-fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
+fmlibre-core = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
+fmlibre-mem = { git = "file:///D:/My/git/FMLibreEditor", branch = "develop" }
 ```
+
+该分支基于上游 `eb17f8f06007a570e550401358f6fa331bfb7610`，只多一个公开 `PointerList` 的提交。
 
 升级上游：
 
 ```powershell
-# 改根 Cargo.toml 里的 rev，然后
+git -C D:\My\git\FMLibreEditor fetch upstream
+git -C D:\My\git\FMLibreEditor rebase upstream/main
 cargo update -p fmlibre-core -p fmlibre-mem
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+`file://` 只在本机有效；发布工作流要能用，需要把 `develop` 推到远程，并把依赖换成仓库地址。
 
 首次构建时 Cargo 会把上游仓库拉到自己的缓存里，之后使用缓存。
 
