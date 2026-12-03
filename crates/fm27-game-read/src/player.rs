@@ -89,6 +89,9 @@ pub(crate) fn read_player(
     })
 }
 
+/// 生日最晚的合理年份，与上游校准使用同一个上限。
+const LATEST_BIRTH_YEAR: u16 = 2100;
+
 /// 返回评分至少为 [`PLAYABLE_RATING`] 的位置，按评分从高到低排列。
 fn natural_positions(ratings: &[u8; POSITIONS.len()]) -> Vec<&'static str> {
     let mut playable: Vec<(u8, usize)> =
@@ -150,12 +153,13 @@ fn shift_score(process: &Process, p: &PlayerLayout, c: &ContractLayout, object: 
     }
 
     // 生日是真实日期时加分：读错偏移通常得到 0、越界的日或荒唐的年份。
-    if let Ok(bytes) = process.read_bytes(at(p.date_of_birth), 4) {
-        let day = u16::from_le_bytes([bytes[0], bytes[1]]);
-        let year = u16::from_le_bytes([bytes[2], bytes[3]]);
-        if (1..=366).contains(&day) && (1900..=2100).contains(&year) {
-            score += 4;
-        }
+    // 与上游校准一致：`FmDate::from_raw` 校验日，年份上限为 [`LATEST_BIRTH_YEAR`]。
+    if let Ok(bytes) = process.read_bytes(at(p.date_of_birth), 4)
+        && let Some(born) =
+            FmDate::from_raw(u16::from_le_bytes([bytes[0], bytes[1]]), u16::from_le_bytes([bytes[2], bytes[3]]))
+        && born.year <= LATEST_BIRTH_YEAR
+    {
+        score += 4;
     }
 
     score + name_score(process, p, object, shift)
