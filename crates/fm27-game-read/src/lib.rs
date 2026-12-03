@@ -1,13 +1,12 @@
-//! Targeted reads of the FM27 game for the growth tools.
+//! 成长工具对 FM27 的定向读取。
 //!
-//! These are the same targeted reads the editor makes for its squad screen: the clubs the human managers run, the
-//! teams of a club, its linked teams, a team's players and the moves the game has agreed. They live here rather than in
-//! `fmlibre-core` so the editor's core stays the upstream one, and they use only the core's public API.
+//! 这些读取与编辑器阵容界面使用的定向读取相同：人类经理执教的俱乐部、俱乐部的球队、关联球队、
+//! 球队球员，以及游戏已同意的转会。它们放在这里而不是 `fmlibre-core` 中，以便编辑器 core 与上游保持一致，
+//! 并且只使用 core 的公开 API。
 //!
-//! A read starts from a pointer the game itself names (the training manager's list of managers, a club's team list),
-//! so no full array is scanned. The one exception is the transfer manager: a build whose profile places the training
-//! manager puts the transfer manager's static pointer a fixed distance before it; where that check fails, the manager
-//! is looked for by its class, once.
+//! 每次读取都从游戏自己给出的指针开始（训练经理的经理列表、俱乐部的球队列表），因此不会扫描整张表。
+//! 唯一的例外是转会经理：在已读取的版本中，其静态指针位于训练经理之前一个固定距离；如果该检查失败，
+//! 再按类名查找一次。
 
 #![cfg(any(windows, target_os = "macos"))]
 
@@ -17,26 +16,39 @@ mod pointer;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use fmlibre_core::{FmDate, Manager, Session, is_name_like, read_fm_string, rtti};
-use fmlibre_mem::is_user_pointer;
+use fmlibre_core::{ArraySource, FmDate, Manager, Session, find_game, is_name_like, read_fm_string, rtti};
+use fmlibre_mem::{Process, is_user_pointer};
 use pointer::PointerList;
 
 pub use player::TeamPlayer;
 
-/// The most human managers a save may list; beyond this the training manager is not one the editor understands.
+/// 连接正在运行的 FM27：找到游戏进程，以可读写方式打开，然后建立会读取构建 layout 与 profile 的会话。
+/// 连接由调用方持有，可在游戏运行期间一直保留。
+pub fn connect() -> Result<Session, String> {
+    let pid = find_game(None).map_err(|error| error.to_string())?;
+    let process = Process::open_read_write(pid).map_err(|error| error.to_string())?;
+    Session::connect(process, ArraySource::ProfileFirst).map_err(|error| error.to_string())
+}
+
+/// 把游戏日期格式化为 `YYYY-MM-DD`，供窗口和日志显示。
+pub fn date_text(date: FmDate) -> String {
+    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+}
+
+/// 存档中最多允许列出的经理数量；超过这个数量说明训练经理不是编辑器能理解的对象。
 const MOST_MANAGERS: u64 = 64;
-/// The most teams of one club the growth tools read; clubs have a handful.
+/// 成长工具读取单个俱乐部时允许的最大球队数量；实际俱乐部通常只有几支球队。
 const MOST_TEAMS: u64 = 16;
-/// The most offers the transfer manager's list may hold.
+/// 转会经理的报价列表最多允许的条目数。
 const MOST_OFFERS: u64 = 200_000;
-/// The transfer manager's static pointer sits this far before the training manager's on the builds read so far.
+/// 在目前已读取的版本中，转会经理的静态指针位于训练经理之前这个距离。
 const TRAINING_TO_TRANSFER: u64 = 0x9C8;
-/// An offer's state once it is agreed and waiting for the day of the move.
+/// 报价已同意、正在等待转会日期时的状态值。
 const AGREED: u8 = 19;
-/// An offer's kind for a loan.
+/// 租借报价的类型值。
 const LOAN: u8 = 1;
 
-/// A club as one object names it, read at an address without the club array: its UID, name and where it is.
+/// 俱乐部对象自身记录的俱乐部身份：UID、名称和地址；读取时不经过俱乐部总表。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClubIdentity {
     pub uid: u32,
@@ -44,41 +56,40 @@ pub struct ClubIdentity {
     pub address: u64,
 }
 
-/// A transfer or loan the game has agreed for a later day.
+/// 游戏已同意、将在之后某天执行的转会或租借。
 #[derive(Debug, Clone)]
 pub struct AgreedMove {
-    /// The player, read from the object the offer names.
+    /// 球员，从报价指向的对象读取。
     pub player: TeamPlayer,
     pub uid: u32,
     pub name: String,
-    /// The team he joins, and the team that employs him now (0 when he has none).
+    /// 他加入的球队，以及目前雇用他的球队（没有时为 0）。
     pub buyer_team: u64,
     pub seller_team: u64,
-    /// The day the game makes the move.
+    /// 游戏执行转会的日期。
     pub move_day: Option<FmDate>,
-    /// Whether the move is a loan.
+    /// 是否为租借。
     pub loan: bool,
 }
 
-/// The targeted reads the growth tools make of a connected game.
+/// 成长工具对已连接游戏执行的定向读取。
 pub trait GameRead {
-    /// The club at `address`, read without the club array. `None` where the object is not a club.
+    /// 读取位于 `address` 的俱乐部，不经过俱乐部总表；对象不是俱乐部时返回 `None`。
     fn club_at(&self, address: u64) -> Option<ClubIdentity>;
 
-    /// The clubs the human managers run, from the training manager's list. Only clubs that list teams of their own
-    /// are kept. Only reads memory.
+    /// 从训练经理的列表读取人类经理执教的俱乐部，只保留拥有自己球队的俱乐部。仅读取内存。
     fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String>;
 
-    /// The teams of the club at `club` whose UID is `uid`, each pointing back at it.
+    /// 读取位于 `club`、UID 为 `uid` 的俱乐部的球队；每支球队都必须指回该俱乐部。
     fn team_objects_at(&self, club: u64, uid: u32) -> Result<Vec<u64>, String>;
 
-    /// The senior teams of other clubs that the club at `club` runs (its B team), as team addresses.
+    /// 读取该俱乐部运营的其他俱乐部的高级球队（例如 B 队），返回球队地址。
     fn linked_team_addresses(&self, club: u64) -> Vec<u64>;
 
-    /// The players a team lists, read from their objects without the game's player array.
+    /// 读取球队名单中的球员，从球员对象直接读取，不经过游戏的球员总表。
     fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, String>;
 
-    /// The transfers and loans the game has agreed and will make on their day (offers in state 19).
+    /// 读取游戏已同意、将在约定日期执行的转会和租借（状态为 19 的报价）。
     fn agreed_moves(&self) -> Result<Vec<AgreedMove>, String>;
 }
 
@@ -123,7 +134,7 @@ impl GameRead for Session {
             if clubs.iter().any(|seen| seen.address == club.address) {
                 continue;
             }
-            // A club lists teams of its own: the ones the callers will walk.
+            // 俱乐部会列出自己的球队，调用方随后会遍历这些球队。
             if self.team_objects_at(club.address, club.uid).is_ok_and(|teams| !teams.is_empty()) {
                 clubs.push(club);
             }
@@ -213,8 +224,8 @@ impl GameRead for Session {
         };
         let offers = PointerList::read_up_to(&self.process, manager + t.offers, MOST_OFFERS)?
             .ok_or("the transfer manager's offers are not a list the editor understands")?;
-        // The offers are the manager's own list, nearly all of them not agreed yet: check an offer's class only for the
-        // few that are, as finding the classes by name over the whole plugin takes many seconds.
+        // 报价列表属于转会经理，其中绝大多数尚未同意：只对已同意的少数报价检查类名，
+        // 因为在整个插件中按名称查找类需要很多秒。
         let transfer_class = rtti::mangled(&t.offer_class);
         let loan_class = t.loan.as_ref().map(|loan| rtti::mangled(&loan.offer_class));
         let identity = self.layout.player.identity();
@@ -231,8 +242,7 @@ impl GameRead for Session {
             if state[0] != AGREED {
                 continue;
             }
-            // Where the platform's class names can be read, the offer must be one of a transfer or a loan; where they
-            // cannot, the state and the fields tell.
+            // 平台能读出类名时，报价必须是转会或租借；读不出类名时，由状态和字段判断。
             if let Some(name) = rtti::class_of(&self.process, &self.plugin, offer)
                 && name != transfer_class
                 && loan_class.as_ref() != Some(&name)
@@ -245,7 +255,7 @@ impl GameRead for Session {
             let Ok(buyer) = self.process.read_u64(offer + t.offer_buyer) else {
                 continue;
             };
-            // The offer names the player's identity block, which sits `identity` bytes into his object.
+            // 报价指向球员的身份区块，该区块位于球员对象起始处偏移 `identity` 字节的位置。
             let Some(object) = person.checked_sub(identity).filter(|_| is_user_pointer(person)) else {
                 continue;
             };
@@ -255,8 +265,8 @@ impl GameRead for Session {
             let seller = self.process.read_u64(offer + t.offer_seller).unwrap_or(0);
             let word = self.process.read_u32(offer + t.offer_move_day).unwrap_or(0);
             let move_day = FmDate::from_raw((word & 0xFFFF) as u16, (word >> 16) as u16);
-            // An offer is waiting only while its day is still ahead: the game makes it on the day (state 20), and an
-            // old entry left agreed is not a move to come.
+            // 只有当转会日期仍在未来时，报价才算等待执行：游戏会在当天执行（状态 20），
+            // 而遗留的已同意旧记录不属于即将发生的转会。
             if let Some(today) = today
                 && move_day.is_none_or(|day| day <= today)
             {
@@ -280,19 +290,18 @@ impl GameRead for Session {
                 loan: kind == LOAN,
             });
         }
-        // A player can have more than one agreed offer listed; keep the move on the latest day.
+        // 同一名球员可能有多条已同意的报价；只保留日期最晚的一条。
         moves.sort_by_key(|moved| (moved.uid, std::cmp::Reverse(moved.move_day)));
         moves.dedup_by_key(|moved| moved.uid);
         Ok(moves)
     }
 }
 
-/// The transfer manager cache: the plugin base it was found under, and the manager with its vtable, or `None` when
-/// the search under that base found none.
+/// 转会经理缓存：找到它时所属的插件基址，以及经理地址和 vtable；该基址下没找到时记录 `None`。
 type KeptManager = Option<(u64, Option<(u64, u64)>)>;
 
-/// The game's one transfer manager, kept while its vtable is still there (the game makes another when it loads a save).
-/// A base whose class cannot be found is remembered too, so the search is not repeated on every refresh.
+/// 游戏中唯一的转会经理；只要 vtable 仍在就继续使用（读档后游戏会创建新的经理）。
+/// 连类都找不到的基址也会记住，避免每次刷新都重复搜索。
 fn transfer_manager(session: &Session, class: &str) -> Option<u64> {
     static KEPT: Mutex<KeptManager> = Mutex::new(None);
     let base = session.plugin.base;
@@ -305,7 +314,7 @@ fn transfer_manager(session: &Session, class: &str) -> Option<u64> {
                 return Some(manager);
             }
             None => return None,
-            // The vtable changed: the game made another manager, so look again.
+            // vtable 变了：游戏创建了新的经理，需要重新查找。
             Some(_) => {}
         }
     }
@@ -315,8 +324,8 @@ fn transfer_manager(session: &Session, class: &str) -> Option<u64> {
     found.map(|(manager, _)| manager)
 }
 
-/// Looks for the transfer manager: the static pointer the builds read so far keep before the training manager's, and
-/// where that check fails, the one object of the manager's class.
+/// 查找转会经理：优先使用目前已读取版本中位于训练经理之前的静态指针；该检查失败时，
+/// 再查找该类唯一的对象。
 fn find_transfer_manager(session: &Session, class: &str) -> Option<u64> {
     let (process, plugin) = (&session.process, &session.plugin);
     let expected = rtti::mangled(class);

@@ -10,6 +10,5 @@ authors.workspace = true
 [dependencies]
 eframe.workspace = true
 fmlibre-core.workspace = true
-fmlibre-mem.workspace = true
 fm27-game-read.workspace = true
 fm27-growth-model.workspace = true

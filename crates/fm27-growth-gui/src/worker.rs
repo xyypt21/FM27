@@ -1,22 +1,21 @@
-//! The thread that owns the game connection. The window sends [`Command`]s and reads [`Event`]s; no memory is read on
-//! the window's thread, so a slow read never freezes it.
+//! 持有游戏连接的线程。窗口发送 [`Command`] 并读取 [`Event`]；窗口线程不读取内存，
+//! 因此即使读取很慢也不会冻结界面。
 //!
-//! The worker connects on its own, retries until the game is running, previews once as soon as it connects, and, on
-//! each new in-game month, plans the settlement, writes it and reports what it wrote.
+//! worker 自行连接，游戏未运行时重试；连接成功后预览一次；每个新的游戏内月份到来时生成结算计划、
+//! 执行写入并报告结果。
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use fm27_game_read::GameRead;
-use fmlibre_core::{ArraySource, FmDate, Session, find_game};
-use fmlibre_mem::Process;
+use fm27_game_read::{GameRead, date_text};
+use fmlibre_core::{FmDate, Session};
 
 use crate::growth::{GrowthChange, GrowthSettings, month_key, plan_growth, settle};
 
-/// How often the in-game date is checked while the watcher runs.
+/// 监听器运行时检查游戏内日期的间隔。
 pub const POLL: Duration = Duration::from_secs(2);
 
-/// How long to wait before looking for the game again.
+/// 找不到游戏时，等待多久再重试。
 const RECONNECT: Duration = Duration::from_secs(3);
 
 pub enum Command {
@@ -31,13 +30,13 @@ pub enum Event {
     Running(bool),
 }
 
-/// What the window shows of one plan.
+/// 窗口显示的单个计划内容。
 pub struct PlanView {
     pub date: Option<String>,
-    /// How many players the controlled teams list, each once.
+    /// 受控球队列出的球员数量（每人只计一次）。
     pub considered: usize,
     pub changes: Vec<GrowthChange>,
-    /// Whether these changes have been written, as on a settlement, or are only planned.
+    /// 这些变化是否已经写入：结算后为真，仅预览时为假。
     pub written: bool,
 }
 
@@ -47,7 +46,7 @@ struct Watch {
     loads: Option<u64>,
 }
 
-/// Starts the worker thread and gives the window its ends of the two channels.
+/// 启动 worker 线程，并把两个 channel 的两端交给窗口。
 pub fn spawn(settings: GrowthSettings) -> (Sender<Command>, Receiver<Event>) {
     let (commands, inbox) = std::sync::mpsc::channel();
     let (events, outbox) = std::sync::mpsc::channel();
@@ -66,18 +65,18 @@ fn run(commands: Receiver<Command>, events: Sender<Event>, mut settings: GrowthS
     let mut last_plan_error: Option<String> = None;
     let mut last_start_error: Option<String> = None;
     loop {
-        // Connect on the first pass and retry while the game is not running.
+        // 第一次循环就尝试连接；游戏未运行时按间隔重试。
         if session.is_none() && Instant::now() >= next_connect {
             connect(&mut session, &events, &mut last_connect_error);
             if session.is_some() {
-                // The one automatic preview: at startup, once the game is found.
+                // 唯一一次自动预览：启动时找到游戏后立即执行。
                 preview(session.as_ref(), &settings, &events, &mut last_plan_error);
             } else {
                 next_connect = Instant::now() + RECONNECT;
             }
         }
 
-        // Start watching by itself as soon as a save can be watched; retry while the game is at its menus.
+        // 一旦有可监听的存档就自动开始监听；游戏停留在菜单时继续重试。
         if session.is_some() && watch.is_none() {
             match start(session.as_ref(), settings.clone(), &mut watch) {
                 Ok(date) => {
@@ -94,7 +93,7 @@ fn run(commands: Receiver<Command>, events: Sender<Event>, mut settings: GrowthS
             }
         }
 
-        // Wake every couple of seconds to retry connecting or starting, and to poll the in-game date.
+        // 每隔几秒醒来一次，重试连接或启动，并轮询游戏内日期。
         let command = match commands.recv_timeout(POLL) {
             Ok(command) => Some(command),
             Err(RecvTimeoutError::Timeout) => None,
@@ -121,7 +120,7 @@ fn run(commands: Receiver<Command>, events: Sender<Event>, mut settings: GrowthS
 }
 
 fn connect(session: &mut Option<Session>, events: &Sender<Event>, last_error: &mut Option<String>) {
-    match open() {
+    match fm27_game_read::connect() {
         Ok(connected) => {
             let summary = summarize(&connected);
             *session = Some(connected);
@@ -130,19 +129,13 @@ fn connect(session: &mut Option<Session>, events: &Sender<Event>, last_error: &m
         }
         Err(error) => {
             *session = None;
-            // Retrying every few seconds must not flood the log with the same failure.
+            // 每隔几秒重试一次，不能把同一条失败日志刷屏。
             if last_error.as_deref() != Some(error.as_str()) {
                 let _ = events.send(Event::Connected(Err(error.clone())));
             }
             *last_error = Some(error);
         }
     }
-}
-
-fn open() -> Result<Session, String> {
-    let pid = find_game(None).map_err(|error| error.to_string())?;
-    let process = Process::open_read_write(pid).map_err(|error| error.to_string())?;
-    Session::connect(process, ArraySource::ProfileFirst).map_err(|error| error.to_string())
 }
 
 fn summarize(session: &Session) -> String {
@@ -186,7 +179,7 @@ fn preview(
             })));
         }
         Err(error) => {
-            // A repeated manual preview must not flood the log with the same failure.
+            // 重复的手动预览不能把同一条失败日志刷屏。
             if last_error.as_deref() != Some(error.as_str()) {
                 let _ = events.send(Event::Plan(Err(error.clone())));
             }
@@ -204,21 +197,20 @@ fn start(session: Option<&Session>, settings: GrowthSettings, watch: &mut Option
     Ok(date)
 }
 
-/// What one poll does, decided from plain values so that it can be tested without a game.
+/// 一次轮询要做什么；只依赖普通值，因此无需游戏也能测试。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
-    /// Nothing to do: the month is unchanged or earlier, or the date cannot be read yet.
+    /// 无事可做：月份未变或更早，或日期暂时读不到。
     Idle,
-    /// The first month read: remember it, but do not write.
+    /// 第一次读到月份：记住它，但不写入。
     Remember,
-    /// The game's load counter changed: forget the month and wait for the next one.
+    /// 游戏的读档计数变化：忘记当前月份，等待下一个月。
     Reset,
-    /// The in-game month moved forward: plan, write and remember the new month.
+    /// 游戏内月份向前推进：生成计划、写入，并记住新的月份。
     Settle,
 }
 
-/// The poll's decision. A load is recognised only by the game's own counter; a month that moves back without one
-/// writes nothing and is simply ignored.
+/// 轮询的判定。读档只认游戏自己的计数器；没有读档而月份倒退时，不写入，直接忽略。
 fn decide(loads: (Option<u64>, Option<u64>), last_month: Option<i32>, key: Option<i32>) -> Step {
     if let (Some(then), Some(now)) = loads
         && now != then
@@ -232,7 +224,7 @@ fn decide(loads: (Option<u64>, Option<u64>), last_month: Option<i32>, key: Optio
     }
 }
 
-/// Checks the in-game date and, on a new month, settles the plan.
+/// 检查游戏内日期，并在新月份到来时执行结算。
 fn tick(session: Option<&Session>, watch: &mut Option<Watch>, events: &Sender<Event>) {
     let Some(session) = session else {
         return;
@@ -308,15 +300,11 @@ fn log(events: &Sender<Event>, line: &str) {
     let _ = events.send(Event::Log(line.to_owned()));
 }
 
-fn date_text(date: FmDate) -> String {
-    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Step, decide};
 
-    /// November 2026 as `decide` sees a month.
+    /// 2026 年 11 月，作为 `decide` 看到的月份编号。
     const MONTH: i32 = 2026 * 12 + 11;
 
     #[test]

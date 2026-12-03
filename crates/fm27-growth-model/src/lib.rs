@@ -1,8 +1,7 @@
-//! The rules the FM27 tools share: monthly CA growth, the age cap, and the squad-depth report.
+//! FM27 工具共用的规则：每月 CA 增长、年龄上限，以及阵容深度报告。
 //!
-//! Nothing here reads the game or opens a window. The windows translate what they read into [`squad::Candidate`]s and
-//! the model answers what would grow and how the squad is filled, so both windows follow the same rules and the rules
-//! can be tested without FM27.
+//! 这里不读取游戏，也不打开窗口。窗口把读到的数据转换成 [`squad::Candidate`]，模型返回谁会增长、
+//! 阵容如何填充，因此两个窗口遵循同一套规则，规则本身也能脱离 FM27 单独测试。
 
 pub mod date;
 pub mod settings;

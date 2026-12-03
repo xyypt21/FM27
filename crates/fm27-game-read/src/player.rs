@@ -1,7 +1,6 @@
-//! Reads a player from one object, without the game's player array.
+//! 从单个球员对象读取数据，不依赖游戏的球员总表。
 //!
-//! A copy of the targeted read `fmlibre-core` does for its squad screen, so the growth tools can read a team list
-//! without the core exposing it.
+//! 这是 `fmlibre-core` 为阵容界面所做的定向读取的副本，让成长工具可以读取球队名单，而无需 core 暴露该接口。
 
 use std::collections::HashMap;
 
@@ -10,8 +9,8 @@ use fmlibre_core::{
 };
 use fmlibre_mem::{Process, is_user_pointer};
 
-/// A player read from one team's list, without the game's player array: the fields the growth tools need, and where
-/// his object is, so a later write need not read the list again.
+/// 从某支球队的名单中读出的球员，不经过游戏的球员总表：只包含成长工具需要的字段，以及对象地址，
+/// 这样后续写入时无需再次读取名单。
 #[derive(Debug, Clone)]
 pub struct TeamPlayer {
     pub uid: u32,
@@ -19,21 +18,21 @@ pub struct TeamPlayer {
     pub date_of_birth: Option<FmDate>,
     pub current_ability: u16,
     pub potential_ability: i16,
-    /// Whether his club has put him on the transfer list, and on the loan list.
+    /// 俱乐部是否已将他挂牌出售，以及是否列入租借名单。
     pub transfer_listed: bool,
     pub loan_listed: bool,
-    /// The positions he can play (rated at least [`PLAYABLE_RATING`]), best first, as [`POSITIONS`] keys.
+    /// 他能踢的位置（评分至少为 [`PLAYABLE_RATING`]），按能力从高到低，使用 [`POSITIONS`] 的键。
     pub positions: Vec<&'static str>,
-    /// The team he plays for now, when its pointer is readable; used to tell a player on loan at another club.
+    /// 他目前效力的球队（指针可读时）；用于判断球员是否被租借到其他俱乐部。
     pub team: Option<u64>,
-    /// The team his contract ties him to, when its pointer is readable; the employer of a player on loan here.
+    /// 合同所属的球队（指针可读时）；用于识别租借在外的球员的雇主。
     pub employer_team: Option<u64>,
     pub address: u64,
-    /// How far this object's person block is shifted (see [`PlayerLayout::person_block_shifts`]).
+    /// 该对象的人员区块偏移量（见 [`PlayerLayout::person_block_shifts`]）。
     pub shift: u64,
 }
 
-/// Reads `object` as a player, keeping the shift found for its class in `shifts`.
+/// 把 `object` 当作球员读取，并按对象类名缓存找到的偏移量到 `shifts`。
 pub(crate) fn read_player(
     process: &Process,
     p: &PlayerLayout,
@@ -90,7 +89,7 @@ pub(crate) fn read_player(
     })
 }
 
-/// Positions rated at least [`PLAYABLE_RATING`], best first.
+/// 返回评分至少为 [`PLAYABLE_RATING`] 的位置，按评分从高到低排列。
 fn natural_positions(ratings: &[u8; POSITIONS.len()]) -> Vec<&'static str> {
     let mut playable: Vec<(u8, usize)> =
         ratings.iter().enumerate().filter(|&(_, &r)| r >= PLAYABLE_RATING).map(|(i, &r)| (r, i)).collect();
@@ -98,7 +97,7 @@ fn natural_positions(ratings: &[u8; POSITIONS.len()]) -> Vec<&'static str> {
     playable.into_iter().map(|(_, i)| POSITIONS[i]).collect()
 }
 
-/// The name FM shows for a person: the common name if set, otherwise first and last name, otherwise the full name.
+/// FM 显示的姓名：优先常用名，其次名 + 姓，再次完整姓名。
 fn display_name(
     common: Option<String>,
     first: Option<String>,
@@ -115,7 +114,7 @@ fn display_name(
         .unwrap_or_else(|| format!("UID {uid}"))
 }
 
-/// How far this object's person block is shifted, from the shift under which most of his name reads.
+/// 根据姓名读取结果判断该对象的人员区块偏移量。
 fn person_shift(process: &Process, p: &PlayerLayout, object: u64) -> u64 {
     let mut best = (0, 0);
     for &shift in &p.person_block_shifts {
@@ -127,7 +126,7 @@ fn person_shift(process: &Process, p: &PlayerLayout, object: u64) -> u64 {
     best.1
 }
 
-/// How many of a player's name parts (full name, first, last) decode under `shift`; zero when the UID is unset.
+/// 在 `shift` 下能读出多少个姓名片段（完整姓名、名、姓）；UID 未设置时返回 0。
 fn name_score(process: &Process, p: &PlayerLayout, object: u64, shift: u64) -> u32 {
     if !process.read_u32(object + p.at(p.uid, shift)).is_ok_and(|uid| uid != 0) {
         return 0;

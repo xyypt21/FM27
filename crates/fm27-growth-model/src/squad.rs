@@ -1,35 +1,35 @@
-//! ACA and APA, the depth quotas of a formation, which players fill them, and whom the sell rules allow.
+//! ACA 与 APA、阵型的深度配额、哪些球员填补配额，以及出售规则允许卖掉谁。
 
 use crate::settings::{GrowthSettings, growth_cap};
 
-/// The position keys a formation may name, as the game stores them, upper case for the window and the settings text.
+/// 阵型可以使用的位置键，与游戏保存的写法一致；窗口和设置文本使用大写。
 const POSITIONS: [&str; 15] =
     ["GK", "SW", "DL", "DC", "DR", "DM", "ML", "MC", "MR", "AML", "AMC", "AMR", "ST", "WBL", "WBR"];
 
-/// The bottom share of the selected players' APA that marks a position short of depth.
+/// 入选球员 APA 的底部比例；低于该分位视为该位置深度不足。
 const WEAK_APA_SHARE: f64 = 0.2;
 
-/// A goalkeeper needs one backup; every other position gets two players per starter plus two.
+/// 门将需要一名替补；其他每个位置按每名首发两名球员再加两名计算。
 const GOALKEEPER_DEPTH: usize = 2;
 
-/// A player as the game read him, before ACA and APA are worked out.
+/// 游戏读出的球员，尚未计算 ACA 和 APA。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Candidate {
     pub uid: u32,
     pub name: String,
-    /// Age in years and tenths; `None` when the birth date or the game date is unknown.
+    /// 年龄（年 + 十分之一年）；出生日期或游戏日期未知时为 `None`。
     pub age: Option<f32>,
     pub ca: u16,
     pub pa: i16,
-    /// The positions he can play, in any case; compared upper case.
+    /// 他能踢的位置，大小写不限；比较时统一转为大写。
     pub positions: Vec<String>,
-    /// He plays for another club on loan, so he is not part of the squad here.
+    /// 他被租借到其他俱乐部，因此不在当前阵容中。
     pub loaned_out: bool,
-    /// His club has already put him on the transfer list, so the sell rules need not name him.
+    /// 俱乐部已将他挂牌出售，因此出售规则无需再列出他。
     pub transfer_listed: bool,
 }
 
-/// A candidate with his ACA and APA worked out.
+/// 已计算好 ACA 和 APA 的候选球员。
 #[derive(Debug, Clone, PartialEq)]
 pub struct SquadEntry {
     pub uid: u32,
@@ -44,21 +44,21 @@ pub struct SquadEntry {
     pub apa: i32,
 }
 
-/// One position of the formation: its quota, the players who filled it, and what is missing.
+/// 阵型中的一个位置：配额、填补该位置的球员，以及缺失情况。
 #[derive(Debug, Clone)]
 pub struct PositionLine {
-    /// The game's position key, upper case.
+    /// 游戏的位置键，大写。
     pub position: String,
     pub quota: usize,
-    /// The players placed here, best ACA first.
+    /// 放在该位置的球员，按 ACA 从高到低。
     pub chosen: Vec<SquadEntry>,
-    /// How many of `chosen` are in the bottom APA slice of the squad.
+    /// `chosen` 中有多少球员处于阵容 APA 的底部区间。
     pub weak: usize,
-    /// Left-over players above the floor who can play here, at most one per weak player.
+    /// 高于底线、能踢该位置的剩余球员；每名弱球员最多一名替补。
     pub covers: Vec<SquadEntry>,
-    /// How many weak players still have no cover.
+    /// 仍没有替补的弱球员数量。
     pub missing: usize,
-    /// How far those uncovered weak players fall below the floor: `floor − APA + 1` each, summed; 0 without a gap.
+    /// 这些未覆盖弱球员低于底线的程度：每人 `floor − APA + 1`，求和；没有缺口时为 0。
     pub gap_score: i32,
 }
 
@@ -79,7 +79,7 @@ impl PositionLine {
         self.chosen.last().map(|player| player.aca)
     }
 
-    /// The status the window shows: `not used`, `empty`, `NEEDS DEPTH xN`, `covered by …`, `N short`, or `ok`.
+    /// 窗口显示的状态：`not used`、`empty`、`NEEDS DEPTH xN`、`covered by …`、`N short` 或 `ok`。
     pub fn status(&self) -> String {
         if self.quota == 0 {
             return "not used".to_owned();
@@ -100,29 +100,29 @@ impl PositionLine {
     }
 }
 
-/// One player and the rule that allows selling him.
+/// 一名球员以及允许出售他的规则。
 #[derive(Debug, Clone)]
 pub struct Sale {
     pub player: SquadEntry,
     pub reason: String,
 }
 
-/// Everything the squad window shows of one read.
+/// 一次读取后阵容窗口显示的全部内容。
 #[derive(Debug, Clone)]
 pub struct FilledSquad {
-    /// The depth quota of every position, in the game's order; a position the formation leaves out has a quota of 0.
+    /// 每个位置的深度配额，按游戏中的顺序；阵型未使用的位置配额为 0。
     pub depth: Vec<(String, usize)>,
     pub floor: Option<i32>,
     pub positions: Vec<PositionLine>,
-    /// Players who filled no quota, best ACA first.
+    /// 没有填入任何配额的球员，按 ACA 从高到低。
     pub unused: Vec<SquadEntry>,
     pub loaned_out: Vec<SquadEntry>,
     pub sell: Vec<Sale>,
-    /// How many distinct players filled at least one position.
+    /// 至少填补了一个位置的不同球员数量。
     pub unique: usize,
 }
 
-/// Works out the whole report: formation, squad, floor, gaps and sell candidates.
+/// 计算完整报告：阵型、阵容、底线、缺口和出售候选。
 pub fn build_squad(candidates: &[Candidate], settings: &GrowthSettings) -> Result<FilledSquad, String> {
     settings.validate()?;
     let formation = parse_formation(&settings.formation)?;
@@ -181,9 +181,8 @@ pub fn build_squad(candidates: &[Candidate], settings: &GrowthSettings) -> Resul
     Ok(FilledSquad { depth, floor, positions, unused, loaned_out, sell, unique })
 }
 
-/// Parses the formation text: `POSITION COUNT` pairs separated by commas, semicolons or newlines. The count is the
-/// number of starters and may be 0, which leaves the position unused. `=` may stand in for the space. Keys are compared
-/// upper case.
+/// 解析阵型文本：逗号、分号或换行分隔的 `POSITION COUNT` 对。数量表示首发人数，可以为 0，表示该位置不使用。
+/// `=` 可以代替空格。位置键比较时统一转为大写。
 pub fn parse_formation(text: &str) -> Result<Vec<(String, u8)>, String> {
     let mut formation = Vec::new();
     for chunk in text.split([',', ';', '\n']) {
@@ -216,8 +215,7 @@ pub fn parse_formation(text: &str) -> Result<Vec<(String, u8)>, String> {
     Ok(formation)
 }
 
-/// The starters of every position in the game's order; a position the text leaves out gets 0. Use this to edit a
-/// formation one position at a time.
+/// 按游戏顺序返回每个位置的首发人数；文本未列出的位置为 0。用于逐个位置编辑阵型。
 pub fn position_counts(formation: &[(String, u8)]) -> Vec<(String, u8)> {
     POSITIONS
         .iter()
@@ -228,8 +226,8 @@ pub fn position_counts(formation: &[(String, u8)]) -> Vec<(String, u8)> {
         .collect()
 }
 
-/// Ordered counts for all 15 positions from position/count pairs, as a formation file stores them. A missing position
-/// gets 0; unknown positions are an error, and the counts must add up to 11.
+/// 把位置/人数对转换为全部 15 个位置的有序计数，供阵型文件保存。缺失位置为 0；
+/// 未知位置视为错误，人数合计必须为 11。
 pub fn counts_from_map(counts: impl IntoIterator<Item = (String, u8)>) -> Result<Vec<(String, u8)>, String> {
     let mut ordered = position_counts(&[]);
     for (key, count) in counts {
@@ -246,7 +244,7 @@ pub fn counts_from_map(counts: impl IntoIterator<Item = (String, u8)>) -> Result
     Ok(ordered)
 }
 
-/// The formation text for counts, in the game's order, leaving out positions with no starters: `GK 1, DC 3, ...`.
+/// 按游戏顺序把计数写成阵型文本，省略首发人数为 0 的位置：`GK 1, DC 3, ...`。
 pub fn formation_text(counts: &[(String, u8)]) -> String {
     counts
         .iter()
@@ -256,8 +254,8 @@ pub fn formation_text(counts: &[(String, u8)]) -> String {
         .join(", ")
 }
 
-/// The depth quota of every position in the game's order: the goalkeeper needs two players, and every other position
-/// gets two per starter plus two. A position with no starters gets no quota. The formation must have eleven starters.
+/// 按游戏顺序返回每个位置的深度配额：门将需要两名球员，其他位置按每名首发两名再加两名计算。
+/// 没有首发的位置配额为 0。阵型必须有 11 名首发。
 pub fn depth_quotas(formation: &[(String, u8)]) -> Result<Vec<(String, usize)>, String> {
     let starters: u32 = formation.iter().map(|(_, count)| u32::from(*count)).sum();
     if starters != 11 {
@@ -279,12 +277,12 @@ pub fn depth_quotas(formation: &[(String, u8)]) -> Result<Vec<(String, usize)>, 
         .collect())
 }
 
-/// The CA a player reaches after `years` of monthly gains, rounded to an integer.
+/// 球员经过 `years` 年每月增长后的 CA，四舍五入为整数。
 pub fn ca_after_years(ca: u16, years: f32, monthly_gain: u16) -> i32 {
     (f64::from(ca) + f64::from(monthly_gain) * 12.0 * f64::from(years)).round() as i32
 }
 
-/// CA projected to `max_age`, capped by PA and by `apa_shortfall_years`: the shorter projection wins.
+/// 把 CA 预测到 `max_age`，同时受 PA 和 `apa_shortfall_years` 限制：较短的那个预测生效。
 pub fn predict_apa(ca: u16, pa: i16, age: Option<f32>, settings: &GrowthSettings) -> i32 {
     let Some(age) = age else {
         return i32::from(ca);
@@ -297,7 +295,7 @@ pub fn predict_apa(ca: u16, pa: i16, age: Option<f32>, settings: &GrowthSettings
     i32::from(pa).min(to_max_age).min(within_limit)
 }
 
-/// CA plus `aca_growth_years` of growth, capped by the age cap and APA.
+/// CA 加上 `aca_growth_years` 年的增长，同时受年龄上限和 APA 限制。
 pub fn predict_aca(ca: u16, pa: i16, age: Option<f32>, settings: &GrowthSettings) -> i32 {
     let Some(age) = age else {
         return i32::from(ca);
@@ -310,7 +308,7 @@ pub fn predict_aca(ca: u16, pa: i16, age: Option<f32>, settings: &GrowthSettings
     i32::from(ca).max(after_growth.min(cap).min(predict_apa(ca, pa, Some(age), settings)))
 }
 
-/// Works out ACA and APA for every candidate, best ACA first, then best APA.
+/// 为每名候选球员计算 ACA 和 APA，先按 ACA 从高到低，再按 APA 从高到低排序。
 pub fn prepare(candidates: &[Candidate], settings: &GrowthSettings) -> Vec<SquadEntry> {
     let mut entries: Vec<SquadEntry> = candidates
         .iter()
@@ -331,8 +329,8 @@ pub fn prepare(candidates: &[Candidate], settings: &GrowthSettings) -> Vec<Squad
     entries
 }
 
-/// Fills every quota from the best player down. One player may fill several positions. Returns the filled positions,
-/// in the quota order, and the players who filled none.
+/// 从最强的球员开始填满每个配额。一名球员可以填补多个位置。返回按配额顺序排列的各位置入选球员，
+/// 以及没有填补任何配额的球员。
 fn fill_squad(entries: Vec<SquadEntry>, depth: &[(String, usize)]) -> (Vec<Vec<SquadEntry>>, Vec<SquadEntry>) {
     let mut filled: Vec<Vec<SquadEntry>> = depth.iter().map(|_| Vec::new()).collect();
     let mut unused = Vec::new();
@@ -352,8 +350,8 @@ fn fill_squad(entries: Vec<SquadEntry>, depth: &[(String, usize)]) -> (Vec<Vec<S
     (filled, unused)
 }
 
-/// The APA that separates the bottom slice: the highest of the lowest `ceil(share × count)` APAs. Ties at the floor
-/// are all included. `None` without players.
+/// 划分底部区间的 APA 底线：最低的 `ceil(share × count)` 个 APA 中的最高值。与底线相同的全部算入。
+/// 没有球员时返回 `None`。
 fn apa_floor(values: impl IntoIterator<Item = i32>) -> Option<i32> {
     let mut values: Vec<i32> = values.into_iter().collect();
     if values.is_empty() {
@@ -364,7 +362,7 @@ fn apa_floor(values: impl IntoIterator<Item = i32>) -> Option<i32> {
     Some(values[slice.saturating_sub(1)])
 }
 
-/// Left-over players who can play `position` with an APA above the floor, best APA first, at most `wanted`.
+/// 能踢 `position`、APA 高于底线的剩余球员，按 APA 从高到低，最多 `wanted` 名。
 fn internal_cover(position: &str, unused: &[SquadEntry], floor: Option<i32>, wanted: usize) -> Vec<SquadEntry> {
     let Some(floor) = floor else {
         return Vec::new();
@@ -382,19 +380,19 @@ fn internal_cover(position: &str, unused: &[SquadEntry], floor: Option<i32>, wan
     covers
 }
 
-/// How far the weak players left without a cover fall below the floor: `floor − APA + 1` each, summed. A cover takes
-/// the weakest weak player first, so the stronger weak players are the ones left over.
+/// 仍没有替补的弱球员低于底线的程度：每人 `floor − APA + 1`，求和。替补先覆盖最弱的球员，
+/// 因此剩下的是相对更强的弱球员。
 fn gap_score(floor: i32, weak_apas: &[i32], missing: usize) -> i32 {
     if missing == 0 {
         return 0;
     }
     let mut weak = weak_apas.to_vec();
-    weak.sort_unstable(); // weakest first
+    weak.sort_unstable(); // 最弱的排在最前
     weak.iter().skip(weak.len().saturating_sub(missing)).map(|apa| floor - apa + 1).sum()
 }
 
-/// The left-over players the sell rules allow, with the reason: older than `max_age`, or older than `sell_age` with
-/// an APA at or below the floor. Players without a known age are never listed.
+/// 出售规则允许的剩余球员及原因：年龄超过 `max_age`，或年龄超过 `sell_age` 且 APA 不高于底线。
+/// 年龄未知的球员永远不会被列出。
 fn sell_candidates(unused: &[SquadEntry], floor: Option<i32>, settings: &GrowthSettings) -> Vec<Sale> {
     let max_age = f32::from(settings.max_age);
     let sell_age = settings.sell_age();
@@ -415,7 +413,7 @@ fn sell_candidates(unused: &[SquadEntry], floor: Option<i32>, settings: &GrowthS
         .collect()
 }
 
-/// A number without a trailing `.0`, so the reason reads `over 21` rather than `over 21.0`.
+/// 去掉小数末尾的 `.0`，让原因显示为 `over 21` 而不是 `over 21.0`。
 fn number(value: f32) -> String {
     if value.fract() == 0.0 { format!("{value:.0}") } else { format!("{value}") }
 }
@@ -450,7 +448,7 @@ mod tests {
     fn the_default_formation_fills_eleven_starters() {
         let formation = parse_formation(DEFAULT_FORMATION).unwrap();
         let quotas: Vec<_> = depth_quotas(&formation).unwrap();
-        assert_eq!(quotas.len(), POSITIONS.len()); // every position is shown, even an unused one
+        assert_eq!(quotas.len(), POSITIONS.len()); // 所有位置都会显示，包括未使用的位置
         assert_eq!(quotas.iter().map(|(_, quota)| quota).sum::<usize>(), 2 + 4 + 4 + 8 + 6 + 4 + 4 + 4);
         assert!(quotas.contains(&("GK".to_owned(), 2)));
         assert!(quotas.contains(&("DC".to_owned(), 8)));
@@ -459,11 +457,11 @@ mod tests {
 
     #[test]
     fn the_formation_is_checked() {
-        assert!(parse_formation("GK 1, DC 3, MC 2, ST 5").is_ok()); // 11 starters
-        assert!(parse_formation("GK 1, DC 3, MC 2, ST 5, AML 0").is_ok()); // an explicit zero changes nothing
-        assert!(parse_formation("GK 1, DC 3, MC 2, ST 4").and_then(|f| depth_quotas(&f)).is_err()); // 10
-        assert!(parse_formation("GK 1, GK 1, DC 3, MC 2, ST 4").is_err()); // twice
-        assert!(parse_formation("GK 1, XX 10").is_err()); // unknown
+        assert!(parse_formation("GK 1, DC 3, MC 2, ST 5").is_ok()); // 11 名首发
+        assert!(parse_formation("GK 1, DC 3, MC 2, ST 5, AML 0").is_ok()); // 显式写 0 不改变结果
+        assert!(parse_formation("GK 1, DC 3, MC 2, ST 4").and_then(|f| depth_quotas(&f)).is_err()); // 10 名
+        assert!(parse_formation("GK 1, GK 1, DC 3, MC 2, ST 4").is_err()); // 重复
+        assert!(parse_formation("GK 1, XX 10").is_err()); // 未知位置
         assert!(parse_formation("GK=1, DC=3, MC=2, ST=5").is_ok());
         assert!(parse_formation("GK, DC 3, MC 2, ST 6").is_err());
         assert!(parse_formation("").is_err());
@@ -476,7 +474,7 @@ mod tests {
         assert_eq!(counts.len(), POSITIONS.len());
         assert_eq!(counts.iter().find(|(position, _)| position == "AML").unwrap().1, 0);
         assert_eq!(counts.iter().find(|(position, _)| position == "AMC").unwrap().1, 1);
-        // Zeros are left out of the text; the positions that remain stay in the game's order.
+        // 0 不会写入文本；保留的位置仍按游戏顺序排列。
         assert_eq!(formation_text(&counts), "GK 1, DC 3, MC 2, AMC 1, ST 4");
         assert_eq!(position_counts(&parse_formation(&formation_text(&counts)).unwrap()), counts);
     }
@@ -500,17 +498,17 @@ mod tests {
 
     #[test]
     fn aca_and_apa_follow_the_growth_rules() {
-        let settings = settings(); // gain 2, max_age 23, shortfall 2, growth 0.5
-        // 24 CA a year at gain 2.
-        assert_eq!(predict_apa(100, 150, Some(21.0), &settings), 148); // two years, under PA
-        assert_eq!(predict_apa(100, 130, Some(18.0), &settings), 130); // PA wins
-        assert_eq!(predict_apa(100, 150, Some(23.0), &settings), 100); // too old to project
-        assert_eq!(predict_apa(100, 150, None, &settings), 100); // unknown age
+        let settings = settings(); // 每月 +2，max_age 23，预测年限 2，ACA 增长 0.5
+        // 每月 +2 时每年 24 CA。
+        assert_eq!(predict_apa(100, 150, Some(21.0), &settings), 148); // 两年，未超过 PA
+        assert_eq!(predict_apa(100, 130, Some(18.0), &settings), 130); // PA 更低
+        assert_eq!(predict_apa(100, 150, Some(23.0), &settings), 100); // 年龄太大，不再预测
+        assert_eq!(predict_apa(100, 150, None, &settings), 100); // 年龄未知
 
-        assert_eq!(predict_aca(100, 150, Some(18.0), &settings), 105); // the cap at 18 is 105, half a year is 112
-        assert_eq!(predict_aca(80, 150, Some(18.0), &settings), 92); // half a year is 12 CA, under the cap
-        assert_eq!(predict_aca(80, 200, Some(21.0), &settings), 92); // half a year is 12 CA, under PA
-        assert_eq!(predict_aca(140, 150, Some(21.0), &settings), 140); // the cap at 21 is 135, already above
+        assert_eq!(predict_aca(100, 150, Some(18.0), &settings), 105); // 18 岁上限为 105，半年可到 112
+        assert_eq!(predict_aca(80, 150, Some(18.0), &settings), 92); // 半年 +12 CA，低于上限
+        assert_eq!(predict_aca(80, 200, Some(21.0), &settings), 92); // 半年 +12 CA，低于 PA
+        assert_eq!(predict_aca(140, 150, Some(21.0), &settings), 140); // 21 岁上限为 135，已超过
         assert_eq!(predict_aca(80, 150, None, &settings), 80);
     }
 
@@ -520,7 +518,7 @@ mod tests {
         let players = vec![candidate(1, "Best", Some(20.0), 100, 150, &["mc", "amc", "dm"])];
         let report = build_squad(&players, &settings).unwrap();
         let filled: Vec<_> = report.positions.iter().map(|line| line.count()).collect();
-        // Only the positions in the default formation can be filled, and every one by the same player.
+        // 默认阵型中只有实际使用的位置能被填满，而且全部由同一名球员填补。
         let mc = report.positions.iter().find(|line| line.position == "MC").unwrap();
         let amc = report.positions.iter().find(|line| line.position == "AMC").unwrap();
         assert_eq!(mc.count(), 1);
@@ -541,7 +539,7 @@ mod tests {
         assert_eq!(aml.count(), 0);
         assert_eq!(aml.missing, 0);
         assert_eq!(aml.status(), "not used");
-        // He only plays the unused position, so the squad has no room for him.
+        // 他只能踢未使用的位置，因此阵容中没有他的位置。
         assert_eq!(report.unused.len(), 1);
         assert_eq!(report.unique, 0);
     }
@@ -565,12 +563,12 @@ mod tests {
         assert_eq!(apa_floor([10, 20, 30, 40, 50, 60]), Some(20)); // ceil(1.2) = 2
         assert_eq!(apa_floor([7]), Some(7));
         assert_eq!(apa_floor(std::iter::empty::<i32>()), None);
-        assert_eq!(apa_floor([5, 5, 5, 5, 5]), Some(5)); // ties at the floor are all weak
+        assert_eq!(apa_floor([5, 5, 5, 5, 5]), Some(5)); // 与底线相同的都算弱球员
     }
 
     #[test]
     fn a_weak_player_needs_one_cover_and_two_need_two() {
-        // The goalkeeper quota is 2 whatever the formation, so this leaves one weak player and one cover.
+        // 无论阵型如何，门将配额都是 2，因此这里留下一个弱球员和一个替补。
         let settings = GrowthSettings { formation: "GK 11".to_owned(), ..settings() };
         let players = vec![
             candidate(1, "Selected A", Some(20.0), 120, 200, &["gk"]),
@@ -580,7 +578,7 @@ mod tests {
         let report = build_squad(&players, &settings).unwrap();
         let gk = report.positions.iter().find(|line| line.position == "GK").unwrap();
         assert_eq!(gk.count(), 2);
-        assert_eq!(gk.weak, 1); // the floor is the lower of the two APAs
+        assert_eq!(gk.weak, 1); // 底线是两人 APA 中较低的那个
         assert_eq!(gk.covers.len(), 1);
         assert_eq!(gk.missing, 0);
         assert_eq!(gk.gap_score, 0);
@@ -589,8 +587,8 @@ mod tests {
 
     #[test]
     fn a_gap_is_scored_by_how_far_its_uncovered_weak_players_fall() {
-        assert_eq!(gap_score(40, &[10, 30], 2), 42); // floor − 10 + 1, and floor − 30 + 1
-        assert_eq!(gap_score(40, &[10, 30], 1), 11); // a cover takes the weaker one first
+        assert_eq!(gap_score(40, &[10, 30], 2), 42); // floor − 10 + 1，以及 floor − 30 + 1
+        assert_eq!(gap_score(40, &[10, 30], 1), 11); // 替补先覆盖更弱的球员
         assert_eq!(gap_score(40, &[10, 30], 0), 0);
     }
 
@@ -608,9 +606,9 @@ mod tests {
 
     #[test]
     fn sell_rules() {
-        let settings = settings(); // max_age 23, shortfall 2 → cutoff 21
+        let settings = settings(); // max_age 23，预测年限 2 → 分界 21
         let mut players = Vec::new();
-        // Fill the squad so everyone else is left over.
+        // 填满阵容，让其他人成为剩余球员。
         for (uid, position) in (1..=8).zip(["gk", "gk", "dc", "dc", "dc", "dc", "mc", "st"]) {
             players.push(candidate(uid, "Squad", Some(20.0), 150, 200, &[position]));
         }
@@ -643,21 +641,21 @@ mod tests {
         settings.sell_age = Some(20);
         let report = build_squad(&players, &settings).unwrap();
         let names: Vec<_> = report.sell.iter().map(|sale| sale.player.name.as_str()).collect();
-        assert!(names.contains(&"Young")); // 21 > 20 and weak
+        assert!(names.contains(&"Young")); // 21 > 20 且 APA 低
         assert!(names.contains(&"Cutoff"));
-        assert!(names.contains(&"Old")); // 24 > 23, whatever his APA
+        assert!(names.contains(&"Old")); // 24 > 23，无论 APA 如何
 
         settings.sell_age = Some(30);
         let report = build_squad(&players, &settings).unwrap();
         let names: Vec<_> = report.sell.iter().map(|sale| sale.player.name.as_str()).collect();
-        assert_eq!(names, ["Old"]); // only the hard max_age cutoff remains
+        assert_eq!(names, ["Old"]); // 只剩硬性的 max_age 分界
     }
 
     #[test]
     fn a_transfer_listed_player_is_not_a_sell_candidate() {
         let settings = settings();
         let mut players = Vec::new();
-        // Fill the squad so everyone else is left over.
+        // 填满阵容，让其他人成为剩余球员。
         for (uid, position) in (1..=8).zip(["gk", "gk", "dc", "dc", "dc", "dc", "mc", "st"]) {
             players.push(candidate(uid, "Squad", Some(20.0), 150, 200, &[position]));
         }

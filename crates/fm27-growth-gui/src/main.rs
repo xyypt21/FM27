@@ -1,19 +1,16 @@
-//! A standalone window for the FM27 CA growth: attach to the running game, preview the next monthly settlement and
-//! watch the in-game date.
+//! FM27 CA 增长的独立窗口：连接正在运行的游戏，预览下一次每月结算，并监听游戏内日期。
 //!
-//! It connects and previews once by itself, retrying while the game is not running. The watcher starts on request and
-//! then writes on each new in-game month. Settings are saved when the window closes.
+//! 它会自行连接并预览一次，游戏未运行时自动重试。监听器会自动启动，并在每个新的游戏内月份写入 CA。
+//! 窗口关闭时保存设置。
 //!
-//! It borrows all of its game knowledge from `fmlibre-core` (build profiles, layouts, players, teams, dates), so it
-//! has no offsets of its own and builds without Tauri, the web front end or npm. The growth rules live in
-//! [`growth`], beside the window, so `fmlibre-core` stays as upstream has it:
+//! 所有游戏知识都来自 `fmlibre-core`（构建 profile、layout、球员、球队、日期），因此本窗口没有自己的偏移量，
+//! 也不需要 Tauri、前端或 npm 即可构建。增长规则位于窗口旁边的 [`growth`] 中，`fmlibre-core` 保持上游原样：
 //!
 //! ```text
 //! cargo run -p fm27-growth-gui
 //! ```
 //!
-//! The workspace's `dev` profile leaves out debug information, so a local build is not the hundreds of megabytes a
-//! default debug build of eframe would be.
+//! workspace 的 `dev` profile 不生成调试信息，因此本地构建不会像 eframe 默认 debug 构建那样达到数百 MB。
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -30,7 +27,7 @@ use fm27_growth_model::{load_settings, settings_path, update_settings};
 use growth::GrowthSettings;
 use worker::{Command, Event, PlanView};
 
-/// The newest log lines kept: the watcher may run for a long time.
+/// 保留的最新日志行数：监听器可能运行很久。
 const MOST_LOG_LINES: usize = 2000;
 
 fn main() -> eframe::Result {
@@ -48,7 +45,7 @@ fn main() -> eframe::Result {
     )
 }
 
-/// Adds a Windows CJK font as a fallback, so Chinese club and player names do not render as boxes.
+/// 添加 Windows 中日韩字体作为后备，避免中文俱乐部名和球员名显示成方框。
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     for path in [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf", r"C:\Windows\Fonts\simsun.ttc"] {
@@ -69,7 +66,7 @@ struct App {
     events: Receiver<Event>,
     settings: GrowthSettings,
     sent_settings: GrowthSettings,
-    /// The settings as they were read at start, to save only when this window changed them.
+    /// 启动时读取的设置，用于判断本窗口是否修改过，只在修改后保存。
     loaded_settings: GrowthSettings,
     connected: bool,
     running: bool,
@@ -310,7 +307,7 @@ impl eframe::App for App {
             self.on_event(event);
         }
 
-        // With no Start button, the worker keeps its watcher settings current from these edits.
+        // 没有 Start 按钮，worker 根据这里的编辑内容保持监听设置最新。
         if self.settings != self.sent_settings {
             self.sent_settings = self.settings.clone();
             self.send(Command::Settings(self.settings.clone()));
@@ -342,13 +339,13 @@ impl eframe::App for App {
             self.show_rules = open;
         }
 
-        // The worker's events are polled through a channel: keep looking even when there is no input.
+        // worker 的事件通过 channel 轮询；即使没有输入也要继续检查。
         ui.ctx().request_repaint_after(Duration::from_millis(200));
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        // The squad window shares this file. Save only the fields this window owns, and only when they changed, so a
-        // stale copy never overwrites what the other window wrote.
+        // 阵容窗口共用该文件。只保存本窗口负责的字段，并且只在它们变化时保存，
+        // 避免用旧副本覆盖另一个窗口写入的内容。
         if self.settings != self.loaded_settings && self.settings.validate().is_ok() {
             let settings = &self.settings;
             update_settings(|saved| {

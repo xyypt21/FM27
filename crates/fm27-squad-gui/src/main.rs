@@ -1,7 +1,7 @@
-//! A standalone window for FM27 squad depth: ACA/APA, the gaps a formation leaves, and whom the sell rules allow.
+//! FM27 阵容深度的独立窗口：ACA/APA、阵型留下的缺口，以及出售规则允许卖掉谁。
 //!
-//! It connects by itself, reads every 30 seconds, and only reads the game. The rules live in `fm27-growth-model` beside
-//! the growth window's, and both windows share one settings file.
+//! 它会自行连接，每 30 秒读取一次，并且只读取游戏。规则位于 `fm27-growth-model`，与增长窗口共享，
+//! 两个窗口也共用一个设置文件。
 //!
 //! ```text
 //! cargo run -p fm27-squad-gui
@@ -30,11 +30,11 @@ const GOOD_COLOR_DARK: Color32 = Color32::from_rgb(0x5c, 0xc9, 0x8a);
 const MUTED_COLOR: Color32 = Color32::from_rgb(0x5f, 0x63, 0x68);
 const MUTED_COLOR_DARK: Color32 = Color32::from_rgb(0x9a, 0x9f, 0xa5);
 
-/// The height of one table row, and the gap between rows.
+/// 表格行高，以及行间距。
 const ROW_HEIGHT: f32 = 16.0;
 const ROW_SPACING: f32 = 2.0;
 
-/// The positions table, grouped: keepers, defenders, midfield, attack. Every one of the 15 positions appears once.
+/// 位置表的分组：门将、后卫、中场、前锋。15 个位置每个只出现一次。
 const POSITION_GROUPS: [(&str, &[&str]); 4] = [
     ("Keeper", &["GK", "SW"]),
     ("Defence", &["DL", "DC", "DR", "WBL", "WBR"]),
@@ -58,7 +58,7 @@ fn main() -> eframe::Result {
     )
 }
 
-/// Adds a Windows CJK font as a fallback, so Chinese club and player names do not render as boxes.
+/// 添加 Windows 中日韩字体作为后备，避免中文俱乐部名和球员名显示成方框。
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     for path in [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf", r"C:\Windows\Fonts\simsun.ttc"] {
@@ -74,7 +74,7 @@ fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 }
 
-/// Tightens the default spacing so two tables fit without scrolling the window itself.
+/// 收紧默认间距，让两个表格无需滚动整个窗口也能放下。
 fn install_style(ctx: &egui::Context) {
     ctx.all_styles_mut(|style| {
         style.spacing.item_spacing = egui::vec2(8.0, ROW_SPACING + 2.0);
@@ -99,7 +99,7 @@ struct App {
     commands: Sender<Command>,
     events: Receiver<Event>,
     settings: GrowthSettings,
-    /// The starters of every position, in the game's order; edited in the positions table.
+    /// 每个位置的首发人数，按游戏顺序排列；在位置表中编辑。
     counts: Vec<(String, u8)>,
     formation_error: Option<String>,
     view: Option<SquadView>,
@@ -107,18 +107,18 @@ struct App {
     error: Option<String>,
     show_rules: bool,
     show_settings: bool,
-    /// Whether the ACA/APA settings were edited and are to be saved on exit.
+    /// ACA/APA 设置是否被编辑过，退出时是否需要保存。
     settings_dirty: bool,
 }
 
 impl App {
     fn new() -> Self {
         let mut settings = load_settings();
-        // The formation file is the source; an older settings file and then the default fill the gap.
+        // 阵型文件是首选来源；其次尝试旧设置文件中的阵型，最后使用默认值。
         let counts = load_formation()
             .or_else(|| parse_formation(&settings.formation).ok().map(|formation| position_counts(&formation)))
             .unwrap_or_else(default_counts);
-        // Keep the worker's copy valid and in the game's order.
+        // 保持 worker 手中的副本有效，并符合游戏中的位置顺序。
         settings.formation = formation_text(&counts);
         let (commands, events) = worker::spawn(settings.clone());
         Self {
@@ -140,7 +140,7 @@ impl App {
         let _ = self.commands.send(command);
     }
 
-    /// Applies the edited starters when they add up to 11; otherwise the last valid formation stays in use.
+    /// 编辑后的首发人数合计为 11 时立即应用；否则保留上一次有效的阵型。
     fn apply_counts(&mut self) {
         let starters: u32 = self.counts.iter().map(|(_, count)| u32::from(*count)).sum();
         if starters != 11 {
@@ -241,8 +241,7 @@ impl App {
             missing: usize,
             score: i32,
         }
-        // The last report, matched to the positions in editing order, so the counts can change without borrowing the
-        // view while the table is edited.
+        // 把上一次报告按编辑顺序匹配到位置，这样编辑人数时无需在编辑表格期间借用视图。
         let rows: Vec<Option<Row>> = self
             .counts
             .iter()
@@ -261,8 +260,8 @@ impl App {
             })
             .collect();
 
-        // Keep one line free under the table, so the summary stays visible instead of being pushed out of the window.
-        // Positions short of depth are scored by how far their uncovered weak players fall below the floor, worst first.
+        // 在表格下方留一行空间，让汇总始终可见，而不会被挤出窗口。
+        // 深度不足的位置按未覆盖弱球员低于底线的程度评分，最差的排在最前。
         let mut gaps: Vec<(&str, i32, usize)> = self
             .counts
             .iter()
@@ -491,7 +490,7 @@ impl App {
         });
     }
 
-    /// The inputs of ACA and APA, editable; a valid edit is sent to the worker at once and saved when the window closes.
+    /// ACA 与 APA 的输入项，可编辑；有效修改立即发送给 worker，并在窗口关闭时保存。
     fn settings_body(&mut self, ui: &mut egui::Ui) {
         ui.label(
             RichText::new("These are the inputs of ACA and APA, shared with the growth window through settings.json.")
@@ -588,7 +587,7 @@ impl App {
     }
 }
 
-/// A compact `name value` pair for the summary strip.
+/// 汇总条中紧凑的 `名称 值` 组合。
 fn metric_strip(ui: &mut egui::Ui, metrics: &[(&str, String)]) {
     for (index, (name, value)) in metrics.iter().enumerate() {
         if index > 0 {
@@ -609,7 +608,7 @@ fn number_cell(ui: &mut egui::Ui, width: f32, text: impl Into<String>) {
     ui.add_sized([width, ROW_HEIGHT], egui::Label::new(text).halign(Align::RIGHT));
 }
 
-/// A full-width group label, with the other columns left empty so the grid keeps its alignment.
+/// 占满整行的分组标签，其他列留空，以保持网格对齐。
 fn group_row(ui: &mut egui::Ui, name: &str, widths: &[f32]) {
     let text = RichText::new(name).small().strong().color(muted(ui));
     ui.add_sized([widths[0], ROW_HEIGHT], egui::Label::new(text));
@@ -623,7 +622,7 @@ fn number(value: f32) -> String {
     if value.fract() == 0.0 { format!("{value:.0}") } else { format!("{value}") }
 }
 
-/// The default formation as editable counts.
+/// 默认阵型，转换为可编辑的计数。
 fn default_counts() -> Vec<(String, u8)> {
     parse_formation(DEFAULT_FORMATION).map_or_else(|_| Vec::new(), |formation| position_counts(&formation))
 }
@@ -635,7 +634,7 @@ impl eframe::App for App {
         }
 
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
-        // Half the width for the sell candidates on the right, the other half for the positions.
+        // 右半部分显示出售候选，左半部分显示位置。
         let half = (ui.available_width() * 0.5).max(300.0);
         egui::Panel::right("sell_half").exact_size(half).show(ui, |ui| {
             ui.add_space(2.0);
@@ -670,12 +669,12 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        // Save the last valid formation, never an unfinished edit. It is read back at the next start.
+        // 只保存最后一次有效的阵型，绝不保存未完成的编辑。下次启动时会重新读取。
         let counts = parse_formation(&self.settings.formation)
             .map_or_else(|_| default_counts(), |formation| position_counts(&formation));
         let _ = save_formation(&counts);
-        // The growth window shares this file. Save only the ACA/APA inputs this window owns, and only when they changed,
-        // so a stale copy never overwrites what the other window wrote.
+        // 增长窗口共用该文件。只保存本窗口负责的 ACA/APA 输入，并且只在它们变化时保存，
+        // 避免用旧副本覆盖另一个窗口写入的内容。
         if self.settings_dirty && self.settings.validate().is_ok() {
             let settings = &self.settings;
             update_settings(|saved| {

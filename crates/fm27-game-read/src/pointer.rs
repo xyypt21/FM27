@@ -1,10 +1,10 @@
-//! A list of pointers the game keeps as `(begin, end, capacity)`.
+//! 游戏用 `(begin, end, capacity)` 保存的指针列表。
 //!
-//! A copy of the private list `fmlibre-core` uses, so the growth tools can walk a list without the core exposing it.
+//! 这里复制了 `fmlibre-core` 的私有列表读取逻辑，让成长工具无需 core 暴露接口也能遍历列表。
 
 use fmlibre_mem::{Process, is_user_pointer};
 
-/// The longest list of pointers the growth tools accept; the game's own lists are far shorter.
+/// 成长工具接受的最大指针数量；游戏自身的列表远小于这个值。
 pub(crate) const LONGEST_LIST: u64 = 2_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,12 +15,12 @@ pub(crate) struct PointerList {
 }
 
 impl PointerList {
-    /// The list whose header is at `header`, or `None` when the header does not hold one.
+    /// 读取位于 `header` 的列表头；头部内容不合法时返回 `None`。
     pub(crate) fn read(process: &Process, header: u64) -> Result<Option<Self>, String> {
         Self::read_up_to(process, header, LONGEST_LIST)
     }
 
-    /// [`PointerList::read`] for a list whose block may hold up to `longest` pointers.
+    /// 同 [`PointerList::read`]，但允许列表最多容纳 `longest` 个指针。
     pub(crate) fn read_up_to(process: &Process, header: u64, longest: u64) -> Result<Option<Self>, String> {
         let bytes = process.read_bytes(header, 24).map_err(|error| error.to_string())?;
         let word = |i: usize| u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().expect("8 bytes"));

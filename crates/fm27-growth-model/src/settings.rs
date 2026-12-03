@@ -1,24 +1,23 @@
-//! The growth settings and the rules that write CA: the age cap in steps, what one settlement adds, and when a player
-//! is too old or too close to his PA to grow.
+//! 增长设置与写入 CA 的规则：分档年龄上限、一次结算增加多少 CA，以及球员何时因年龄或接近 PA 而停止增长。
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// The formation the squad window starts with: eleven starters in the game's position keys, as the user writes them.
+/// 阵容窗口启动时使用的默认阵型：按用户书写方式给出 11 名首发，使用游戏的位置键。
 pub const DEFAULT_FORMATION: &str = "GK 1, WBL 1, WBR 1, DC 3, MC 2, AML 1, AMR 1, ST 1";
 
-/// The age cap in steps: 70% of PA through `age70`, 80% through `age80`, 90% through `age90`, PA itself from there on.
-/// Each age is the last one at its share, and a tenth more takes the next step.
+/// 分档年龄上限：`age70` 及以前为 PA 的 70%，`age80` 及以前为 80%，`age90` 及以前为 90%，之后为 PA 本身。
+/// 每个年龄是所在档的最后一年，再多十分之一年就进入下一档。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CapRule {
-    /// The last age (and younger) at 70% of PA.
+    /// 处于 70% PA 档的最后年龄（含该年龄）。
     pub age70: u16,
-    /// The last age at 80% of PA.
+    /// 处于 80% PA 档的最后年龄。
     pub age80: u16,
-    /// The last age at 90% of PA.
+    /// 处于 90% PA 档的最后年龄。
     pub age90: u16,
 }
 
@@ -28,22 +27,22 @@ impl Default for CapRule {
     }
 }
 
-/// What a settlement does, the cap it keeps to, and the projections the squad window shows.
+/// 一次结算做什么、遵循哪个年龄上限，以及阵容窗口显示哪些预测值。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GrowthSettings {
-    /// CA added each in-game month.
+    /// 每个游戏内月份增加的 CA。
     pub monthly_gain: u16,
-    /// No growth at or above this age.
+    /// 达到或超过此年龄后不再增长。
     pub max_age: u16,
-    /// How many years of growth APA may promise, however far `max_age` is.
+    /// 无论 `max_age` 多大，APA 最多预测多少年的增长。
     pub apa_shortfall_years: f32,
-    /// How many years of growth ACA shows now.
+    /// ACA 当前显示多少年的增长。
     pub aca_growth_years: f32,
     pub cap: CapRule,
-    /// The age the sell rules divide at. `None` uses [`GrowthSettings::max_age`].
+    /// 出售规则使用的年龄分界；`None` 时使用 [`GrowthSettings::max_age`]。
     pub sell_age: Option<u16>,
-    /// The squad window's formation, one `POSITION COUNT` pair per position; a count of 0 leaves it unused.
+    /// 阵容窗口使用的阵型，每个位置一个 `POSITION COUNT` 对；数量为 0 表示该位置不使用。
     pub formation: String,
 }
 
@@ -62,12 +61,12 @@ impl Default for GrowthSettings {
 }
 
 impl GrowthSettings {
-    /// The age the weak-player sell rule divides at: `sell_age` when set, else the old `max_age - apa_shortfall_years`.
+    /// 弱球员出售规则的年龄分界：设置了 `sell_age` 就用它，否则用旧的 `max_age - apa_shortfall_years`。
     pub fn sell_age(&self) -> f32 {
         self.sell_age.map_or_else(|| f32::from(self.max_age) - self.apa_shortfall_years, f32::from)
     }
 
-    /// The settings the tool accepts: a positive gain, a sane age cap, and positive growth spans.
+    /// 校验工具能接受的设置：增长量为正、年龄上限合理、增长年限为正。
     pub fn validate(&self) -> Result<(), String> {
         if self.monthly_gain == 0 {
             return Err("monthly_gain must be a positive integer".to_owned());
@@ -87,12 +86,12 @@ impl GrowthSettings {
     }
 }
 
-/// The in-game month as a number that orders as the months do, e.g. 2026 × 12 + 7 for July 2026.
+/// 游戏内月份的可比较编号，例如 2026 年 7 月为 2026 × 12 + 7。
 pub fn month_key(year: u16, month: u8) -> i32 {
     i32::from(year) * 12 + i32::from(month)
 }
 
-/// The CA ceiling for this age: 70% of PA through `age70`, 80% until `age80`, 90% until `age90`, PA itself from there on.
+/// 该年龄对应的 CA 上限：`age70` 及以前为 PA 的 70%，`age80` 及以前为 80%，`age90` 及以前为 90%，之后为 PA 本身。
 pub fn growth_cap(age: f64, pa: i16, cap: &CapRule) -> i32 {
     let ratio = if age <= f64::from(cap.age70) {
         0.7
@@ -106,8 +105,8 @@ pub fn growth_cap(age: f64, pa: i16, cap: &CapRule) -> i32 {
     (f64::from(pa) * ratio).round().clamp(0.0, f64::from(pa)) as i32
 }
 
-/// His CA after a settlement, or `None` when he does not grow: at or past `max_age`, at his cap, or with abilities
-/// that are not a real player record (FM keeps PA as a range with negative values).
+/// 一次结算后的 CA；不增长时返回 `None`：已达到或超过 `max_age`、已达到上限，
+/// 或能力值不是真实球员记录（FM 会把 PA 保存为带负数的范围）。
 pub fn growth_target(ca: u16, pa: i16, age: f64, settings: &GrowthSettings) -> Option<u16> {
     if !(1..=200).contains(&i32::from(ca)) || pa <= 0 || pa > 200 {
         return None;
@@ -120,7 +119,7 @@ pub fn growth_target(ca: u16, pa: i16, age: f64, settings: &GrowthSettings) -> O
     (new_ca <= cap).then_some(new_ca as u16)
 }
 
-/// Where the settings file lives: under `%APPDATA%`, or beside the working directory without it.
+/// 设置文件的位置：`%APPDATA%` 下；没有该环境变量时放在工作目录旁。
 pub fn settings_path() -> PathBuf {
     match std::env::var_os("APPDATA") {
         Some(dir) => PathBuf::from(dir).join("fm27-growth").join("settings.json"),
@@ -128,12 +127,12 @@ pub fn settings_path() -> PathBuf {
     }
 }
 
-/// The settings on disk, or the defaults when the file is missing or unreadable.
+/// 读取磁盘上的设置；文件缺失或无法读取时使用默认值。
 pub fn load_settings() -> GrowthSettings {
     std::fs::read_to_string(settings_path()).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
 
-/// Writes the settings, creating their directory when needed.
+/// 写入设置，需要时创建目录。
 pub fn save_settings(settings: &GrowthSettings) {
     let path = settings_path();
     if let Some(dir) = path.parent() {
@@ -144,27 +143,27 @@ pub fn save_settings(settings: &GrowthSettings) {
     }
 }
 
-/// Re-reads the settings file, changes what `edit` changes, and writes it back. The two windows share one file, so a
-/// window saves only the fields it owns and keeps the other window's.
+/// 重新读取设置文件，用 `edit` 修改后写回。两个窗口共用一个文件，
+/// 因此每个窗口只保存自己负责的字段，保留另一个窗口写入的内容。
 pub fn update_settings(edit: impl FnOnce(&mut GrowthSettings)) {
     let mut settings = load_settings();
     edit(&mut settings);
     save_settings(&settings);
 }
 
-/// Where the squad window keeps its formation: beside the settings file.
+/// 阵容窗口保存阵型的位置：与设置文件同目录。
 pub fn formation_path() -> PathBuf {
     settings_path().with_file_name("formation.json")
 }
 
-/// The formation file as all 15 starters, or `None` when it is missing or not a valid formation.
+/// 读取阵型文件中的全部 15 个位置；文件缺失或不是合法阵型时返回 `None`。
 pub fn load_formation() -> Option<Vec<(String, u8)>> {
     let text = std::fs::read_to_string(formation_path()).ok()?;
     let counts: BTreeMap<String, u8> = serde_json::from_str(&text).ok()?;
     crate::squad::counts_from_map(counts).ok()
 }
 
-/// Writes all 15 starters, zeros included, creating the directory when needed.
+/// 写入全部 15 个位置（包括 0），需要时创建目录。
 pub fn save_formation(counts: &[(String, u8)]) -> Result<(), String> {
     let path = formation_path();
     if let Some(dir) = path.parent() {
@@ -196,31 +195,31 @@ mod tests {
         let cap = settings().cap;
         assert_eq!(growth_cap(17.0, 200, &cap), 140); // 200 × 0.7
         assert_eq!(growth_cap(18.0, 200, &cap), 140);
-        assert_eq!(growth_cap(18.1, 200, &cap), 160); // 200 × 0.8, no interpolation
+        assert_eq!(growth_cap(18.1, 200, &cap), 160); // 200 × 0.8，不做插值
         assert_eq!(growth_cap(20.0, 200, &cap), 160);
         assert_eq!(growth_cap(20.1, 200, &cap), 180); // 200 × 0.9
         assert_eq!(growth_cap(22.0, 200, &cap), 180);
-        assert_eq!(growth_cap(22.1, 200, &cap), 200); // PA itself from there on
+        assert_eq!(growth_cap(22.1, 200, &cap), 200); // 此后就是 PA 本身
         assert_eq!(growth_cap(30.0, 150, &cap), 150);
     }
 
     #[test]
     fn cap_rounds_half_up() {
-        // 0.5 CA is not a real value, but the rounding rule is: up, not to even.
+        // 0.5 CA 不是真实值，但舍入规则是：向上取整，而不是取偶数。
         let cap = CapRule { age70: 0, age80: 1, age90: 2 };
-        assert_eq!(growth_cap(0.0, 5, &cap), 4); // 3.5 rounds up
+        assert_eq!(growth_cap(0.0, 5, &cap), 4); // 3.5 向上取整
     }
 
     #[test]
     fn only_players_who_can_grow_do() {
         let settings = settings();
         assert_eq!(growth_target(80, 150, 18.0, &settings), Some(82));
-        assert_eq!(growth_target(106, 150, 18.0, &settings), None); // the cap at 18 is 105, below CA 106
-        assert_eq!(growth_target(140, 150, 22.9, &settings), Some(142)); // cap is PA from 22.1
-        assert_eq!(growth_target(150, 150, 20.0, &settings), None); // at PA
-        assert_eq!(growth_target(100, -8, 18.0, &settings), None); // PA is a range
-        assert_eq!(growth_target(100, 150, 23.0, &settings), None); // max_age
-        assert_eq!(growth_target(180, 150, 18.0, &settings), None); // CA above PA
+        assert_eq!(growth_target(106, 150, 18.0, &settings), None); // 18 岁的上限是 105，低于 CA 106
+        assert_eq!(growth_target(140, 150, 22.9, &settings), Some(142)); // 从 22.1 起上限就是 PA
+        assert_eq!(growth_target(150, 150, 20.0, &settings), None); // 已达到 PA
+        assert_eq!(growth_target(100, -8, 18.0, &settings), None); // PA 是范围
+        assert_eq!(growth_target(100, 150, 23.0, &settings), None); // 达到 max_age
+        assert_eq!(growth_target(180, 150, 18.0, &settings), None); // CA 高于 PA
         assert_eq!(growth_target(0, 150, 18.0, &settings), None);
         assert_eq!(growth_target(100, 201, 18.0, &settings), None);
     }
@@ -269,7 +268,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<GrowthSettings>(&text).unwrap(), settings);
         assert_eq!(serde_json::from_str::<GrowthSettings>(r#"{"sell_age": 25}"#).unwrap().sell_age, Some(25));
         assert_eq!(settings.sell_age(), 26.0);
-        assert_eq!(GrowthSettings::default().sell_age(), 21.0); // the old max_age - apa_shortfall_years
+        assert_eq!(GrowthSettings::default().sell_age(), 21.0); // 旧的 max_age - apa_shortfall_years
     }
 
     #[test]
