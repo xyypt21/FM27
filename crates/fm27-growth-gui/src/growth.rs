@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use fm27_game_read::{GameRead, TeamPlayer};
+use fm27_game_read::TeamPlayer;
 use fm27_growth_model::{Ymd, age_tenths_on, growth_cap, growth_target};
 use fmlibre_core::{FmDate, Session};
 

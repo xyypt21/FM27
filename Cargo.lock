@@ -586,7 +586,7 @@ dependencies = [
 [[package]]
 name = "fmlibre-core"
 version = "0.5.6"
-source = "git+https://github.com/xyypt21/FMLibreEditor.git?branch=develop#b56fdd37ce8a6c34890ab74828050b583a5026ed"
+source = "git+https://github.com/xyypt21/FMLibreEditor.git?branch=develop#f8f3c678eb7764e14fca2013e1d13eb913447248"
 dependencies = [
  "bcdec_rs",
  "flate2",
@@ -603,7 +603,7 @@ dependencies = [
 [[package]]
 name = "fmlibre-mem"
 version = "0.5.6"
-source = "git+https://github.com/xyypt21/FMLibreEditor.git?branch=develop#b56fdd37ce8a6c34890ab74828050b583a5026ed"
+source = "git+https://github.com/xyypt21/FMLibreEditor.git?branch=develop#f8f3c678eb7764e14fca2013e1d13eb913447248"
 dependencies = [
  "libc",
  "mach2",
