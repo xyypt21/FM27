@@ -53,6 +53,33 @@ pub(crate) const LONGEST_LIST: u64 = 2_000;
 
 游戏自身的列表远小于这个值，超限说明地址不是列表。
 
+## 例子
+
+在 crate 内部读取球队的球员列表：
+
+```rust
+let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)? else {
+    return Ok(Vec::new());
+};
+
+println!("{} players", list.len());
+for object in list.elements(&session.process)? {
+    println!("player object at {object:#x}");
+}
+```
+
+指定更小的上限，用于报价列表这类可能很大的容器：
+
+```rust
+const MOST_OFFERS: u64 = 200_000;
+
+let Some(offers) = PointerList::read_up_to(&session.process, manager + t.offers, MOST_OFFERS)? else {
+    return Ok(Vec::new());
+};
+```
+
+头部不合法时返回 `None`，调用方应当把它当作“没有列表”，而不是错误地址继续读取。
+
 ## 相关文件
 
 - `club.md`：俱乐部与球队列表

@@ -69,6 +69,37 @@ profile.training_manager - 0x9C8
 
 报价列表里绝大多数还没同意。若对每条报价都做 RTTI 类名查找，整个插件要多花很多秒，所以先按状态过滤，再检查类名。
 
+## 例子
+
+列出所有已同意、尚未执行的转会：
+
+```rust
+use fmlibre_core::Session;
+use fm27_game_read::GameRead;
+
+fn print_moves(session: &Session) -> Result<(), String> {
+    for moved in session.agreed_moves()? {
+        let kind = if moved.loan { "loan" } else { "transfer" };
+        println!(
+            "{}: {:#x} -> {:#x} on {:?} ({kind})",
+            moved.name, moved.seller_team, moved.buyer_team, moved.move_day
+        );
+    }
+    Ok(())
+}
+```
+
+只关心加入我方球队的转会：
+
+```rust
+let ours = [team_a, team_b];
+for moved in session.agreed_moves()? {
+    if ours.contains(&moved.buyer_team) {
+        println!("{} joins on {:?}", moved.name, moved.move_day);
+    }
+}
+```
+
 ## 相关文件
 
 - `player.md`：`TeamPlayer` 的读取

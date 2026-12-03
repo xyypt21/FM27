@@ -71,6 +71,50 @@ loan_listed     = listing & 2 != 0;
 
 `natural_positions` 只保留评分不低于 `PLAYABLE_RATING` 的位置，按评分降序；同分时保持 `POSITIONS` 中的顺序。
 
+## 例子
+
+在 crate 内部，从对象地址读取一名球员：
+
+```rust
+use std::collections::HashMap;
+
+let mut shifts = HashMap::new();
+let player = player::read_player(
+    &session.process,
+    &session.layout.player,
+    &session.layout.contract,
+    object,
+    &mut shifts,
+)
+.ok_or("the object is not a player")?;
+
+println!(
+    "{}  CA {}  PA {}  positions {:?}",
+    player.name, player.current_ability, player.potential_ability, player.positions
+);
+```
+
+判断一名球员是否已被挂牌或列入租借名单：
+
+```rust
+if player.transfer_listed {
+    println!("{} is on the transfer list", player.name);
+}
+if player.loan_listed {
+    println!("{} is on the loan list", player.name);
+}
+```
+
+判断他是否被租借到其他俱乐部：
+
+```rust
+if let (Some(team), Some(employer)) = (player.team, player.employer_team)
+    && team != employer
+{
+    println!("{} is on loan from {employer:#x}", player.name);
+}
+```
+
 ## 相关文件
 
 - `squad.md`：球队名单一次读取多名球员

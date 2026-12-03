@@ -34,6 +34,35 @@ let mut shifts: HashMap<u64, u64> = HashMap::new();
 
 球队没有球员列表时返回空 `Vec`，不是错误。
 
+## 例子
+
+读取一支球队的名单：
+
+```rust
+use fmlibre_core::Session;
+use fm27_game_read::GameRead;
+
+fn print_squad(session: &Session, team: u64) -> Result<(), String> {
+    for player in session.team_players(team)? {
+        println!(
+            "{}  CA {}  PA {}  {:?}",
+            player.name, player.current_ability, player.potential_ability, player.positions
+        );
+    }
+    Ok(())
+}
+```
+
+只挑出可以出售的球员：
+
+```rust
+for player in session.team_players(team)? {
+    if player.transfer_listed {
+        println!("{} is on the transfer list", player.name);
+    }
+}
+```
+
 ## 相关文件
 
 - `player.md`：单个球员的读取细节

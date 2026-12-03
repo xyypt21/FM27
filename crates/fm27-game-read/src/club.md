@@ -60,6 +60,41 @@ const MOST_TEAMS: u64 = 16;
 - 球队的 `club` 字段必须指回所属俱乐部；
 - 关联球队必须属于另一个有效俱乐部，并且被对方球队列表收录。
 
+## 例子
+
+读取一个俱乐部的球队和关联球队：
+
+```rust
+use fmlibre_core::Session;
+use fm27_game_read::{ClubIdentity, GameRead};
+
+fn show_club(session: &Session, club: &ClubIdentity) -> Result<(), String> {
+    let teams = session.team_objects_at(club.address, club.uid)?;
+    let linked = session.linked_team_addresses(club.address);
+
+    println!("{} (UID {})", club.name, club.uid);
+    println!("  teams:  {}", teams.len());
+    println!("  linked: {}", linked.len());
+    Ok(())
+}
+```
+
+直接按地址读取俱乐部，不经过总表：
+
+```rust
+if let Some(club) = session.club_at(address) {
+    println!("{} (UID {})", club.name, club.uid);
+}
+```
+
+读取人类经理的俱乐部：
+
+```rust
+for club in session.human_clubs()? {
+    println!("{} at {:#x}", club.name, club.address);
+}
+```
+
 ## 相关文件
 
 - `lib.md`：入口与接口
