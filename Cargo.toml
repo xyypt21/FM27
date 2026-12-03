@@ -10,7 +10,7 @@ license = "GPL-3.0-or-later"
 authors = ["FMLibreEditor contributors"]
 
 [workspace.dependencies]
-# The editor's core is pinned by revision, never copied or patched here.
+# 上游编辑器 core 按 revision 固定引用，不复制、不修改。
 fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
 fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
 
@@ -21,7 +21,7 @@ eframe = { version = "0.37", default-features = false, features = ["default_font
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-# Size-oriented release settings recommended by Tauri: https://tauri.app/concept/size/
+# 面向体积的 release 设置，参考 Tauri：https://tauri.app/concept/size/
 [profile.release]
 codegen-units = 1
 lto = true
@@ -29,8 +29,8 @@ opt-level = 3
 panic = "abort"
 strip = true
 
-# Local debug builds: no debug information, which is most of the exe's and target's size. Incremental compilation stays
-# on, so a change recompiles only what it touches.
+# 本地 debug 构建：不生成调试信息，这是 exe 和 target 体积的主要来源；保留增量编译，
+# 因此改动后只重新编译受影响的部分。
 [profile.dev]
 debug = 0
 incremental = true
