@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.5.6"
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-3.0-or-later"
+authors = ["FMLibreEditor contributors"]
+
+[workspace.dependencies]
+# The editor's core is pinned by revision, never copied or patched here.
+fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
+fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", rev = "eb17f8f06007a570e550401358f6fa331bfb7610" }
+
+fm27-game-read = { path = "crates/fm27-game-read" }
+fm27-growth-model = { path = "crates/fm27-growth-model" }
+
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Size-oriented release settings recommended by Tauri: https://tauri.app/concept/size/
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+# Local debug builds: no debug information, which is most of the exe's and target's size. Incremental compilation stays
+# on, so a change recompiles only what it touches.
+[profile.dev]
+debug = 0
+incremental = true

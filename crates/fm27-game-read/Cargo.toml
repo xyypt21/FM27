@@ -1,0 +1,12 @@
+[package]
+name = "fm27-game-read"
+description = "Targeted FM27 reads for the growth tools, built only on fmlibre-core's public API"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fmlibre-core.workspace = true
+fmlibre-mem.workspace = true
