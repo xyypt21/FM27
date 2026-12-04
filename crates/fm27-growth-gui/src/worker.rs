@@ -7,7 +7,7 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use fm27_game_read::date_text;
+use fm27_game_read::{GameRead, date_text};
 use fmlibre_core::{FmDate, Session};
 
 use crate::growth::{GrowthChange, GrowthSettings, month_key, plan_growth, settle};

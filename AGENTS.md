@@ -3,7 +3,7 @@
 ## 约束
 
 - 修改后自动 commit；本地只构建 debug，release 交给 GitHub。
-- 对上游 `FMLibreEditor` 的改动只放在自己的 fork（`xyypt21/FMLibreEditor` 的 `develop`），不提交给上游；本仓库通过该分支引用 `fmlibre-core`、`fmlibre-mem`。
+- 上游是 `tozmoz/FMLibreEditor` 的 `main`；本仓库只依赖它的公开 API。FM27 专用的定向读取放在 `crates/fm27-game-read`，不修改上游，也不再维护 fork。
 - 只做定向读取，不扫描全表；偏移只放上游 profile/layout。
 - 标识符和 UI 用英文，注释、README、文档用中文。
 - 日常开发在 `develop` 分支。

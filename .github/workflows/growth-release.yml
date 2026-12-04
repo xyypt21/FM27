@@ -1,7 +1,8 @@
 # Builds the standalone FM27 growth and squad windows, checks them, and attaches them to a GitHub release.
 #
-# The editor's core comes from the fork's `develop` branch. The workflow updates it to the latest commit
-# before building, so a release always uses the newest core; `Cargo.lock` is not changed in the repository.
+# The editor's core comes from upstream `tozmoz/FMLibreEditor`'s `main` branch. The workflow updates it to
+# the latest commit before building, so a release always uses the newest core; `Cargo.lock` is not changed
+# in the repository.
 # It checks the growth crates, builds `fm27-growth-gui.exe` and `fm27-squad-gui.exe`, zips them, and opens
 # a draft release with the zip. A maintainer reviews the draft and publishes it.
 #
@@ -29,7 +30,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Update the core to the fork's latest commit
+      - name: Update the core to upstream's latest commit
         run: cargo update -p fmlibre-core -p fmlibre-mem
 
       - name: Formatting
