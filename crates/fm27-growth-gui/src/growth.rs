@@ -51,7 +51,7 @@ pub struct GrowthPlan {
     pub changes: Vec<GrowthChange>,
 }
 
-/// 为每位人类经理的俱乐部生成计划：读取每支球队的球员，按 UID 去重。仅读取内存。
+/// 为人类经理的俱乐部生成计划：读取每支球队的球员，按 UID 去重。仅读取内存。
 pub fn plan_growth(session: &Session, settings: &GrowthSettings) -> Result<GrowthPlan, String> {
     settings.validate()?;
 

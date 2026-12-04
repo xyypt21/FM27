@@ -1,98 +1,145 @@
-# `lib.rs` — 读取层入口
+# 定向读取：入口与接口（`lib.rs`）
 
-## 职责
+文件：`crates/fm27-game-read/src/lib.rs`
 
-`fm27-game-read` 的唯一入口文件，负责：
+## 这个文件写什么
 
-- 连接正在运行的 FM27；
-- 定义 `GameRead` 接口；
-- 把接口实现委托给 `fmlibre-core` 的 `growth` 模块；
-- 对外重新导出数据类型。
+`lib.rs` 是 `fm27-game-read` 的入口，只做四件事：
 
-窗口和测试只依赖这里，不需要知道读取逻辑在 core 里怎么组织。
+1. 声明并连接内部的读取模块；
+2. 定义 `GameRead` 扩展 trait，并把它实现给上游的 `Session`；
+3. 重新导出窗口需要的三个结果类型；
+4. 提供连接游戏和格式化日期的公共函数。
 
-## 公开接口
+它本身不解析任何内存偏移。俱乐部、球队、球员和转会的读取分别在同目录的
+`clubs.rs`、`squad.rs`、`players.rs`、`transfer.rs` 里。
 
 ```rust
-pub fn connect() -> Result<Session, String>;
-pub fn date_text(date: FmDate) -> String;
+mod clubs;
+mod players;
+mod pointer_list;
+mod squad;
+mod transfer;
 
+pub use clubs::ClubIdentity;
+pub use players::TeamPlayer;
+pub use transfer::AgreedMove;
+```
+
+模块声明是私有的，调用方看不到内部文件；只通过 `GameRead` 和三个
+`pub use` 类型使用这个 crate。
+
+## `GameRead` trait
+
+```rust
 pub trait GameRead {
     fn club_at(&self, address: u64) -> Option<ClubIdentity>;
     fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String>;
-    fn team_objects_at(&self, club: u64, uid: u32) -> Result<Vec<u64>, String>;
     fn linked_team_addresses(&self, club: u64) -> Vec<u64>;
-    fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, String>;
-    fn agreed_moves(&self) -> Result<Vec<AgreedMove>, String>;
-}
-
-pub use fmlibre_core::growth::{AgreedMove, ClubIdentity, TeamPlayer};
-```
-
-## 连接
-
-```rust
-connect()
-  → find_game()
-  → Process::open_read_write()
-  → Session::connect(process, ArraySource::ProfileFirst)
-```
-
-`Session` 会读取构建的 layout 与 profile，之后所有读取都通过它完成。
-
-## 委托关系
-
-`impl GameRead for Session` 每个方法只有一行，调用 core 的 `growth` 模块：
-
-```rust
-fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, String> {
-    growth::team_players(self, team)
+    fn team_objects_at(&self, club: u64, uid: u32) -> Result<Vec<u64>, MoveError>;
+    fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, MoveError>;
+    fn agreed_moves(&self) -> Result<Vec<AgreedMove>, MoveError>;
 }
 ```
 
-`growth` 直接在 `Session` 上读取，因此这里不需要再拼装 `Process` 或 layout。
+### 为什么用 trait
+
+`Session` 是上游 `fmlibre-core` 的类型，本仓库不能给它增加固有方法。把这些读取
+定义成本地 trait，再为 `Session` 实现，就能保留调用方熟悉的写法：
+
+```rust
+use fm27_game_read::GameRead;
+
+session.human_clubs()?;
+session.team_players(team)?;
+```
+
+这样做还有两个好处：
+
+- 窗口不需要知道读取代码在哪个内部模块，只需要 `use fm27_game_read::GameRead`；
+- 上游类型和本仓库的 FM27 专用逻辑保持分开，升级上游时不会被本地方法缠住。
+
+trait 的实现只是逐项转发，没有额外逻辑：
+
+```rust
+impl GameRead for Session {
+    fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String> {
+        clubs::human_clubs(self)
+    }
+
+    fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, MoveError> {
+        squad::team_players(self, team)
+    }
+
+    // ...
+}
+```
+
+### 三个结果类型
+
+`ClubIdentity`、`TeamPlayer`、`AgreedMove` 定义在内部模块里，由 `lib.rs` 统一导出。
+它们不是上游类型，因为上游没有“定向读取结果”这一层抽象；但它们的所有字段仍然
+来自上游的 layout。
+
+窗口只依赖 `fm27_game_read`，不需要同时记住“类型来自 fm27-game-read，方法来自
+fmlibre-core”。
+
+## 连接游戏
+
+```rust
+pub fn connect() -> Result<Session, String> {
+    let pid = find_game(None)?;
+    let process = Process::open_read_write(pid)?;
+    Session::connect(process, ArraySource::ProfileFirst)
+}
+```
+
+`connect` 做三件事：
+
+1. 用上游的 `find_game` 找到正在运行的 FM27；
+2. 以可读写方式打开进程；
+3. 交给 `Session::connect`，由上游读取构建 layout 与 profile。
+
+这里不自己解析 PE/Mach-O，也不保存偏移表。偏移和 layout 的维护属于上游。
+
+以可读写方式打开，是因为增长窗口不只是读取：它在预览之后还要写入 CA。读取层
+本身仍然只读，写操作由上层决定。
+
+`ArraySource::ProfileFirst` 表示建立会话时优先按构建 profile 定位数组。具体
+数组位置由上游处理，本 crate 不参与。
+
+## 日期格式化
+
+```rust
+pub fn date_text(date: FmDate) -> String {
+    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+}
+```
+
+窗口和日志都需要 `YYYY-MM-DD`。把格式化放在这里，避免每个 GUI 各写一遍，也避免
+界面代码直接拼 `FmDate` 的字段。
 
 ## 平台限制
-
-文件开头有：
 
 ```rust
 #![cfg(any(windows, target_os = "macos"))]
 ```
 
-整个 crate 只在 Windows 和 macOS 上编译。
+`fmlibre-mem` 的进程读取只在 Windows 和 macOS 上实现。其他平台不编译这个 crate，
+而不是留下无法工作的空实现。
 
-## 内存示例
+## 为什么入口文件这么薄
 
-一次完整读取在内存里走过的链条（地址和值都是示例，实际取决于本次进程）：
+入口只负责“把东西接起来”：
 
-```text
-game_plugin.dll 基址              0x0000_07FF_2A00_0000
-  + training_manager RVA          0x0000_0000_0012_3456
-  └─ 训练经理                    0x0000_01F2_1A2B_0000
-       +0x40 managers begin       0x0000_01F2_1A2B_1000
-       +0x48 managers end         0x0000_01F2_1A2B_1010   → 2 名人类经理
-         [0x…1000] → 经理         0x0000_01F2_1A2B_2000
-             +0x78 club → 俱乐部   0x0000_01F2_1A2B_3000
-                 +0x0C uid        0x0000_02D8            (728, Tottenham Hotspur)
-                 +0xC0 name →     "Tottenham Hotspur"
-                 +0x18 teams begin     0x0000_01F2_1A2B_4100
-                 +0x20 teams end       0x0000_01F2_1A2B_4108
-                 +0x28 teams capacity  0x0000_01F2_1A2B_4110
-                       [0x…4100] → 球队 0x0000_01F2_1A2B_5000
-                           +0x30 club = 0x0000_01F2_1A2B_3000  ← 必须指回
-                           +0x38 players begin     0x0000_01F2_1A2B_6100
-                           +0x40 players end       0x0000_01F2_1A2B_61C8  → 25 名球员
-                           +0x48 players capacity  0x0000_01F2_1A2B_61C8
-                                 [0x…6100] → 球员 0x0000_01F2_1A2B_7000
-```
-
-每一步都只读指针指向的对象，不扫描俱乐部数组或球员总表。
+- 具体读取规则放在各自的文件里，便于按主题检查和修改；
+- `lib.rs` 不出现 layout 偏移，升级上游时这里通常不需要改；
+- 窗口依赖的是稳定的 `GameRead` 接口，而不是内部模块的函数签名。
 
 ## 相关文件
 
-- [game-read-club.md](../../../docs/game-read-club.md)：俱乐部与球队
-- [game-read-squad.md](../../../docs/game-read-squad.md)：球队名单
-- [game-read-transfer.md](../../../docs/game-read-transfer.md)：已同意转会
-- [game-read-player.md](../../../docs/game-read-player.md)：单个球员
-- [pointer-lists.md](../../../docs/pointer-lists.md)：指针列表（来自 `fmlibre-core`）
+- [clubs.md](clubs.md)：`club_at`、`human_clubs`
+- [squad.md](squad.md)：球队、名单、关联球队
+- [players.md](players.md)：`TeamPlayer` 和单个球员的读取
+- [transfer.md](transfer.md)：`AgreedMove` 和已同意的转会
+- [pointer_list.md](pointer_list.md)：列表读取

@@ -148,8 +148,8 @@ fn summarize(session: &Session) -> String {
     match session.human_clubs() {
         Ok(clubs) if clubs.is_empty() => lines.push("Human manager clubs: none".to_owned()),
         Ok(clubs) => {
-            let names: Vec<&str> = clubs.iter().map(|club| club.name.as_str()).collect();
-            lines.push(format!("Human manager clubs: {}", names.join(", ")));
+            let uids: Vec<String> = clubs.iter().map(|club| club.uid.to_string()).collect();
+            lines.push(format!("Human manager club UIDs: {}", uids.join(", ")));
         }
         Err(error) => lines.push(format!("Human manager clubs: {error}")),
     }

@@ -9,14 +9,15 @@
 
 ## 与上游的关系
 
-`fmlibre-core` 与 `fmlibre-mem` 来自 `xyypt21/FMLibreEditor` 的 `develop` 分支（本地在 `D:\My\git\FMLibreEditor`）。该分支基于上游 revision `eb17f8f06007a570e550401358f6fa331bfb7610`，多出公开 `PointerList` 与新增 `growth` 模块两个提交，补丁不提交给上游：
+`fmlibre-core` 与 `fmlibre-mem` 直接来自上游 `tozmoz/FMLibreEditor` 的 `main` 分支：
 
 ```toml
-fmlibre-core = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
-fmlibre-mem = { git = "https://github.com/xyypt21/FMLibreEditor.git", branch = "develop" }
+fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
+fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 ```
 
-FM27 的定向读取在 `fmlibre-core` 的 `growth` 模块里；本仓库的 `fm27-game-read` 只保留 `GameRead` 包装。
+本仓库不再维护 FMLibreEditor fork。FM27 的定向读取在
+`crates/fm27-game-read/src` 里，只使用上游的公开 API；偏移和 layout 由上游维护。
 
 ## 快速开始
 
@@ -45,31 +46,26 @@ target\release\fm27-squad-gui.exe
 ```text
 Cargo.toml                  workspace 与上游 git 依赖
 crates/fm27-growth-model/   纯规则：增长、年龄、ACA/APA、阵型、出售
-crates/fm27-game-read/      窗口使用的读取接口（读取实现在 core）
+crates/fm27-game-read/      窗口使用的定向读取接口与实现
 crates/fm27-growth-gui/     增长窗口
 crates/fm27-squad-gui/      阵容窗口
-docs/                       规则、使用、构建与实现说明
 .github/workflows/          growth-release.yml
 ```
 
 ## 文档
 
-- [增长规则](docs/rules.md)
-- [阵容规则](docs/squad.md)
-- [使用说明](docs/usage.md)
-- [构建与发布](docs/build.md)
-- [实现说明](docs/implementation.md)
+读取层的每个源文件都在同目录有一份同名说明：
+
+- [lib.md](crates/fm27-game-read/src/lib.md)：入口与接口
+- [clubs.md](crates/fm27-game-read/src/clubs.md)：俱乐部身份与人类经理的俱乐部
+- [players.md](crates/fm27-game-read/src/players.md)：单个球员
+- [squad.md](crates/fm27-game-read/src/squad.md)：球队、名单与关联球队
+- [transfer.md](crates/fm27-game-read/src/transfer.md)：已同意的转会
+- [pointer_list.md](crates/fm27-game-read/src/pointer_list.md)：指针列表
 
 ## 升级上游
 
-先在本地上游分支里同步，再把补丁 rebase 上去：
-
-```powershell
-git -C D:\My\git\FMLibreEditor fetch upstream
-git -C D:\My\git\FMLibreEditor rebase upstream/main
-```
-
-然后让本仓库重新锁定：
+`Cargo.lock` 固定的是上游 `main` 的提交。需要更新时直接重新锁定：
 
 ```powershell
 cargo update -p fmlibre-core -p fmlibre-mem
