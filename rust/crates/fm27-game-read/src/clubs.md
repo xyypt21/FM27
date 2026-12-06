@@ -1,13 +1,19 @@
-# 定向读取：俱乐部身份与人类经理的俱乐部（`clubs.rs`）
+# 人类经理的俱乐部（`clubs.rs`）
 
-文件：`crates/fm27-game-read/src/clubs.rs`
+文件：`rust/crates/fm27-game-read/src/clubs.rs`
 
-## 这个文件写什么
+## 为什么需要这个文件
 
-`clubs.rs` 从训练经理的列表找出人类经理执教的俱乐部。它不经过游戏的俱乐部总表，
-也不扫描职员数组。
+两个窗口的第一件事都是“找到玩家的俱乐部”：增长窗口要列出本队球员，阵容窗口要按
+本队阵型判断深度。游戏里没有“当前玩家俱乐部”这种直接字段，能用的入口有好几个，
+但都不是零成本：
 
-公开类型只有一个：
+- **扫描俱乐部总表**：慢，而且会碰到未加载或已删除的对象；
+- **扫描职员数组**：同样慢，还要从经理反查到俱乐部；
+- **从训练经理列表读**：游戏自己维护、只含人类经理，一次指针追随就能到达。
+
+这里选择第三条。它只读取内存，不扫描总表，也不经过俱乐部列表。返回的
+`ClubIdentity` 只有 UID 和对象地址：
 
 ```rust
 pub struct ClubIdentity {
@@ -16,152 +22,82 @@ pub struct ClubIdentity {
 }
 ```
 
-`uid` 是俱乐部 UID，`address` 是俱乐部对象地址。调用方只需要 UID 和地址来读取
-球队，不读取俱乐部名称。
+调用方不需要俱乐部名称，只需要这两项去读球队。
 
-## `human_club`：人类经理执教的俱乐部
-
-```rust
-pub(crate) fn human_club(session: &Session) -> Result<ClubIdentity, String>
-```
-
-流程：
+## 读取路径
 
 ```text
 layout.familiarity
-  → manager_place(Manager::Training)
-  → plugin.base + place.rva 处的静态指针
+  → manager_place(Manager::Training)          上游给出的训练经理静态位置
+  → plugin.base + place.rva 处的指针
   → 训练经理对象
-  → root + familiarity.managers 处的 begin 和 end
-  → 要求非空且正好一个 keeper
-  → keeper + familiarity.club 处的俱乐部地址
-  → 读 layout.club.uid 并要求非 0
-  → 返回俱乐部；球队校验由调用方的 team_objects_at() 完成
+  → root + familiarity.managers 处的 begin/end
+  → 要求列表正好一项（keeper）
+  → keeper + familiarity.club 处的俱乐部指针
+  → 读 layout.club.uid，必须非 0
+  → 返回 ClubIdentity
 ```
 
-### 为什么从训练经理开始
+上游负责“训练经理放在插件哪个位置”以及 `familiarity` 的布局；本文件只做指针追随。
+这是整个 crate 的分工原则：偏移来自上游，读取顺序由这里决定。
 
-游戏把“人类经理”的记录挂在训练经理对象下。这个列表是游戏自己维护的入口，读它
-比扫描整个职员表或俱乐部表更快，也不会把 AI 经理误认为人类经理。
+## 为什么要求“正好一个 keeper”
 
-上游负责找到训练经理的静态位置 `place.rva`；本文件只读取该位置上的指针，再按
-layout 里的 `familiarity` 偏移取经理列表和俱乐部指针。
+`end - begin` 必须等于 8：
 
-### 俱乐部地址校验
-
-`keeper + familiarity.club` 可能读到空值或错误对象。这里只检查 `layout.club.uid`
-处的 UID 是否为 0：
-
-```text
-address + layout.club.uid 处的 UID 非 0
+```rust
+if end.checked_sub(begin) != Some(8) {
+    return Err("the training manager's keeper list does not hold exactly one club".to_owned());
+}
 ```
 
-UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 0 通常说明偏移不对，
-或者这个对象根本不是俱乐部。
+当前工具只面向“一个人类经理、一个俱乐部”的存档。空列表、两个以上 keeper 都说明
+结构不是预期形状，继续猜一个对象只会把错误推迟到更远的地方。用 `checked_sub` 是
+为了防止 `end < begin` 时下溢。
 
-这里不读取名称，也不读取球队；对象是否真的是俱乐部，由调用方的
-`team_objects_at` 再验证 UID 和球队反向指针。
+如果以后要支持一个经理执教多家俱乐部，再把返回类型改成 `Vec` 并放宽这里即可。
+现在不做，是因为没有需求，多一种状态只会让调用方多一个分支。
 
-### 如何保证只有一个 keeper
+## 为什么只校验俱乐部 UID
 
-列表头部有 `begin` 和 `end` 两个指针。这里只要求列表非空且正好包含一项：
-
-```text
-end - begin != 8 → 错误
-否则             → 使用这个 keeper
+```rust
+let uid = process.read_u32(address + layout.club.uid)?;
+if uid == 0 {
+    return Err("the training manager's club is not one the editor understands".to_owned());
+}
 ```
 
-空列表也按错误处理。当前工具面向“人类经理一定有俱乐部”的存档，读到 0 个或 2 个
-以上 keeper 都说明结构不符合预期，因此不再区分“没有俱乐部”的正常状态。
+`keeper + familiarity.club` 可能读到空值、失效对象或根本不是俱乐部的地址。UID 为 0
+在正常俱乐部里不会出现，读到 0 基本可以断定偏移或对象不对。
 
-`end - begin` 用 `checked_sub` 计算，避免 `end < begin` 时下溢。
+这里不读名称，也不读球队列表。对象是否真的是俱乐部、球队是否指回它，由调用方用
+`team_objects_at` 再验证。这样 `clubs.rs` 不依赖 `squad.rs`，球队列表也只读一次。
 
-这里不再逐个检查 `root`、`begin`、`keeper`、`address` 是不是用户指针。这些地址
-会立刻被 `process.read_u64` / `read_u32` 解引用，地址无效时读取会直接报错，错误
-信息里还带着具体地址，比前置的格式判断更容易定位问题。
+## 为什么不逐个检查用户指针
 
-如果以后需要支持一个经理执教多个俱乐部，再把返回类型改回 `Vec`，并放宽这里的长度
-检查。
+`root`、`begin`、`keeper`、`address` 都会立刻被 `read_u64` / `read_u32` 解引用。地址
+无效时读取直接失败，错误信息里带具体地址，比在每层前置一个格式判断更容易定位。
+只有 `end - begin` 这种数值关系需要显式检查，因为它不会触发内存读取错误。
 
-### 职责边界
+## 什么时候返回错误
 
-`human_club` 只回答“人类经理执教哪个俱乐部”，不读取球队。球队属于另一个问题：
-调用方拿到俱乐部后调用 `team_objects_at`，由它检查 UID、球队列表和每支球队的反向
-指针。这样球队列表只会读取一次，`clubs.rs` 也不需要依赖 `squad.rs`。
+- 当前构建没有 `familiarity`：说明这个版本不按预期放置训练经理；
+- 找不到训练经理；
+- keeper 列表不是正好一项；
+- 任一指针读取失败；
+- 俱乐部 UID 为 0。
 
-没有球队的俱乐部会让 `team_objects_at` 返回空列表；调用方仍然得到空阵容，但不会把
-“俱乐部存在但没有球队”误报成 layout 错误。
+这些都是“结构存在但对不上”的情况。这里不返回 `None`，是为了避免窗口安静地显示
+“没有俱乐部”，把 layout 不匹配伪装成正常的空状态。
 
-### 什么时候返回错误
+## 与存档加载的关系
 
-- layout 没有 `familiarity`：这个构建没有放训练经理，返回错误；
-- 找不到训练经理：返回错误；
-- `end - begin` 不是 8：返回错误；
-- 任一指针读取失败：返回错误，错误信息包含地址；
-- 读出的俱乐部 UID 为 0：返回错误。
-
-这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
-游戏版本不匹配。这里不再返回 `None`；空列表同样按错误处理，避免窗口安静地显示
-“没有俱乐部”。
-
-### 存档加载前
-
-当前工具不会在“没有存档”的状态下读取俱乐部。`connect()` 建立会话时需要找到
-游戏自己的球员列表，未加载存档时会直接返回：
-
-```text
-could not find the player list; load a save (not just the main menu) and try again
-```
-
-因此主菜单阶段通常连 `human_club` 都不会调用。列表为空或长度不对只会在存档已
-加载、但 layout 与当前游戏版本不匹配时出现。
-
-## 实机验证
-
-在 FM27 Game Pass `0.9.2562.0`、游戏内日期 `2026-07-06` 的存档上读到：
-
-```text
-familiarity.managers offset = 0x40
-familiarity.club     offset = 0x78
-
-root             = 0x25282151120
-root + 0x40      = 0x25282151160
-begin            = 0x25333537480
-end              = 0x25333537488
-list length      = 1 个 keeper
-[begin] keeper   = 0x253254f0640
-keeper + 0x78    = 0x253254f06b8
-club address     = 0x25308340fb0
-club UID         = 899
-
-team_objects_at  = 2 支球队（26 + 19 名球员）
-human_club()     = 俱乐部
-```
-
-地址每次启动都会变化，这里只用于说明各层指针的关系：
-
-```text
-训练经理对象
-  +0x40  begin ──► [ keeper 指针 ] ──► keeper 对象
-                                       +0x78 俱乐部指针
-                                            │
-                                            ▼
-                                       俱乐部对象
-                                         +uid = 899
-```
-
-## 依赖关系
-
-`clubs.rs` 只使用 `fmlibre-core` 和 `fmlibre-mem`，不依赖本 crate 的球队或球员读取：
-
-```text
-clubs.rs ──→ fmlibre-core / fmlibre-mem
-```
-
-球队校验在调用方完成，见 [squad.md](squad.md) 的 `team_objects_at`。
+连接会话时上游要求能找到游戏自己的球员列表，未加载存档会在 `connect()` 阶段就
+失败。因此主菜单阶段一般不会走到这里。keeper 列表异常只会出现在“存档已加载、但
+layout 与当前游戏版本不符”的情况下，这也正是应该显式报错的场景。
 
 ## 相关文件
 
 - [lib.md](lib.md)：`GameRead::human_club`
-- [squad.md](squad.md)：俱乐部球队和关联球队
+- [squad.md](squad.md)：拿到俱乐部后读取球队
 - [pointer_list.md](pointer_list.md)：其他列表的读取方式
