@@ -13,6 +13,7 @@ authors = ["FMLibreEditor contributors"]
 # 上游 FMLibreEditor：偏移、layout 与 profile 由它维护；本仓库只在其公开 API 之上做定向读取。
 fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
+memchr = "2"
 ruzstd = "0.9.1"
 
 fm27-game-read = { path = "crates/fm27-game-read" }
@@ -21,6 +22,7 @@ fm27-growth-model = { path = "crates/fm27-growth-model" }
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+bincode = "1.3"
 
 # 面向体积的 release 设置，参考 Tauri：https://tauri.app/concept/size/
 [profile.release]
@@ -41,7 +43,7 @@ incremental = true
 [profile.dev.package.ruzstd]
 opt-level = 3
 
-[profile.dev.package.twox-hash]
+[profile.dev.package.memchr]
 opt-level = 3
 
 [profile.dev.package.fm27-game-read]

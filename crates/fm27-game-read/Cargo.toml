@@ -10,4 +10,7 @@ authors.workspace = true
 [dependencies]
 fmlibre-core.workspace = true
 fmlibre-mem.workspace = true
+memchr.workspace = true
 ruzstd.workspace = true
+serde.workspace = true
+bincode.workspace = true

@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 
 use fmlibre_core::{Session, fold};
 use ruzstd::decoding::StreamingDecoder;
+use serde::{Deserialize, Serialize};
 
 /// 语言库姓名条目使用的国籍编号，位于国籍对象 `+0x08`。
 ///
@@ -28,13 +29,33 @@ const MAX_TEXT: usize = 512;
 /// 跨 zstd 帧保留的字节数，足够覆盖一条完整记录。
 const CARRY: usize = 8192;
 
+type Index = HashMap<Box<str>, Vec<Entry>>;
+
+/// 一条译名：语言库国籍编号，以及指向 [`Names::texts`] 的编号。
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Entry {
+    nation: u8,
+    text: u32,
+}
+
 /// 从语言库读出的姓名索引。
-#[derive(Default)]
+///
+/// 名、姓和常用名分别建表，避免为每条记录拼一个完整姓名键；译名统一放进
+/// [`Names::texts`]，同一条记录只保存两个数字。
+#[derive(Default, Serialize, Deserialize)]
 pub(crate) struct Names {
-    /// 保留重音的键（只统一大小写），优先用它匹配原文完全一致的姓名。
-    by_spelling: HashMap<String, Vec<(u8, String)>>,
-    /// 去掉重音的键，只保存带重音的记录，用作原文对不上时的退路。
-    by_folded: HashMap<String, Vec<(u8, String)>>,
+    texts: Vec<Box<str>>,
+    /// 只在建索引时用于去重，缓存里不保存。
+    #[serde(skip)]
+    text_ids: HashMap<Box<str>, u32>,
+    given: Index,
+    given_folded: Index,
+    surname: Index,
+    surname_folded: Index,
+    common: Index,
+    common_folded: Index,
+    full: Index,
+    full_folded: Index,
 }
 
 impl Names {
@@ -51,52 +72,61 @@ impl Names {
         east_asian: bool,
     ) -> Option<String> {
         let (first, last, common) = (first.unwrap_or(""), last.unwrap_or(""), common.unwrap_or(""));
-        if let Some(name) = self.lookup(first, last, common, nation) {
-            return Some(name);
+        if !first.is_empty() && !last.is_empty() && !common.is_empty() {
+            let full = full_key(first, last, common);
+            if let Some(name) = lookup(&self.full, &self.full_folded, &full, nation, &self.texts) {
+                return Some(name);
+            }
         }
         if !common.is_empty()
-            && let Some(name) = self.lookup("", "", common, nation).or_else(|| self.lookup(common, "", "", nation))
+            && let Some(name) = lookup(&self.common, &self.common_folded, common, nation, &self.texts)
+                .or_else(|| lookup(&self.given, &self.given_folded, common, nation, &self.texts))
         {
             return Some(name);
         }
-        if first.is_empty() || last.is_empty() {
-            return None;
+        if !first.is_empty() && !last.is_empty() {
+            let given = lookup(&self.given, &self.given_folded, first, nation, &self.texts);
+            let surname = lookup(&self.surname, &self.surname_folded, last, nation, &self.texts);
+            return match (given, surname) {
+                (Some(given), Some(surname)) => {
+                    Some(if east_asian { format!("{surname}{given}") } else { format!("{given}·{surname}") })
+                }
+                (Some(name), None) | (None, Some(name)) => Some(name),
+                (None, None) => None,
+            };
         }
-        let given = self.lookup(first, "", "", nation);
-        let surname = self.lookup("", last, "", nation);
-        match (given, surname) {
-            (Some(given), Some(surname)) => {
-                Some(if east_asian { format!("{surname}{given}") } else { format!("{given}·{surname}") })
-            }
-            (Some(name), None) | (None, Some(name)) => Some(name),
-            (None, None) => None,
+        if !first.is_empty() {
+            return lookup(&self.given, &self.given_folded, first, nation, &self.texts);
         }
-    }
-
-    /// 查一个姓名键：先找拼写完全一致的记录，再退回去掉重音的记录。
-    /// 优先使用球员的国籍，取不到时退回所有国籍；只有结果唯一时才返回，
-    /// 避免同名球员被翻错。
-    fn lookup(&self, first: &str, last: &str, common: &str, nation: Option<u8>) -> Option<String> {
-        let spelling = key(first, last, common, |value: &str| value.to_lowercase());
-        if let Some(entries) = self.by_spelling.get(&spelling) {
-            return pick(entries, nation);
+        if !last.is_empty() {
+            return lookup(&self.surname, &self.surname_folded, last, nation, &self.texts);
         }
-        let folded = key(first, last, common, fold);
-        self.lookup_key(&self.by_folded, &folded, nation)
-            .or_else(|| (folded != spelling).then(|| self.lookup_key(&self.by_spelling, &folded, nation)).flatten())
-    }
-
-    fn lookup_key(&self, index: &HashMap<String, Vec<(u8, String)>>, key: &str, nation: Option<u8>) -> Option<String> {
-        pick(index.get(key)?, nation)
+        None
     }
 
     fn insert(&mut self, first: &str, last: &str, common: &str, nation: u8, zh: &str) {
-        let spelling = key(first, last, common, |value: &str| value.to_lowercase());
-        let folded = key(first, last, common, fold);
-        insert(&mut self.by_spelling, spelling.clone(), nation, zh);
-        if folded != spelling {
-            insert(&mut self.by_folded, folded, nation, zh);
+        let entry = Entry { nation, text: self.text_id(zh) };
+        match (first.is_empty(), last.is_empty(), common.is_empty()) {
+            (false, true, true) => insert_token(&mut self.given, &mut self.given_folded, first, entry),
+            (true, false, true) => insert_token(&mut self.surname, &mut self.surname_folded, last, entry),
+            (true, true, false) => insert_token(&mut self.common, &mut self.common_folded, common, entry),
+            _ => {
+                let key = full_key(first, last, common);
+                insert_token(&mut self.full, &mut self.full_folded, &key, entry);
+            }
         }
+    }
+
+    /// 返回译名的编号；同一个中文名只保存一份。
+    fn text_id(&mut self, zh: &str) -> u32 {
+        if let Some(&id) = self.text_ids.get(zh) {
+            return id;
+        }
+        let id = self.texts.len() as u32;
+        let text: Box<str> = zh.into();
+        self.texts.push(text.clone());
+        self.text_ids.insert(text, id);
+        id
     }
 
     /// 扫描一段解压后的语言库，加入其中所有姓名记录。
@@ -105,9 +135,9 @@ impl Names {
         while let Some(position) = find(&bytes[from..], &SEPARATOR) {
             let at = from + position;
             if let Some((first, last, common, nation, zh)) = record(bytes, at) {
-                self.insert(&first, &last, &common, nation, &zh);
+                self.insert(first, last, common, nation, zh);
             }
-            from = at + 1;
+            from = at + SEPARATOR.len();
         }
     }
 }
@@ -118,50 +148,164 @@ pub(crate) fn for_session(session: &Session) -> Option<&'static Names> {
     INDEX.get_or_init(|| load(&session.game.exe_path)).as_ref()
 }
 
+/// 缓存格式版本；改动 [`Names`] 的字段时递增，旧缓存会自动失效。
+const CACHE_FORMAT: u32 = 1;
+
+/// 语言库的身份：路径、大小和修改时间。任何一项变化都让缓存失效。
+struct SourceId {
+    path: String,
+    len: u64,
+    modified: u64,
+}
+
+/// 写入磁盘的缓存文件。
+#[derive(Deserialize)]
+struct CacheFile {
+    format: u32,
+    source_path: String,
+    source_len: u64,
+    source_modified: u64,
+    names: Names,
+}
+
+/// 序列化时借用索引，避免为了写缓存复制整张表。
+#[derive(Serialize)]
+struct CacheRef<'a> {
+    format: u32,
+    source_path: &'a str,
+    source_len: u64,
+    source_modified: u64,
+    names: &'a Names,
+}
+
 fn load(exe: &Path) -> Option<Names> {
     let path = lang_db_path(exe)?;
+    let source = source_id(&path);
+    if let Some(names) = read_cache(source.as_ref()) {
+        return Some(names);
+    }
     let raw = std::fs::read(&path).ok()?;
     let mut names = Names::default();
-    if !decode_frames(&raw, |chunk| names.parse(chunk)) || names.by_spelling.is_empty() {
+    if !decode_frames(&raw, |chunk| names.parse(chunk)) || names.given.is_empty() {
         return None;
     }
+    write_cache(source.as_ref(), &names);
     Some(names)
 }
 
-/// 逐帧解压，把每帧和上一帧尾部拼起来交给 `on_chunk`。
+/// 读取语言库的身份；元数据读不到时禁用缓存。
+fn source_id(path: &Path) -> Option<SourceId> {
+    let metadata = std::fs::metadata(path).ok()?;
+    let modified = metadata.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    Some(SourceId { path: path.to_string_lossy().into_owned(), len: metadata.len(), modified })
+}
+
+/// 缓存位置：和设置文件一起放在 `%APPDATA%\fm27-growth`。
+fn cache_path() -> PathBuf {
+    match std::env::var_os("APPDATA") {
+        Some(dir) => PathBuf::from(dir).join("fm27-growth").join("names.bin"),
+        None => PathBuf::from("fm27-names.bin"),
+    }
+}
+
+/// 读取缓存；文件缺失、版本不符或语言库已变化时返回 `None`，退回重新解析。
+fn read_cache(source: Option<&SourceId>) -> Option<Names> {
+    let source = source?;
+    let bytes = std::fs::read(cache_path()).ok()?;
+    let cache: CacheFile = bincode::deserialize(&bytes).ok()?;
+    (cache.format == CACHE_FORMAT
+        && cache.source_path == source.path
+        && cache.source_len == source.len
+        && cache.source_modified == source.modified)
+        .then_some(cache.names)
+}
+
+/// 写入缓存；任何失败都忽略，下一次启动会重新解析语言库。
+fn write_cache(source: Option<&SourceId>, names: &Names) {
+    let Some(source) = source else {
+        return;
+    };
+    let path = cache_path();
+    let cache = CacheRef {
+        format: CACHE_FORMAT,
+        source_path: &source.path,
+        source_len: source.len,
+        source_modified: source.modified,
+        names,
+    };
+    let Ok(bytes) = bincode::serialize(&cache) else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let temp = path.with_extension(format!("tmp{}", std::process::id()));
+    if std::fs::write(&temp, bytes).is_ok() {
+        let _ = std::fs::rename(&temp, &path);
+    }
+}
+
+/// 并行解压各帧，把每帧和上一帧尾部拼起来交给 `on_chunk`。
 ///
-/// 姓名记录可能跨帧，保留尾部并在下一帧重新扫描；重复记录由 [`Names::insert`] 去重。
+/// 帧之间互相独立，可以按 CPU 核心数分批并行解压；解析仍按文件顺序进行，
+/// 以便处理跨帧的姓名记录。批大小受限于核心数，避免同时保留太多解压帧。
 fn decode_frames(raw: &[u8], mut on_chunk: impl FnMut(&[u8])) -> bool {
-    let mut rest = raw;
+    let offsets = frame_offsets(raw);
+    let batch = std::thread::available_parallelism().map(|count| count.get()).unwrap_or(1).clamp(1, 8);
     let mut pending: Vec<u8> = Vec::new();
-    let mut frames = 0;
-    while let Some(position) = find(rest, &FRAME_MAGIC) {
-        rest = &rest[position..];
-        let mut decoder = match StreamingDecoder::new(rest) {
-            Ok(decoder) => decoder,
-            Err(_) => {
-                rest = &rest[1..];
+    let mut next = 0usize;
+    let mut frames = 0usize;
+    for group in offsets.chunks(batch) {
+        let decoded: Vec<Option<(Vec<u8>, usize)>> = std::thread::scope(|scope| {
+            let handles: Vec<_> =
+                group.iter().map(|&offset| scope.spawn(move || decode_frame(&raw[offset..]))).collect();
+            handles.into_iter().map(|handle| handle.join().unwrap_or(None)).collect()
+        });
+        for (&offset, result) in group.iter().zip(decoded) {
+            if offset < next {
                 continue;
             }
-        };
-        let mut frame = Vec::new();
-        if decoder.read_to_end(&mut frame).is_err() {
-            rest = &rest[1..];
-            continue;
-        }
-        rest = decoder.into_inner();
-        frames += 1;
+            let Some((frame, consumed)) = result else {
+                continue;
+            };
+            next = offset + consumed;
+            frames += 1;
 
-        let mut chunk = Vec::with_capacity(pending.len() + frame.len());
-        chunk.extend_from_slice(&pending);
-        chunk.extend_from_slice(&frame);
-        on_chunk(&chunk);
-        pending.clear();
-        if chunk.len() > CARRY {
-            pending.extend_from_slice(&chunk[chunk.len() - CARRY..]);
+            let mut chunk = Vec::with_capacity(pending.len() + frame.len());
+            chunk.extend_from_slice(&pending);
+            chunk.extend_from_slice(&frame);
+            on_chunk(&chunk);
+            pending.clear();
+            if chunk.len() > CARRY {
+                pending.extend_from_slice(&chunk[chunk.len() - CARRY..]);
+            }
         }
     }
     frames > 0
+}
+
+/// 解压从 `rest` 开始的一帧，返回解压内容和消耗的压缩字节数。
+fn decode_frame(rest: &[u8]) -> Option<(Vec<u8>, usize)> {
+    let mut decoder = StreamingDecoder::new(rest).ok()?;
+    let mut frame = Vec::new();
+    decoder.read_to_end(&mut frame).ok()?;
+    let consumed = rest.len() - decoder.into_inner().len();
+    Some((frame, consumed))
+}
+
+/// 找出文件里所有可能的 zstd 帧起点。
+///
+/// 压缩数据内部也可能出现帧魔数，所以这里只负责给出候选；真正是否成帧由
+/// [`decode_frame`] 判断，重复或落在已接受帧内部的候选会在解析时跳过。
+fn frame_offsets(raw: &[u8]) -> Vec<usize> {
+    let mut offsets = Vec::new();
+    let mut from = 0usize;
+    while let Some(position) = find(&raw[from..], &FRAME_MAGIC) {
+        let at = from + position;
+        offsets.push(at);
+        from = at + FRAME_MAGIC.len();
+    }
+    offsets
 }
 
 /// 解析位于 `at` 的分隔符之后的那条姓名记录。
@@ -169,7 +313,7 @@ fn decode_frames(raw: &[u8], mut on_chunk: impl FnMut(&[u8])) -> bool {
 /// 记录布局是“中文名 + 名 + 姓 + 常用名（均为 `u32` 长度前缀），后面跟着
 /// `分隔符 + 国籍 + 00 00`”，下一段文字紧接其后。分隔符后面的国籍属于刚刚结束的
 /// 记录，所以这里读取记录**末尾**分隔符后的国籍。
-fn record(bytes: &[u8], at: usize) -> Option<(String, String, String, u8, String)> {
+fn record(bytes: &[u8], at: usize) -> Option<(&str, &str, &str, u8, &str)> {
     let mut cursor = at.checked_add(7)?;
     let zh = text(bytes, &mut cursor)?;
     let first = text(bytes, &mut cursor)?;
@@ -188,7 +332,7 @@ fn record(bytes: &[u8], at: usize) -> Option<(String, String, String, u8, String
 }
 
 /// 读一个 FM 字符串：`u32` 字节长度 + UTF-8 文本。
-fn text(bytes: &[u8], cursor: &mut usize) -> Option<String> {
+fn text<'a>(bytes: &'a [u8], cursor: &mut usize) -> Option<&'a str> {
     let start = *cursor;
     let length = u32::from_le_bytes(bytes.get(start..start + 4)?.try_into().ok()?) as usize;
     if length > MAX_TEXT {
@@ -198,29 +342,74 @@ fn text(bytes: &[u8], cursor: &mut usize) -> Option<String> {
     let end = begin.checked_add(length)?;
     let value = std::str::from_utf8(bytes.get(begin..end)?).ok()?;
     *cursor = end;
-    Some(value.to_owned())
+    Some(value)
 }
 
-fn key(first: &str, last: &str, common: &str, normalize: impl Fn(&str) -> String) -> String {
+fn full_key(first: &str, last: &str, common: &str) -> String {
     let mut key = String::with_capacity(first.len() + last.len() + common.len() + 2);
-    key.push_str(&normalize(first));
+    key.push_str(first);
     key.push('\0');
-    key.push_str(&normalize(last));
+    key.push_str(last);
     key.push('\0');
-    key.push_str(&normalize(common));
+    key.push_str(common);
     key
 }
 
-/// 向一张索引表加入译名，跳过重复记录。
-fn insert(index: &mut HashMap<String, Vec<(u8, String)>>, key: String, nation: u8, zh: &str) {
-    let entries = index.entry(key).or_default();
-    if !entries.iter().any(|(at, name)| *at == nation && name == zh) {
-        entries.push((nation, zh.to_owned()));
+/// 向保留重音和去掉重音的两张表加入同一条译名。
+///
+/// 纯 ASCII 文本不需要 Unicode 归一化：它折叠后的结果和小写完全相同，所以只写
+/// 保留重音的表。语言库里绝大多数是英文名，这样可以省掉大量 `fold` 调用。
+fn insert_token(index: &mut Index, folded: &mut Index, token: &str, entry: Entry) {
+    let spelling = token.to_lowercase();
+    insert_one(index, spelling.clone(), entry);
+    if token.is_ascii() {
+        return;
+    }
+    let folded_key = fold(token);
+    if folded_key != spelling {
+        insert_one(folded, folded_key, entry);
     }
 }
 
+fn insert_one(index: &mut Index, key: String, entry: Entry) {
+    let entries = index.entry(key.into_boxed_str()).or_default();
+    if !entries.iter().any(|seen| seen.nation == entry.nation && seen.text == entry.text) {
+        entries.push(entry);
+    }
+}
+
+/// 查一个姓名片段：先找拼写完全一致的记录，再退回去掉重音的记录。
+fn lookup(index: &Index, folded: &Index, token: &str, nation: Option<u8>, texts: &[Box<str>]) -> Option<String> {
+    let spelling = token.to_lowercase();
+    if let Some(entries) = index.get(spelling.as_str()) {
+        return pick(entries, nation, texts);
+    }
+    if token.is_ascii() {
+        // 纯 ASCII 没有重音可折叠，上面没命中就不会再有别的拼写。
+        return None;
+    }
+    let folded_key = fold(token);
+    lookup_one(folded, &folded_key, nation, texts)
+        .or_else(|| (folded_key != spelling).then(|| lookup_one(index, &folded_key, nation, texts)).flatten())
+}
+
+fn lookup_one(index: &Index, key: &str, nation: Option<u8>, texts: &[Box<str>]) -> Option<String> {
+    pick(index.get(key)?, nation, texts)
+}
+
+/// 在同类记录里先按国籍筛选，再要求结果唯一。
+fn pick(entries: &[Entry], nation: Option<u8>, texts: &[Box<str>]) -> Option<String> {
+    if let Some(nation) = nation
+        && let Some(name) =
+            unique(entries.iter().filter(|entry| entry.nation == nation).map(|entry| &*texts[entry.text as usize]))
+    {
+        return Some(name.to_owned());
+    }
+    unique(entries.iter().map(|entry| &*texts[entry.text as usize])).map(str::to_owned)
+}
+
 /// 结果集合中只剩一个不同值时返回它。
-fn unique<'a>(values: impl Iterator<Item = &'a str>) -> Option<String> {
+fn unique<'a>(values: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut found: Option<&str> = None;
     for value in values {
         match found {
@@ -229,21 +418,11 @@ fn unique<'a>(values: impl Iterator<Item = &'a str>) -> Option<String> {
             Some(_) => return None,
         }
     }
-    found.map(str::to_owned)
-}
-
-/// 在同类记录里先按国籍筛选，再要求结果唯一。
-fn pick(entries: &[(u8, String)], nation: Option<u8>) -> Option<String> {
-    if let Some(nation) = nation
-        && let Some(name) = unique(entries.iter().filter(|(at, _)| *at == nation).map(|(_, name)| name.as_str()))
-    {
-        return Some(name);
-    }
-    unique(entries.iter().map(|(_, name)| name.as_str()))
+    found
 }
 
 fn find(haystack: &[u8], needle: &[u8; 4]) -> Option<usize> {
-    haystack.windows(4).position(|window| window == needle)
+    memchr::memmem::find(haystack, needle)
 }
 
 fn is_cjk(character: char) -> bool {
