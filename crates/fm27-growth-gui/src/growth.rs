@@ -60,7 +60,7 @@ pub fn plan_growth(session: &Session, settings: &GrowthSettings) -> Result<Growt
     let mut seen = BTreeSet::new();
     let mut changes = Vec::new();
     if let Some(club) = session.human_club()? {
-        for team in session.team_objects_at(club.address, club.uid).unwrap_or_default() {
+        for team in session.team_objects_at(club.address, club.uid).map_err(|error| error.to_string())? {
             if let Ok(roster) = session.team_players(team) {
                 collect_players(&roster, date, settings, &mut seen, &mut changes);
             }

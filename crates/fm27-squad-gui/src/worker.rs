@@ -174,7 +174,7 @@ fn read_squad(session: &Session) -> Result<Read, String> {
     let date = session.game_date();
     let mut teams: Vec<u64> = Vec::new();
     if let Some(club) = session.human_club()? {
-        teams.extend(session.team_objects_at(club.address, club.uid).unwrap_or_default());
+        teams.extend(session.team_objects_at(club.address, club.uid).map_err(|error| error.to_string())?);
         teams.extend(session.linked_team_addresses(club.address));
     }
     teams.sort_unstable();

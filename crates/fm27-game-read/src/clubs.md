@@ -38,8 +38,8 @@ UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 
 或者这个对象根本不是俱乐部。
 
 这里不再读取名称，因此 `club_at` 只保证“地址可读且带非零 UID”，不单独保证对象
-一定是俱乐部。真正的校验放在 `human_club`：它要求俱乐部能通过
-`team_objects_at` 列出球队，而那条路径会校验 UID 和球队反向指针。
+一定是俱乐部。调用方在拿它读取球队时，再用 `team_objects_at` 校验 UID 和球队反向
+指针。
 
 ## `human_club`：人类经理执教的俱乐部
 
@@ -58,7 +58,7 @@ layout.familiarity
   → 要求 end - begin 正好是一个 keeper
   → keeper + familiarity.club 处的俱乐部地址
   → club_at()
-  → 只保留 team_objects_at() 非空的俱乐部
+  → 返回俱乐部；球队校验由调用方的 team_objects_at() 完成
 ```
 
 ### 为什么从训练经理开始
@@ -88,11 +88,14 @@ end - begin 不等于 8         → 错误
 如果以后需要支持一个经理执教多个俱乐部，再把返回类型改回 `Vec`，并放宽这里的长度
 检查。
 
-### 为什么要求俱乐部有球队
+### 职责边界
 
-调用方拿到俱乐部后要遍历球队和名单。一个没有球队的俱乐部对成长工具没有意义。
-`team_objects_at` 还会验证俱乐部 UID 和每支球队是否指回该俱乐部，所以这里顺便
-把“看起来像俱乐部但读不出球队”的对象过滤掉。
+`human_club` 只回答“人类经理执教哪个俱乐部”，不读取球队。球队属于另一个问题：
+调用方拿到俱乐部后调用 `team_objects_at`，由它检查 UID、球队列表和每支球队的反向
+指针。这样球队列表只会读取一次，`clubs.rs` 也不需要依赖 `squad.rs`。
+
+没有球队的俱乐部会让 `team_objects_at` 返回空列表；调用方仍然得到空阵容，但不会把
+“俱乐部存在但没有球队”误报成 layout 错误。
 
 ### 什么时候返回错误
 
@@ -102,8 +105,7 @@ end - begin 不等于 8         → 错误
 - keeper 列表的 `begin` 或 `end` 不是用户指针：返回错误；
 - 列表长度不是正好一个 keeper：返回错误；
 - keeper 指针无效：返回错误；
-- 读不出俱乐部 UID：返回错误；
-- 俱乐部没有球队：返回错误。
+- 读不出俱乐部 UID：返回错误。
 
 这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
 游戏版本不匹配。返回 `None` 会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
@@ -159,14 +161,13 @@ human_club()     = Some(俱乐部)
 
 ## 依赖关系
 
-`clubs.rs` 依赖 `squad::team_objects_at` 做最后一步校验：
+`clubs.rs` 只使用 `fmlibre-core` 和 `fmlibre-mem`，不依赖本 crate 的球队或球员读取：
 
 ```text
-clubs.rs ──→ squad.rs ──→ players.rs
+clubs.rs ──→ fmlibre-core / fmlibre-mem
 ```
 
-没有把球队校验再写一遍，是为了让“俱乐部必须有球队”和“球队必须指回俱乐部”只有
-一份实现。
+球队校验在调用方完成，见 [squad.md](squad.md) 的 `team_objects_at`。
 
 ## 相关文件
 

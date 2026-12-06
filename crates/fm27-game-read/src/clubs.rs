@@ -3,8 +3,6 @@
 use fmlibre_core::{Manager, Session};
 use fmlibre_mem::is_user_pointer;
 
-use crate::squad::team_objects_at;
-
 /// 俱乐部对象自身记录的俱乐部身份：UID 和地址；读取时不经过俱乐部总表。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClubIdentity {
@@ -22,7 +20,7 @@ pub(crate) fn club_at(session: &Session, address: u64) -> Option<ClubIdentity> {
     Some(ClubIdentity { uid, address })
 }
 
-/// 从训练经理的列表读取人类经理执教的俱乐部，只保留拥有自己球队的俱乐部。仅读取内存。
+/// 从训练经理的列表读取人类经理执教的俱乐部。仅读取内存。
 pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, String> {
     let familiarity = session.layout.familiarity.as_ref().ok_or("this build does not place the training manager")?;
     let place = session.manager_place(Manager::Training).ok_or("the training manager was not found")?;
@@ -53,8 +51,5 @@ pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, Stri
     }
     let address = read(keeper + familiarity.club)?;
     let club = club_at(session, address).ok_or("the training manager's club is not one the editor understands")?;
-    if !team_objects_at(session, club.address, club.uid).is_ok_and(|teams| !teams.is_empty()) {
-        return Err("the training manager's club is not one the editor understands".to_owned());
-    }
     Ok(Some(club))
 }
