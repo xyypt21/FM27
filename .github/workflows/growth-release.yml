@@ -43,22 +43,22 @@ jobs:
 
       - name: Formatting
         working-directory: rust
-        run: cargo fmt -p fm27-game-read -- --check
+        run: cargo fmt -p fm27-game-read -p fm27-bridge -- --check
 
       - name: Clippy
         working-directory: rust
-        run: cargo clippy -p fm27-game-read --all-targets -- -D warnings
+        run: cargo clippy -p fm27-game-read -p fm27-bridge --all-targets -- -D warnings
 
       - name: Rust tests
         working-directory: rust
-        run: cargo test -p fm27-game-read
+        run: cargo test -p fm27-game-read -p fm27-bridge
 
       - name: Python tests
         run: python -m pytest python/tests -q
 
       - name: Build the bridge
         working-directory: rust
-        run: cargo build -p fm27-game-read --release
+        run: cargo build -p fm27-bridge --release
 
       - name: Package the growth window
         run: |
