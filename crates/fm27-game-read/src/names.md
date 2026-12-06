@@ -67,9 +67,19 @@ FF FF FF FF  分隔符
 HashMap<Box<str>, Vec<Entry>>  // given / surname / common / full 各一张
 ```
 
-每张表另有一份“去掉重音”的副本，只保存含非 ASCII 字符的键；纯 ASCII 姓名折叠
-后与小写相同，不需要重复保存。每条 `Entry` 只存 `u8` 国籍编号和指向
-`Names::texts` 的 `u32` 编号，同一个中文名只保存一次。
+每张表另有一份“去掉重音”的副本。它不是整表的复制：只有原词本身含非 ASCII
+字符（例如 `Hörst`）时，才额外写一条以折叠拼写（`horst`）为键的记录；纯 ASCII
+姓名折叠后与小写相同，不需要重复保存。因此折叠表里的键大多仍是 ASCII，只是它的
+来源词带重音。
+
+```text
+surname 表              surname_folded 表
+"Hörst" → 霍斯特        "horst" → 霍斯特   ← 由 Hörst 折叠而来
+"Horst" → 奥斯特        （没有额外记录）
+```
+
+每条 `Entry` 只存 `u8` 国籍编号和指向 `Names::texts` 的 `u32` 编号，同一个中文名
+只保存一次。
 
 先查保留重音的表，找不到再用折叠表。这样 `Horst` 和 `Hörst` 不会被混成同一个
 名字：
@@ -77,6 +87,7 @@ HashMap<Box<str>, Vec<Entry>>  // given / surname / common / full 各一张
 ```text
 Horst  → 奥斯特
 Hörst  → 霍斯特
+Jose   → 何塞（无重音查询可命中 José）
 ```
 
 如果只看折叠后的 `horst`，德国国籍下会同时出现两个译名，结果只能放弃翻译。

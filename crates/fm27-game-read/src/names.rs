@@ -384,10 +384,8 @@ fn lookup(index: &Index, folded: &Index, token: &str, nation: Option<u8>, texts:
     if let Some(entries) = index.get(spelling.as_str()) {
         return pick(entries, nation, texts);
     }
-    if token.is_ascii() {
-        // 纯 ASCII 没有重音可折叠，上面没命中就不会再有别的拼写。
-        return None;
-    }
+    // 折叠表里可能有纯 ASCII 的键，例如由 `Hörst` 折叠出的 `horst`，所以即使
+    // 查询词本身没有重音，也要再查一次折叠表。
     let folded_key = fold(token);
     lookup_one(folded, &folded_key, nation, texts)
         .or_else(|| (folded_key != spelling).then(|| lookup_one(index, &folded_key, nation, texts)).flatten())
@@ -567,5 +565,13 @@ mod tests {
         names.parse(&bytes);
         assert_eq!(names.chinese(None, Some("Horst"), None, Some(145), false), Some("奥斯特".to_owned()));
         assert_eq!(names.chinese(None, Some("Hörst"), None, Some(145), false), Some("霍斯特".to_owned()));
+    }
+
+    #[test]
+    fn an_ascii_name_falls_back_to_an_accented_entry() {
+        let bytes = buffer(&[(0, "占位", "", "", ""), (145, "何塞", "", "José", "")]);
+        let mut names = Names::default();
+        names.parse(&bytes);
+        assert_eq!(names.chinese(None, Some("Jose"), None, Some(145), false), Some("何塞".to_owned()));
     }
 }
