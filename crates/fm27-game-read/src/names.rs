@@ -1,0 +1,359 @@
+//! 从游戏安装目录的中文语言库读取球员中文名。
+//!
+//! FM27 在对象里保存球员的英文名，界面显示时再用安装目录里的 `lang_db.dat` 翻译。
+//! 这里只做同样的事：读取语言库，按姓名组成和国籍建索引，供 `players.rs` 在读取
+//! 球员时查中文名。查不到时保留英文名，不修改游戏内存。
+
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use fmlibre_core::{Session, fold};
+use ruzstd::decoding::StreamingDecoder;
+
+/// 语言库姓名条目使用的国籍编号，位于国籍对象 `+0x08`。
+///
+/// 上游 layout 里的 `nation.uid` 是图形包使用的大编号（例如德国 771），而语言库和
+/// 存档使用一个较小的编号（例如德国 145）。这个字段不在上游 layout 中，是在实机
+/// 对比中确认的；读不到时只是少一个过滤条件，名称仍会按唯一性匹配。
+pub(crate) const NATION_ID: u64 = 0x08;
+
+/// zstd 帧魔数。
+const FRAME_MAGIC: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
+/// 姓名记录之间的分隔符。
+const SEPARATOR: [u8; 4] = [0xFF; 4];
+/// 单个姓名片段的最长字节数；超过即视为坏记录。
+const MAX_TEXT: usize = 512;
+/// 跨 zstd 帧保留的字节数，足够覆盖一条完整记录。
+const CARRY: usize = 8192;
+
+/// 从语言库读出的姓名索引。
+#[derive(Default)]
+pub(crate) struct Names {
+    /// 键为折叠后的 `(名, 姓, 常用名)`，值最多几十条同名学生。
+    by_name: HashMap<String, Vec<(u8, String)>>,
+}
+
+impl Names {
+    /// 查球员的中文名。`first` 是名，`last` 是姓，`common` 是常用名。
+    ///
+    /// 先按完整键查，再按常用名查，最后分别查名和姓再组合。`east_asian` 决定组合
+    /// 顺序：东亚姓名是“姓+名”，其余是“名·姓”。
+    pub(crate) fn chinese(
+        &self,
+        first: Option<&str>,
+        last: Option<&str>,
+        common: Option<&str>,
+        nation: Option<u8>,
+        east_asian: bool,
+    ) -> Option<String> {
+        let (first, last, common) = (first.unwrap_or(""), last.unwrap_or(""), common.unwrap_or(""));
+        if let Some(name) = self.lookup(first, last, common, nation) {
+            return Some(name);
+        }
+        if !common.is_empty()
+            && let Some(name) = self.lookup("", "", common, nation).or_else(|| self.lookup(common, "", "", nation))
+        {
+            return Some(name);
+        }
+        if first.is_empty() || last.is_empty() {
+            return None;
+        }
+        let given = self.lookup(first, "", "", nation);
+        let surname = self.lookup("", last, "", nation);
+        match (given, surname) {
+            (Some(given), Some(surname)) => {
+                Some(if east_asian { format!("{surname}{given}") } else { format!("{given}·{surname}") })
+            }
+            (Some(name), None) | (None, Some(name)) => Some(name),
+            (None, None) => None,
+        }
+    }
+
+    /// 查一个姓名键：优先使用球员的国籍，取不到时退回所有国籍。
+    /// 只有当结果唯一时才返回，避免同名球员被翻错。
+    fn lookup(&self, first: &str, last: &str, common: &str, nation: Option<u8>) -> Option<String> {
+        let entries = self.by_name.get(&key(first, last, common))?;
+        if let Some(nation) = nation
+            && let Some(name) = unique(entries.iter().filter(|(at, _)| *at == nation).map(|(_, name)| name.as_str()))
+        {
+            return Some(name);
+        }
+        unique(entries.iter().map(|(_, name)| name.as_str()))
+    }
+
+    fn insert(&mut self, first: &str, last: &str, common: &str, nation: u8, zh: &str) {
+        let entries = self.by_name.entry(key(first, last, common)).or_default();
+        if !entries.iter().any(|(at, name)| *at == nation && name == zh) {
+            entries.push((nation, zh.to_owned()));
+        }
+    }
+
+    /// 扫描一段解压后的语言库，加入其中所有姓名记录。
+    fn parse(&mut self, bytes: &[u8]) {
+        let mut from = 0;
+        while let Some(position) = find(&bytes[from..], &SEPARATOR) {
+            let at = from + position;
+            if let Some((first, last, common, nation, zh)) = record(bytes, at) {
+                self.insert(&first, &last, &common, nation, &zh);
+            }
+            from = at + 1;
+        }
+    }
+}
+
+/// 读取当前会话对应游戏的中文语言库。第一次调用时解析，之后复用。
+pub(crate) fn for_session(session: &Session) -> Option<&'static Names> {
+    static INDEX: OnceLock<Option<Names>> = OnceLock::new();
+    INDEX.get_or_init(|| load(&session.game.exe_path)).as_ref()
+}
+
+fn load(exe: &Path) -> Option<Names> {
+    let path = lang_db_path(exe)?;
+    let raw = std::fs::read(&path).ok()?;
+    let mut names = Names::default();
+    if !decode_frames(&raw, |chunk| names.parse(chunk)) || names.by_name.is_empty() {
+        return None;
+    }
+    Some(names)
+}
+
+/// 逐帧解压，把每帧和上一帧尾部拼起来交给 `on_chunk`。
+///
+/// 姓名记录可能跨帧，保留尾部并在下一帧重新扫描；重复记录由 [`Names::insert`] 去重。
+fn decode_frames(raw: &[u8], mut on_chunk: impl FnMut(&[u8])) -> bool {
+    let mut rest = raw;
+    let mut pending: Vec<u8> = Vec::new();
+    let mut frames = 0;
+    while let Some(position) = find(rest, &FRAME_MAGIC) {
+        rest = &rest[position..];
+        let mut decoder = match StreamingDecoder::new(rest) {
+            Ok(decoder) => decoder,
+            Err(_) => {
+                rest = &rest[1..];
+                continue;
+            }
+        };
+        let mut frame = Vec::new();
+        if decoder.read_to_end(&mut frame).is_err() {
+            rest = &rest[1..];
+            continue;
+        }
+        rest = decoder.into_inner();
+        frames += 1;
+
+        let mut chunk = Vec::with_capacity(pending.len() + frame.len());
+        chunk.extend_from_slice(&pending);
+        chunk.extend_from_slice(&frame);
+        on_chunk(&chunk);
+        pending.clear();
+        if chunk.len() > CARRY {
+            pending.extend_from_slice(&chunk[chunk.len() - CARRY..]);
+        }
+    }
+    frames > 0
+}
+
+/// 解析位于 `at` 的分隔符之后的那条姓名记录。
+///
+/// 记录布局是“中文名 + 名 + 姓 + 常用名（均为 `u32` 长度前缀），后面跟着
+/// `分隔符 + 国籍 + 00 00`”，下一段文字紧接其后。分隔符后面的国籍属于刚刚结束的
+/// 记录，所以这里读取记录**末尾**分隔符后的国籍。
+fn record(bytes: &[u8], at: usize) -> Option<(String, String, String, u8, String)> {
+    let mut cursor = at.checked_add(7)?;
+    let zh = text(bytes, &mut cursor)?;
+    let first = text(bytes, &mut cursor)?;
+    let last = text(bytes, &mut cursor)?;
+    let common = text(bytes, &mut cursor)?;
+    if bytes.get(cursor..cursor.checked_add(4)?)? != SEPARATOR.as_slice() {
+        return None;
+    }
+    if bytes.get(cursor + 5..cursor + 7)? != [0, 0].as_slice() {
+        return None;
+    }
+    if !zh.chars().next().is_some_and(is_cjk) {
+        return None;
+    }
+    Some((first, last, common, bytes[cursor + 4], zh))
+}
+
+/// 读一个 FM 字符串：`u32` 字节长度 + UTF-8 文本。
+fn text(bytes: &[u8], cursor: &mut usize) -> Option<String> {
+    let start = *cursor;
+    let length = u32::from_le_bytes(bytes.get(start..start + 4)?.try_into().ok()?) as usize;
+    if length > MAX_TEXT {
+        return None;
+    }
+    let begin = start + 4;
+    let end = begin.checked_add(length)?;
+    let value = std::str::from_utf8(bytes.get(begin..end)?).ok()?;
+    *cursor = end;
+    Some(value.to_owned())
+}
+
+fn key(first: &str, last: &str, common: &str) -> String {
+    let mut key = String::with_capacity(first.len() + last.len() + common.len() + 2);
+    key.push_str(&fold(first));
+    key.push('\0');
+    key.push_str(&fold(last));
+    key.push('\0');
+    key.push_str(&fold(common));
+    key
+}
+
+/// 结果集合中只剩一个不同值时返回它。
+fn unique<'a>(values: impl Iterator<Item = &'a str>) -> Option<String> {
+    let mut found: Option<&str> = None;
+    for value in values {
+        match found {
+            None => found = Some(value),
+            Some(previous) if previous == value => {}
+            Some(_) => return None,
+        }
+    }
+    found.map(str::to_owned)
+}
+
+fn find(haystack: &[u8], needle: &[u8; 4]) -> Option<usize> {
+    haystack.windows(4).position(|window| window == needle)
+}
+
+fn is_cjk(character: char) -> bool {
+    matches!(character as u32, 0x3400..=0x9FFF | 0xF900..=0xFAFF)
+}
+
+/// 国籍名称是否属于使用“姓+名”顺序的东亚国家/地区。
+pub(crate) fn is_east_asian_nation(name: &str) -> bool {
+    const EAST_ASIAN: &[&str] = &[
+        "中国",
+        "中华人民共和国",
+        "香港",
+        "中国香港",
+        "澳门",
+        "中国澳门",
+        "台湾",
+        "中国台湾",
+        "日本",
+        "韩国",
+        "大韩民国",
+        "朝鲜",
+        "朝鲜民主主义人民共和国",
+        "China",
+        "Japan",
+        "South Korea",
+        "North Korea",
+        "Taiwan",
+        "Hong Kong",
+        "Macau",
+        "Macao",
+    ];
+    EAST_ASIAN.iter().any(|known| name.contains(known))
+}
+
+fn install_root(exe: &Path) -> Option<PathBuf> {
+    if let Some(root) = std::env::var_os("FM27_GAME_ROOT") {
+        let root = PathBuf::from(root);
+        if database_dir(&root).is_dir() {
+            return Some(root);
+        }
+    }
+    for ancestor in exe.ancestors() {
+        if database_dir(ancestor).is_dir() {
+            return Some(ancestor.to_path_buf());
+        }
+        let resources = ancestor.join("Contents/Resources");
+        if database_dir(&resources).is_dir() {
+            return Some(resources);
+        }
+    }
+    None
+}
+
+fn database_dir(root: &Path) -> PathBuf {
+    root.join("shared/data/database/db")
+}
+
+/// 找到版本号最高的语言库；游戏安装目录里可能保留多个旧版本。
+fn lang_db_path(exe: &Path) -> Option<PathBuf> {
+    let database = database_dir(&install_root(exe)?);
+    let mut best: Option<(u32, PathBuf)> = None;
+    for entry in std::fs::read_dir(database).ok()?.flatten() {
+        let Ok(version) = entry.file_name().to_string_lossy().parse::<u32>() else {
+            continue;
+        };
+        let path = entry.path().join(format!("{version}_fm/lang_db.dat"));
+        if path.is_file() && best.as_ref().is_none_or(|(seen, _)| version > *seen) {
+            best = Some((version, path));
+        }
+    }
+    best.map(|(_, path)| path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text_bytes(value: &str) -> Vec<u8> {
+        let mut bytes = (value.len() as u32).to_le_bytes().to_vec();
+        bytes.extend_from_slice(value.as_bytes());
+        bytes
+    }
+
+    fn buffer(entries: &[(u8, &str, &str, &str, &str)]) -> Vec<u8> {
+        // 一条记录是“文本字段 + 分隔符 + 国籍 + 两个零字节”，所以先在开头放一个
+        // 空的记录头，让解析器从第一条记录的文字开始读。
+        let mut bytes = SEPARATOR.to_vec();
+        bytes.extend_from_slice(&[0, 0, 0]);
+        for (nation, zh, first, last, common) in entries {
+            bytes.extend_from_slice(&text_bytes(zh));
+            bytes.extend_from_slice(&text_bytes(first));
+            bytes.extend_from_slice(&text_bytes(last));
+            bytes.extend_from_slice(&text_bytes(common));
+            bytes.extend_from_slice(&SEPARATOR);
+            bytes.push(*nation);
+            bytes.extend_from_slice(&[0, 0]);
+        }
+        bytes
+    }
+
+    #[test]
+    fn parses_and_matches_a_surname() {
+        let bytes = buffer(&[(0, "占位", "", "", ""), (145, "尼基施", "", "Nickisch", "")]);
+        let mut names = Names::default();
+        names.parse(&bytes);
+        assert_eq!(names.chinese(Some("Justus"), Some("Nickisch"), None, Some(145), false), Some("尼基施".to_owned()));
+    }
+
+    #[test]
+    fn falls_back_to_unique_name_across_nations() {
+        let bytes = buffer(&[(0, "占位", "", "", ""), (6, "基奥约", "", "Kioyo", "")]);
+        let mut names = Names::default();
+        names.parse(&bytes);
+        assert_eq!(names.chinese(None, Some("Kioyo"), None, Some(145), false), Some("基奥约".to_owned()));
+    }
+
+    #[test]
+    fn combines_given_and_surname() {
+        let bytes = buffer(&[
+            (0, "占位", "", "", ""),
+            (145, "贾斯图斯", "Justus", "", ""),
+            (145, "尼基施", "", "Nickisch", ""),
+        ]);
+        let mut names = Names::default();
+        names.parse(&bytes);
+        assert_eq!(
+            names.chinese(Some("Justus"), Some("Nickisch"), None, Some(145), false),
+            Some("贾斯图斯·尼基施".to_owned())
+        );
+    }
+
+    #[test]
+    fn does_not_pick_between_different_translations() {
+        let bytes = buffer(&[(0, "占位", "", "", ""), (143, "比隆", "", "Biron", ""), (149, "比洛", "", "Biron", "")]);
+        let mut names = Names::default();
+        names.parse(&bytes);
+        assert_eq!(names.chinese(None, Some("Biron"), None, None, false), None);
+        assert_eq!(names.chinese(None, Some("Biron"), None, Some(149), false), Some("比洛".to_owned()));
+    }
+}

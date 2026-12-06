@@ -7,6 +7,7 @@
 #![cfg(any(windows, target_os = "macos"))]
 
 mod clubs;
+mod names;
 mod players;
 mod pointer_list;
 mod squad;

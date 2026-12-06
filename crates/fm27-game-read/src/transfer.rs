@@ -89,10 +89,7 @@ pub(crate) fn agreed_moves(session: &Session) -> Result<Vec<AgreedMove>, MoveErr
         {
             continue;
         }
-        let Some(player) =
-            read_player(&session.process, &session.layout.player, &session.layout.contract, object, &mut shifts)
-                .filter(|player| player.uid != 0)
-        else {
+        let Some(player) = read_player(session, object, &mut shifts).filter(|player| player.uid != 0) else {
             continue;
         };
         let kind = session.process.read_bytes(offer + t.offer_kind, 1).map(|byte| byte[0]).unwrap_or(0);

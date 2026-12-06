@@ -54,11 +54,10 @@ layout.familiarity
   → manager_place(Manager::Training)
   → plugin.base + place.rva 处的静态指针
   → 训练经理对象
-  → root + familiarity.managers 处的 (begin, end)
-  → 每个 keeper
+  → root + familiarity.managers 处的 begin
+  → 只读 begin 指向的第一个 keeper（多出的忽略）
   → keeper + familiarity.club 处的俱乐部地址
   → club_at()
-  → 按 UID 去重
   → 只保留 team_objects_at() 非空的俱乐部
 ```
 
@@ -70,22 +69,31 @@ layout.familiarity
 上游负责找到训练经理的静态位置 `place.rva`；本文件只读取该位置上的指针，再按
 layout 里的 `familiarity` 偏移取经理列表和俱乐部指针。
 
-### 经理列表为什么不用 `PointerList`
+### 为什么不读 `end`
 
-这里读取的是 `(begin, end)` 两个地址，而不是完整的 `(begin, end, capacity)` 头部。
-因此直接读两个 `u64` 就够了，不再额外设置经理数量上限：列表范围由游戏自己给出，
-代码只检查起点是用户指针、终点不早于起点。
+当前只需要第一个 keeper，因此不读列表头部的 `end`，只读 `begin`：
 
-### 为什么是一个经理、多个俱乐部
+```text
+begin 不是用户指针        → 当作空列表
+[begin] 不是用户指针      → 当作空列表
+否则                     → 使用这个 keeper
+```
 
-这个接口描述的是“人类经理执教的俱乐部”，不是“俱乐部数量”。一个人类经理可能同时
-执教俱乐部和代表队，列表里就会出现多条记录。因此遍历整个列表并收集所有拥有球队的
-俱乐部，而不是只取第一条。
+代价是：空列表如果仍保留一个合法的 `begin`，代码会去读那个未使用的槽位。实际上
+槽位里的 keeper 通常为 0 或垃圾值，会被第二道指针检查挡住；这不是结构上的保证。
+不过当前工具只有在存档加载后才能建立会话，主菜单阶段会在 `connect()` 就失败，
+不会走到这里。
 
-### 为什么要去重
+### 为什么只读一个 keeper
 
-同一个俱乐部可能被多条经理记录指向，例如主教练和职员记录同时存在，或者存档里
-保留了旧记录。按 `uid` 去重可以避免窗口重复列出一家俱乐部。
+当前工具面向单人存档，实测的训练经理列表只有一个 keeper。因此不再遍历列表，而是：
+
+- `begin` 不是用户指针：没有人类经理，返回空 `Vec`；
+- `begin` 处的 keeper 不是用户指针：同样返回空 `Vec`；
+- 否则只使用第一个 keeper，后面的条目直接忽略。
+
+这样代码最短，但不会读取第二个及之后的 keeper。如果以后需要支持一个经理执教多个
+俱乐部，再恢复成遍历列表即可。
 
 ### 为什么要求俱乐部有球队
 
@@ -98,15 +106,58 @@ layout 里的 `familiarity` 偏移取经理列表和俱乐部指针。
 - layout 没有 `familiarity`：这个构建没有放训练经理，返回错误；
 - 找不到训练经理：返回错误；
 - 训练经理指针不是用户指针：返回错误；
-- 经理列表头不合法：返回错误；
-- 列表非空，但没有任何一个条目能读出有效俱乐部：返回错误。
+- 读不出俱乐部 UID：返回错误；
+- 俱乐部没有球队：返回错误。
 
-最后一条是有意为之：如果列表里明明有记录，却一个都读不出来，通常说明 layout 与
-当前游戏版本不匹配。返回空列表会让窗口安静地显示“没有俱乐部”，反而不容易发现
-问题。
+这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
+游戏版本不匹配。返回空列表会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
 
-如果列表本身就是空的（`begin == end`），则返回空 `Vec`，这是正常的“没有人类经理”
-状态。
+如果训练经理列表为空，或者第一个 keeper 指针无效，则返回空 `Vec`，这是正常的
+“没有人类经理”状态。
+
+### 存档加载前
+
+当前工具不会在“没有存档”的状态下读取俱乐部。`connect()` 建立会话时需要找到
+游戏自己的球员列表，未加载存档时会直接返回：
+
+```text
+could not find the player list; load a save (not just the main menu) and try again
+```
+
+因此主菜单阶段通常连 `human_clubs` 都不会调用。上面的空列表处理只用于
+“存档已加载，但训练经理列表暂时为空”这种状态。
+
+## 实机验证
+
+在 FM27 Game Pass `0.9.2562.0`、游戏内日期 `2026-07-06` 的存档上读到：
+
+```text
+familiarity.managers offset = 0x40
+familiarity.club     offset = 0x78
+
+root             = 0x25282151120
+root + 0x40      = 0x25282151160
+begin            = 0x25333537480
+[begin] keeper   = 0x253254f0640
+keeper + 0x78    = 0x253254f06b8
+club address     = 0x25308340fb0
+club UID         = 899
+
+team_objects_at  = 2 支球队（26 + 19 名球员）
+human_clubs()    = 1 个俱乐部
+```
+
+地址每次启动都会变化，这里只用于说明各层指针的关系：
+
+```text
+训练经理对象
+  +0x40  begin ──► [ keeper 指针 ] ──► keeper 对象
+                                       +0x78 俱乐部指针
+                                            │
+                                            ▼
+                                       俱乐部对象
+                                         +uid = 899
+```
 
 ## 依赖关系
 
@@ -121,6 +172,6 @@ clubs.rs ──→ squad.rs ──→ players.rs
 
 ## 相关文件
 
-- [lib.md](lib.md)：`GameRead::human_club`
+- [lib.md](lib.md)：`GameRead::human_clubs`
 - [squad.md](squad.md)：俱乐部球队和关联球队
 - [pointer_list.md](pointer_list.md)：其他列表的读取方式

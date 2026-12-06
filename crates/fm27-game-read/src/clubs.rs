@@ -27,39 +27,25 @@ pub(crate) fn human_clubs(session: &Session) -> Result<Vec<ClubIdentity>, String
     let familiarity = session.layout.familiarity.as_ref().ok_or("this build does not place the training manager")?;
     let place = session.manager_place(Manager::Training).ok_or("the training manager was not found")?;
     let process = &session.process;
-    let root = process.read_u64(session.plugin.base + place.rva).map_err(|error| error.to_string())?;
+    let read = |at: u64| process.read_u64(at).map_err(|error| error.to_string());
+
+    let root = read(session.plugin.base + place.rva)?;
     if !is_user_pointer(root) {
         return Err("the training manager's pointer is not one the editor understands".to_owned());
     }
-    let first = process.read_u64(root + familiarity.managers).map_err(|error| error.to_string())?;
-    let last = process.read_u64(root + familiarity.managers + 8).map_err(|error| error.to_string())?;
-    if !is_user_pointer(first) || last < first {
-        return Err("the training manager's list of managers is not one the editor understands".to_owned());
+    let begin = read(root + familiarity.managers)?;
+    if !is_user_pointer(begin) {
+        return Ok(Vec::new());
     }
-    let mut clubs: Vec<ClubIdentity> = Vec::new();
-    for at in (first..last).step_by(8) {
-        let Ok(keeper) = process.read_u64(at) else {
-            continue;
-        };
-        if !is_user_pointer(keeper) {
-            continue;
-        }
-        let Ok(address) = process.read_u64(keeper + familiarity.club) else {
-            continue;
-        };
-        let Some(club) = club_at(session, address) else {
-            continue;
-        };
-        if clubs.iter().any(|seen| seen.uid == club.uid) {
-            continue;
-        }
-        // 俱乐部会列出自己的球队，调用方随后会遍历这些球队。
-        if team_objects_at(session, club.address, club.uid).is_ok_and(|teams| !teams.is_empty()) {
-            clubs.push(club);
-        }
+
+    let keeper = read(begin)?;
+    if !is_user_pointer(keeper) {
+        return Ok(Vec::new());
     }
-    if clubs.is_empty() && first != last {
-        return Err("the training manager's clubs are not ones the editor understands".to_owned());
+    let address = read(keeper + familiarity.club)?;
+    let club = club_at(session, address).ok_or("the training manager's club is not one the editor understands")?;
+    if !team_objects_at(session, club.address, club.uid).is_ok_and(|teams| !teams.is_empty()) {
+        return Err("the training manager's club is not one the editor understands".to_owned());
     }
-    Ok(clubs)
+    Ok(vec![club])
 }

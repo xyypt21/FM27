@@ -12,10 +12,12 @@
 4. 提供连接游戏和格式化日期的公共函数。
 
 它本身不解析任何内存偏移。俱乐部、球队、球员和转会的读取分别在同目录的
-`clubs.rs`、`squad.rs`、`players.rs`、`transfer.rs` 里。
+`clubs.rs`、`squad.rs`、`players.rs`、`transfer.rs` 里；中文名来自 `names.rs`
+读取的游戏安装目录语言库。
 
 ```rust
 mod clubs;
+mod names;
 mod players;
 mod pointer_list;
 mod squad;
@@ -141,5 +143,6 @@ pub fn date_text(date: FmDate) -> String {
 - [clubs.md](clubs.md)：`club_at`、`human_clubs`
 - [squad.md](squad.md)：球队、名单、关联球队
 - [players.md](players.md)：`TeamPlayer` 和单个球员的读取
+- [names.md](names.md)：从游戏语言库查中文名
 - [transfer.md](transfer.md)：`AgreedMove` 和已同意的转会
 - [pointer_list.md](pointer_list.md)：列表读取

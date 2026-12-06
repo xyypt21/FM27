@@ -40,12 +40,7 @@ pub(crate) fn team_players(session: &Session, team: u64) -> Result<Vec<TeamPlaye
     };
     let objects = list.elements(&session.process)?;
     let mut shifts: HashMap<u64, u64> = HashMap::new();
-    Ok(objects
-        .into_iter()
-        .filter_map(|object| {
-            read_player(&session.process, &session.layout.player, &session.layout.contract, object, &mut shifts)
-        })
-        .collect())
+    Ok(objects.into_iter().filter_map(|object| read_player(session, object, &mut shifts)).collect())
 }
 
 /// 该俱乐部运营的其他俱乐部的高级球队（例如 B 队），返回球队地址。

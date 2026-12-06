@@ -30,7 +30,7 @@ pub struct TeamPlayer {
 | 字段 | 用途 |
 | --- | --- |
 | `uid` | 球员身份，用于去重和后续写入 |
-| `name` | 窗口显示 |
+| `name` | 窗口显示的姓名；语言库能查到中文名时用中文，否则用英文 |
 | `date_of_birth` | 计算年龄和增长目标 |
 | `current_ability` / `potential_ability` | 增长规则 |
 | `transfer_listed` / `loan_listed` | 转会与租借状态 |
@@ -48,9 +48,7 @@ pub struct TeamPlayer {
 
 ```rust
 pub(crate) fn read_player(
-    process: &Process,
-    p: &PlayerLayout,
-    c: &ContractLayout,
+    session: &Session,
     object: u64,
     shifts: &mut HashMap<u64, u64>,
 ) -> Option<TeamPlayer>
@@ -80,7 +78,7 @@ let class = process.read_u64(object).ok()?;
 let shift = *shifts.entry(class).or_insert_with(|| person_shift(process, p, c, object));
 ```
 
-一支球队里可能有二十多个球员，同一类名只探测一次，比每个球员都重新打分便宜。
+一支球队里可能有二十多个球员，同一类名只探测一次，比每个球员都重新判断便宜。
 `team_players` 和 `agreed_moves` 都会传入自己的 `HashMap`，所以缓存范围由调用方决定。
 
 ### 为什么不能固定 `shift`
@@ -94,27 +92,16 @@ object + p.at(offset, shift)
 
 读取字段。`shift` 选错时，UID、生日、合同等字段会互相矛盾。
 
-### `person_shift`：给候选偏移打分
+### `person_shift`：按合同反查身份区块
 
 ```rust
 fn person_shift(process, p, c, object) -> u64
 ```
 
-遍历 `p.person_block_shifts`，对每个候选调用 `shift_score`，取得分最高的一个。
-分数相同则保留先出现的候选；候选列表通常按普通球员优先排列，因此普通球员会赢。
+遍历 `p.person_block_shifts`，返回第一个满足合同指回身份区块的候选；所有候选都
+不满足时回退到 `0`。
 
-`shift_score` 的判据：
-
-| 判据 | 加分 | 原因 |
-| --- | --- | --- |
-| UID 非 0 | 1（基础） | 读不出 UID 的候选直接排除 |
-| 合同指回身份区块 | 8 | 最强判据，两个独立字段必须吻合 |
-| 生日是真实日期 | 4 | 读错偏移通常得到 0、越界日期或荒唐年份 |
-| 全名可读 | 1 | 辅助 |
-| 名可读 | 1 | 辅助 |
-| 姓可读 | 1 | 辅助 |
-
-合同检查的等式是：
+判据只有一个：
 
 ```text
 contract + c.owner == object + p.identity() + shift
@@ -124,19 +111,34 @@ contract + c.owner == object + p.identity() + shift
 而身份区块位于对象起始处偏移 `p.identity()`、再随人员区块移动 `shift`。偏移读对时
 这个等式自然成立；读错时几乎不可能碰巧成立。
 
-生日检查使用 `FmDate::from_raw`，并要求年份不晚于：
+### 为什么仍然要遍历候选
 
-```rust
-const LATEST_BIRTH_YEAR: u16 = 2100;
+合同指针自己也随人员区块移动：
+
+```text
+person_block = 0x288
+contract     = 0x330
 ```
 
-这个上限与校准逻辑一致，只用于排除明显错误的候选，不参与业务计算。
+`contract` 在 `person_block` 之后，所以它的位置是：
 
-### 为什么姓名只做辅助
+```text
+object + contract + shift
+```
 
-姓名指针读不出，可能是对象还没有名字、字符串布局不同，或者只是一个空字段。把姓名
-作为唯一判据会误伤这些情况。因此姓名每个片段只加 1 分，真正决定结果的是合同和
-生日。
+不先假定一个 `shift`，就读不到合同指针。因此这里仍然要逐个候选尝试，但只做
+“合同是否指回身份区块”这一个判断，不再计算分数。
+
+### 为什么不给生日和姓名打分
+
+合同指回身份区块是两个独立字段之间的对应关系，已经足够确定。生日和姓名只是弱
+判据：
+
+- 没有名字的球员仍然正常；
+- 生日读错时可能碰巧落在合理范围内；
+- 给多个弱判据分配权重，反而让规则更难解释。
+
+因此现在只保留合同反查，失败时回退到 `0`，不再累加分数。
 
 ## 字段读取细节
 
@@ -162,10 +164,12 @@ potential_ability: u16_at(p.potential_ability)? as i16,
 ### 姓名
 
 ```text
-常用名 → 名 + 姓 → 全名 → UID xxxx
+先用语言库查中文名（详见 names.md）
+查不到时：常用名 → 名 + 姓 → 全名 → UID xxxx
 ```
 
-`display_name` 按这个顺序取第一个可用的组合。全名和名、姓分别来自不同的 FM 字符串
+中文名只影响显示，不改变 `uid`、`address` 等定位字段。查不到中文名时，
+`display_name` 按英文顺序取第一个可用的组合。全名和名、姓分别来自不同的 FM 字符串
 指针。名称读取失败不会导致球员被丢弃，只影响显示。
 
 ### 位置
@@ -214,5 +218,6 @@ loan_listed     = listing & 2 != 0;
 ## 相关文件
 
 - [squad.md](squad.md)：从球队名单批量读取球员
+- [names.md](names.md)：从游戏语言库查中文名
 - [transfer.md](transfer.md)：从报价读取球员对象
 - [lib.md](lib.md)：`GameRead` 接口

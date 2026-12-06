@@ -3,12 +3,11 @@
 use std::collections::HashMap;
 
 use fmlibre_core::{
-    ContractLayout, FmDate, PLAYABLE_RATING, POSITIONS, PlayerLayout, is_name_like, read_fm_string, read_name_entry,
+    ContractLayout, FmDate, PLAYABLE_RATING, POSITIONS, PlayerLayout, Session, read_fm_string, read_name_entry,
 };
 use fmlibre_mem::{Process, is_user_pointer};
 
-/// 生日最晚的合理年份，与校准使用同一个上限。
-const LATEST_BIRTH_YEAR: u16 = 2100;
+use crate::names;
 
 /// 从某支球队的名单中读出的球员：只包含成长工具需要的字段，以及对象地址，
 /// 这样后续写入时无需再次读取名单。
@@ -34,13 +33,8 @@ pub struct TeamPlayer {
 }
 
 /// 把 `object` 当作球员读取，并按对象类名缓存找到的偏移量到 `shifts`。
-pub(crate) fn read_player(
-    process: &Process,
-    p: &PlayerLayout,
-    c: &ContractLayout,
-    object: u64,
-    shifts: &mut HashMap<u64, u64>,
-) -> Option<TeamPlayer> {
+pub(crate) fn read_player(session: &Session, object: u64, shifts: &mut HashMap<u64, u64>) -> Option<TeamPlayer> {
+    let (process, p, c) = (&session.process, &session.layout.player, &session.layout.contract);
     if !is_user_pointer(object) {
         return None;
     }
@@ -74,9 +68,11 @@ pub(crate) fn read_player(
         read_name_entry(process, u64_at(p.first_name)),
         read_name_entry(process, u64_at(p.last_name)),
     );
+    let english = display_name(common.as_deref(), first.as_deref(), last.as_deref(), full_name.as_deref(), uid);
     Some(TeamPlayer {
         uid,
-        name: display_name(common, first, last, full_name.as_ref(), uid),
+        name: chinese_name(session, u64_at(p.nation), common.as_deref(), first.as_deref(), last.as_deref())
+            .unwrap_or(english),
         date_of_birth: FmDate::from_raw(u16_at(p.date_of_birth)?, u16_at(p.date_of_birth + 2)?),
         current_ability: u16_at(p.current_ability)?,
         potential_ability: u16_at(p.potential_ability)? as i16,
@@ -90,63 +86,29 @@ pub(crate) fn read_player(
     })
 }
 
-/// 判断该对象的人员区块偏移：给每个候选打分，取得分最高的一个。
-/// 分数相同时保留较小的偏移，普通球员因此优先。
+/// 判断该对象的人员区块偏移：找到合同指回身份区块的那个候选。
+/// 所有候选都对不上时回退到 0，普通球员因此仍能读取。
 fn person_shift(process: &Process, p: &PlayerLayout, c: &ContractLayout, object: u64) -> u64 {
-    let mut best = (0, 0);
-    for &shift in &p.person_block_shifts {
-        let score = shift_score(process, p, c, object, shift);
-        if score > best.0 {
-            best = (score, shift);
-        }
-    }
-    best.1
+    p.person_block_shifts.iter().copied().find(|&shift| contract_points_back(process, p, c, object, shift)).unwrap_or(0)
 }
 
-/// 某个候选偏移的可信度，0 表示基本可以排除。
+/// 该候选偏移下，合同是否指回本对象的身份区块。
 ///
-/// 只有随人员区块移动的字段参与判断，因此不同候选会得到不同结果：
+/// 合同保存着身份区块的起始地址；读对偏移时两个独立字段必然吻合：
 ///
-/// - 合同必须指回本对象的身份区块，这是最强判据：偏移读对时两个独立字段必然吻合；
-/// - 生日必须是真实日期：一年中的第 1..=366 天，年份在合理范围内；
-/// - 姓名片段只是辅助，不能单独决定结果。
-fn shift_score(process: &Process, p: &PlayerLayout, c: &ContractLayout, object: u64, shift: u64) -> u32 {
+/// ```text
+/// contract + c.owner == object + p.identity() + shift
+/// ```
+///
+/// `contract` 从 `object + p.contract + shift` 读出，因此仍然要逐个候选尝试；
+/// 但对上就足够确定，不需要再给生日或姓名打分。
+fn contract_points_back(process: &Process, p: &PlayerLayout, c: &ContractLayout, object: u64, shift: u64) -> bool {
     let at = |offset: u64| object + p.at(offset, shift);
-    if !process.read_u32(at(p.uid)).is_ok_and(|uid| uid != 0) {
-        return 0;
-    }
-    let mut score = 1;
-
-    // 合同保存着身份区块的起始地址；读对偏移时它必须等于 object + identity + shift。
-    if let Ok(contract) = process.read_u64(at(p.contract))
-        && is_user_pointer(contract)
+    let Ok(contract) = process.read_u64(at(p.contract)) else {
+        return false;
+    };
+    is_user_pointer(contract)
         && process.read_u64(contract + c.owner).is_ok_and(|owner| owner == object + p.identity() + shift)
-    {
-        score += 8;
-    }
-
-    // 生日是真实日期时加分：读错偏移通常得到 0、越界的日或荒唐的年份。
-    if let Ok(bytes) = process.read_bytes(at(p.date_of_birth), 4)
-        && let Some(born) =
-            FmDate::from_raw(u16::from_le_bytes([bytes[0], bytes[1]]), u16::from_le_bytes([bytes[2], bytes[3]]))
-        && born.year <= LATEST_BIRTH_YEAR
-    {
-        score += 4;
-    }
-
-    score + name_score(process, p, object, shift)
-}
-
-/// 某个偏移下能读出多少个姓名片段：全名、名、姓。
-fn name_score(process: &Process, p: &PlayerLayout, object: u64, shift: u64) -> u32 {
-    if !process.read_u32(object + p.at(p.uid, shift)).is_ok_and(|uid| uid != 0) {
-        return 0;
-    }
-    let pointer_at = |offset: u64| process.read_u64(object + p.at(offset, shift)).unwrap_or(0);
-    let named = |text: Option<String>| u32::from(text.is_some_and(|text| is_name_like(&text)));
-    named(read_fm_string(process, pointer_at(p.full_name)))
-        + named(read_name_entry(process, pointer_at(p.first_name)))
-        + named(read_name_entry(process, pointer_at(p.last_name)))
 }
 
 /// 评分至少为 [`PLAYABLE_RATING`] 的位置，按能力从高到低。
@@ -157,19 +119,46 @@ fn natural_positions(ratings: &[u8; POSITIONS.len()]) -> Vec<&'static str> {
     playable.into_iter().map(|(_, i)| POSITIONS[i]).collect()
 }
 
-/// 游戏显示的姓名：优先常用名，其次名和姓，再次全名，都没有时用 UID。
-fn display_name(
-    common: Option<String>,
-    first: Option<String>,
-    last: Option<String>,
-    full: Option<&String>,
-    uid: u32,
-) -> String {
+/// 游戏显示的英文姓名：优先常用名，其次名和姓，再次全名，都没有时用 UID。
+fn display_name(common: Option<&str>, first: Option<&str>, last: Option<&str>, full: Option<&str>, uid: u32) -> String {
     common
+        .map(str::to_owned)
         .or_else(|| match (first, last) {
             (Some(first), Some(last)) => Some(format!("{first} {last}")),
-            (first, last) => first.or(last),
+            (first, last) => first.or(last).map(str::to_owned),
         })
-        .or_else(|| full.cloned())
+        .or_else(|| full.map(str::to_owned))
         .unwrap_or_else(|| format!("UID {uid}"))
+}
+
+/// 从游戏安装目录的中文语言库查姓名；查不到时返回 `None`，调用方保留英文名。
+fn chinese_name(
+    session: &Session,
+    nation: u64,
+    common: Option<&str>,
+    first: Option<&str>,
+    last: Option<&str>,
+) -> Option<String> {
+    let names = names::for_session(session)?;
+    let (nation_id, nation_name) = nation_details(session, nation);
+    let east_asian = nation_name.as_deref().is_some_and(names::is_east_asian_nation);
+    names.chinese(first, last, common, nation_id, east_asian)
+}
+
+/// 读取国籍对象里的语言库编号和国籍名称。
+///
+/// 语言库的编号在国籍对象 `+0x08`，与 layout 里的图形包 UID 不同；读不到编号时
+/// 只按姓名唯一性匹配。国籍名称用于判断姓名是否按“姓+名”排列。
+fn nation_details(session: &Session, nation: u64) -> (Option<u8>, Option<String>) {
+    if !is_user_pointer(nation) {
+        return (None, None);
+    }
+    let process = &session.process;
+    let id = process.read_u32(nation + names::NATION_ID).ok().and_then(|id| u8::try_from(id).ok());
+    let name = process
+        .read_u64(nation + session.layout.nation.name)
+        .ok()
+        .filter(|&pointer| is_user_pointer(pointer))
+        .and_then(|pointer| read_fm_string(process, pointer));
+    (id, name)
 }

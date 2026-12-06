@@ -59,6 +59,7 @@ crates/fm27-squad-gui/      阵容窗口
 - [lib.md](crates/fm27-game-read/src/lib.md)：入口与接口
 - [clubs.md](crates/fm27-game-read/src/clubs.md)：俱乐部身份与人类经理的俱乐部
 - [players.md](crates/fm27-game-read/src/players.md)：单个球员
+- [names.md](crates/fm27-game-read/src/names.md)：从游戏语言库查球员中文名
 - [squad.md](crates/fm27-game-read/src/squad.md)：球队、名单与关联球队
 - [transfer.md](crates/fm27-game-read/src/transfer.md)：已同意的转会
 - [pointer_list.md](crates/fm27-game-read/src/pointer_list.md)：指针列表
