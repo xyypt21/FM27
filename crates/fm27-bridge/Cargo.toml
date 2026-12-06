@@ -1,0 +1,14 @@
+[package]
+name = "fm27-bridge"
+description = "JSON bridge over standard input and output for driving the FM27 reads from Python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fm27-game-read.workspace = true
+fmlibre-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
