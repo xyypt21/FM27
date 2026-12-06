@@ -54,8 +54,8 @@ layout.familiarity
   → manager_place(Manager::Training)
   → plugin.base + place.rva 处的静态指针
   → 训练经理对象
-  → root + familiarity.managers 处的 begin
-  → 只读 begin 指向的第一个 keeper（多出的忽略）
+  → root + familiarity.managers 处的 begin 和 end
+  → 要求 end - begin 正好是一个 keeper
   → keeper + familiarity.club 处的俱乐部地址
   → club_at()
   → 只保留 team_objects_at() 非空的俱乐部
@@ -69,31 +69,24 @@ layout.familiarity
 上游负责找到训练经理的静态位置 `place.rva`；本文件只读取该位置上的指针，再按
 layout 里的 `familiarity` 偏移取经理列表和俱乐部指针。
 
-### 为什么不读 `end`
+### 如何保证只有一个 keeper
 
-当前只需要第一个 keeper，因此不读列表头部的 `end`，只读 `begin`：
+列表头部有 `begin` 和 `end` 两个指针。这里要求列表正好包含一项：
 
 ```text
-begin 不是用户指针        → 当作空列表
-[begin] 不是用户指针      → 当作空列表
-否则                     → 使用这个 keeper
+begin 和 end 都是 0          → 空列表，返回 None
+begin 或 end 不是用户指针    → 错误
+begin == end                 → 空列表，返回 None
+end - begin 不等于 8         → 错误
+[begin] 不是用户指针         → 错误
+否则                        → 使用这个 keeper
 ```
 
-代价是：空列表如果仍保留一个合法的 `begin`，代码会去读那个未使用的槽位。实际上
-槽位里的 keeper 通常为 0 或垃圾值，会被第二道指针检查挡住；这不是结构上的保证。
-不过当前工具只有在存档加载后才能建立会话，主菜单阶段会在 `connect()` 就失败，
-不会走到这里。
+这样既能正确处理空列表，也不会在有多个人类经理时静默只取第一个。当前工具面向
+单人存档；如果发现超过一个 keeper，直接报错，而不是猜哪一个才是当前经理。
 
-### 为什么只读一个 keeper
-
-当前工具面向单人存档，实测的训练经理列表只有一个 keeper。因此不再遍历列表，而是：
-
-- `begin` 不是用户指针：没有人类经理，返回 `None`；
-- `begin` 处的 keeper 不是用户指针：同样返回 `None`；
-- 否则使用第一个 keeper，返回 `Some(club)`，后面的条目直接忽略。
-
-这样代码最短，但不会读取第二个及之后的 keeper。如果以后需要支持一个经理执教多个
-俱乐部，再把返回类型改回 `Vec` 并遍历列表即可。
+如果以后需要支持一个经理执教多个俱乐部，再把返回类型改回 `Vec`，并放宽这里的长度
+检查。
 
 ### 为什么要求俱乐部有球队
 
@@ -106,14 +99,17 @@ begin 不是用户指针        → 当作空列表
 - layout 没有 `familiarity`：这个构建没有放训练经理，返回错误；
 - 找不到训练经理：返回错误；
 - 训练经理指针不是用户指针：返回错误；
+- keeper 列表的 `begin` 或 `end` 不是用户指针：返回错误；
+- 列表长度不是正好一个 keeper：返回错误；
+- keeper 指针无效：返回错误；
 - 读不出俱乐部 UID：返回错误；
 - 俱乐部没有球队：返回错误。
 
 这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
 游戏版本不匹配。返回 `None` 会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
 
-如果训练经理列表为空，或者第一个 keeper 指针无效，则返回 `None`，这是正常的
-“没有人类经理”状态。
+只有训练经理列表为空时才返回 `None`，这是正常的“没有人类经理”状态。列表里有
+keeper 但读不出时属于结构错误，不再当作空列表处理。
 
 ### 存档加载前
 
@@ -138,6 +134,8 @@ familiarity.club     offset = 0x78
 root             = 0x25282151120
 root + 0x40      = 0x25282151160
 begin            = 0x25333537480
+end              = 0x25333537488
+list length      = 1 个 keeper
 [begin] keeper   = 0x253254f0640
 keeper + 0x78    = 0x253254f06b8
 club address     = 0x25308340fb0
