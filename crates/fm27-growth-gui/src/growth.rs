@@ -59,17 +59,16 @@ pub fn plan_growth(session: &Session, settings: &GrowthSettings) -> Result<Growt
 
     let mut seen = BTreeSet::new();
     let mut changes = Vec::new();
-    if let Some(club) = session.human_club()? {
-        for team in session.team_objects_at(club.address, club.uid).map_err(|error| error.to_string())? {
-            if let Ok(roster) = session.team_players(team) {
-                collect_players(&roster, date, settings, &mut seen, &mut changes);
-            }
+    let club = session.human_club()?;
+    for team in session.team_objects_at(club.address, club.uid).map_err(|error| error.to_string())? {
+        if let Ok(roster) = session.team_players(team) {
+            collect_players(&roster, date, settings, &mut seen, &mut changes);
         }
-        // 俱乐部的 B 队本身也是俱乐部，会出现在关联球队列表中。
-        for team in session.linked_team_addresses(club.address) {
-            if let Ok(roster) = session.team_players(team) {
-                collect_players(&roster, date, settings, &mut seen, &mut changes);
-            }
+    }
+    // 俱乐部的 B 队本身也是俱乐部，会出现在关联球队列表中。
+    for team in session.linked_team_addresses(club.address) {
+        if let Ok(roster) = session.team_players(team) {
+            collect_players(&roster, date, settings, &mut seen, &mut changes);
         }
     }
 

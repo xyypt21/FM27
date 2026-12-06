@@ -11,7 +11,7 @@ pub struct ClubIdentity {
 }
 
 /// 从训练经理的列表读取人类经理执教的俱乐部。仅读取内存。
-pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, String> {
+pub(crate) fn human_club(session: &Session) -> Result<ClubIdentity, String> {
     let familiarity = session.layout.familiarity.as_ref().ok_or("this build does not place the training manager")?;
     let place = session.manager_place(Manager::Training).ok_or("the training manager was not found")?;
     let process = &session.process;
@@ -23,9 +23,6 @@ pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, Stri
     }
     let begin = read(root + familiarity.managers)?;
     let end = read(root + familiarity.managers + 8)?;
-    if begin == end {
-        return Ok(None);
-    }
     if !is_user_pointer(begin) || end.checked_sub(begin) != Some(8) {
         return Err("the training manager's keeper list does not hold exactly one club".to_owned());
     }
@@ -42,5 +39,5 @@ pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, Stri
     if uid == 0 {
         return Err("the training manager's club is not one the editor understands".to_owned());
     }
-    Ok(Some(ClubIdentity { uid, address }))
+    Ok(ClubIdentity { uid, address })
 }

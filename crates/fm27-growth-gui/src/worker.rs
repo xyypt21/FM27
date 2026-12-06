@@ -149,8 +149,7 @@ fn summarize(session: &Session) -> String {
         None => "Saves loaded: not readable".to_owned(),
     });
     match session.human_club() {
-        Ok(None) => lines.push("Human manager club: none (is a save loaded?)".to_owned()),
-        Ok(Some(club)) => lines.push(format!("Human manager club UID: {}", club.uid)),
+        Ok(club) => lines.push(format!("Human manager club UID: {}", club.uid)),
         Err(error) => lines.push(format!("Human manager club: {error}")),
     }
     lines.join("\n")

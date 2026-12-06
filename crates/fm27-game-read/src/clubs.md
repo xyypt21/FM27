@@ -22,7 +22,7 @@ pub struct ClubIdentity {
 ## `human_club`：人类经理执教的俱乐部
 
 ```rust
-pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, String>
+pub(crate) fn human_club(session: &Session) -> Result<ClubIdentity, String>
 ```
 
 流程：
@@ -33,7 +33,7 @@ layout.familiarity
   → plugin.base + place.rva 处的静态指针
   → 训练经理对象
   → root + familiarity.managers 处的 begin 和 end
-  → 要求 end - begin 正好是一个 keeper
+  → 要求非空且正好一个 keeper
   → keeper + familiarity.club 处的俱乐部地址
   → 检查用户指针，读 layout.club.uid 并要求非 0
   → 返回俱乐部；球队校验由调用方的 team_objects_at() 完成
@@ -64,20 +64,19 @@ UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 
 
 ### 如何保证只有一个 keeper
 
-列表头部有 `begin` 和 `end` 两个指针。这里只做三步判断：
+列表头部有 `begin` 和 `end` 两个指针。这里要求列表非空且正好包含一项：
 
 ```text
-begin == end                         → 空列表，返回 None
 begin 不是用户指针，或 end - begin != 8 → 错误
-[begin] 不是用户指针                 → 错误
-否则                                → 使用这个 keeper
+[begin] 不是用户指针                     → 错误
+否则                                     → 使用这个 keeper
 ```
 
-`begin == end` 同时覆盖了两个指针都是 0 和非空但相等的空列表，所以不需要单独判断
-“都是 0”。`end` 只参与减法，不会被解引用，因此不需要单独检查它是不是用户指针。
+空列表也按错误处理。当前工具面向“人类经理一定有俱乐部”的存档，读到 0 个或 2 个
+以上 keeper 都说明结构不符合预期，因此不再区分“没有俱乐部”的正常状态。
 
-这样既能正确处理空列表，也不会在有多个人类经理时静默只取第一个。当前工具面向
-单人存档；如果发现超过一个 keeper，直接报错，而不是猜哪一个才是当前经理。
+`end` 只参与减法，不会被解引用，因此不需要单独检查它是不是用户指针。`end - begin`
+用 `checked_sub` 计算，避免 `end < begin` 时下溢。
 
 如果以后需要支持一个经理执教多个俱乐部，再把返回类型改回 `Vec`，并放宽这里的长度
 检查。
@@ -101,10 +100,8 @@ begin 不是用户指针，或 end - begin != 8 → 错误
 - 俱乐部地址不是用户指针、读不出 UID 或 UID 为 0：返回错误。
 
 这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
-游戏版本不匹配。返回 `None` 会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
-
-只有训练经理列表为空时才返回 `None`，这是正常的“没有人类经理”状态。列表里有
-keeper 但读不出时属于结构错误，不再当作空列表处理。
+游戏版本不匹配。这里不再返回 `None`；空列表同样按错误处理，避免窗口安静地显示
+“没有俱乐部”。
 
 ### 存档加载前
 
@@ -115,8 +112,8 @@ keeper 但读不出时属于结构错误，不再当作空列表处理。
 could not find the player list; load a save (not just the main menu) and try again
 ```
 
-因此主菜单阶段通常连 `human_club` 都不会调用。上面的 `None` 处理只用于
-“存档已加载，但训练经理列表暂时为空”这种状态。
+因此主菜单阶段通常连 `human_club` 都不会调用。列表为空或长度不对只会在存档已
+加载、但 layout 与当前游戏版本不匹配时出现。
 
 ## 实机验证
 
@@ -137,7 +134,7 @@ club address     = 0x25308340fb0
 club UID         = 899
 
 team_objects_at  = 2 支球队（26 + 19 名球员）
-human_club()     = Some(俱乐部)
+human_club()     = 俱乐部
 ```
 
 地址每次启动都会变化，这里只用于说明各层指针的关系：

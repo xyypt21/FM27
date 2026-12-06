@@ -35,7 +35,7 @@ pub use transfer::AgreedMove;
 
 ```rust
 pub trait GameRead {
-    fn human_club(&self) -> Result<Option<ClubIdentity>, String>;
+    fn human_club(&self) -> Result<ClubIdentity, String>;
     fn linked_team_addresses(&self, club: u64) -> Vec<u64>;
     fn team_objects_at(&self, club: u64, uid: u32) -> Result<Vec<u64>, MoveError>;
     fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, MoveError>;
@@ -64,7 +64,7 @@ trait 的实现只是逐项转发，没有额外逻辑：
 
 ```rust
 impl GameRead for Session {
-    fn human_club(&self) -> Result<Option<ClubIdentity>, String> {
+    fn human_club(&self) -> Result<ClubIdentity, String> {
         clubs::human_club(self)
     }
 
