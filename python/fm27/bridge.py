@@ -16,18 +16,32 @@ from typing import Any
 
 CREATE_NO_WINDOW = 0x08000000
 
-#: 未指定可执行文件时，先看环境变量，再用程序旁边、模块旁边、仓库里 debug 构建的路径。
+#: 未指定可执行文件时，先看环境变量，再按程序旁边、包旁边、仓库 debug 构建的顺序查找。
 REPOSITORY_BRIDGE = Path(__file__).resolve().parents[2] / "rust" / "target" / "debug" / "fm27-bridge.exe"
 
 
+def _program_dir() -> Path:
+    """当前程序所在的目录：源码运行时是入口脚本，打包后是 exe。"""
+    entry = sys.argv[0] if sys.argv and sys.argv[0] else sys.executable
+    try:
+        return Path(entry).resolve().parent
+    except OSError:
+        return Path(sys.executable).resolve().parent
+
+
 def default_bridge() -> Path:
-    """按优先级找出 `fm27-bridge.exe`：程序旁边、模块旁边、仓库的 debug 构建。"""
+    """按优先级找出 `fm27-bridge.exe`：程序旁边、解释器旁边、包旁边、仓库的 debug 构建。"""
     candidates = [
+        _program_dir() / "fm27-bridge.exe",
         Path(sys.executable).resolve().parent / "fm27-bridge.exe",
         Path(__file__).resolve().parent / "fm27-bridge.exe",
         REPOSITORY_BRIDGE,
     ]
+    seen: set[Path] = set()
     for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
         if candidate.is_file():
             return candidate
     return REPOSITORY_BRIDGE
