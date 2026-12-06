@@ -16,13 +16,8 @@ fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "m
 memchr = "2"
 ruzstd = "0.9.1"
 
-fm27-game-read = { path = "crates/fm27-game-read" }
-fm27-growth-model = { path = "crates/fm27-growth-model" }
-
-eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = "0.8"
 bincode = "1.3"
 
 # 面向体积的 release 设置，参考 Tauri：https://tauri.app/concept/size/

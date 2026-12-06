@@ -16,8 +16,21 @@ from typing import Any
 
 CREATE_NO_WINDOW = 0x08000000
 
-#: 未指定可执行文件时，先看环境变量，再用仓库里 debug 构建的路径。
+#: 未指定可执行文件时，先看环境变量，再用程序旁边、模块旁边、仓库里 debug 构建的路径。
 REPOSITORY_BRIDGE = Path(__file__).resolve().parents[2] / "target" / "debug" / "fm27-bridge.exe"
+
+
+def default_bridge() -> Path:
+    """按优先级找出 `fm27-bridge.exe`：程序旁边、模块旁边、仓库的 debug 构建。"""
+    candidates = [
+        Path(sys.executable).resolve().parent / "fm27-bridge.exe",
+        Path(__file__).resolve().parent / "fm27-bridge.exe",
+        REPOSITORY_BRIDGE,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return REPOSITORY_BRIDGE
 
 
 class BridgeError(RuntimeError):
@@ -137,7 +150,7 @@ class Bridge:
 
     @classmethod
     def start(cls, executable: str | os.PathLike[str] | None = None) -> Bridge:
-        chosen = Path(executable or os.environ.get("FM27_BRIDGE") or REPOSITORY_BRIDGE)
+        chosen = Path(executable or os.environ.get("FM27_BRIDGE") or default_bridge())
         if not chosen.is_file():
             raise BridgeError(f"fm27-bridge.exe was not found at {chosen}")
         flags = CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -172,7 +185,10 @@ class Bridge:
         if not line:
             code = process.poll()
             raise BridgeError(f"the bridge closed (exit code {code})")
-        answer = json.loads(line)
+        try:
+            answer = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise BridgeError(f"the bridge sent an invalid answer: {line.strip()}") from error
         if not answer.get("ok"):
             raise BridgeError(answer.get("error", "the bridge reported an error"))
         return answer.get("data")
