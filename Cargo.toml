@@ -35,3 +35,14 @@ strip = true
 [profile.dev]
 debug = 0
 incremental = true
+
+# 语言库解压和姓名扫描只在第一次读球员时运行；单独优化这几个依赖，避免为了它们
+# 把整个 debug 构建改成 release。
+[profile.dev.package.ruzstd]
+opt-level = 3
+
+[profile.dev.package.twox-hash]
+opt-level = 3
+
+[profile.dev.package.fm27-game-read]
+opt-level = 2
