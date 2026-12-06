@@ -145,13 +145,10 @@ fn summarize(session: &Session) -> String {
         Some(date) => format!("In-game date: {}", date_text(date)),
         None => "In-game date: not readable (is a save loaded?)".to_owned(),
     });
-    match session.human_clubs() {
-        Ok(clubs) if clubs.is_empty() => lines.push("Human manager clubs: none".to_owned()),
-        Ok(clubs) => {
-            let uids: Vec<String> = clubs.iter().map(|club| club.uid.to_string()).collect();
-            lines.push(format!("Human manager club UIDs: {}", uids.join(", ")));
-        }
-        Err(error) => lines.push(format!("Human manager clubs: {error}")),
+    match session.human_club() {
+        Ok(None) => lines.push("Human manager club: none".to_owned()),
+        Ok(Some(club)) => lines.push(format!("Human manager club UID: {}", club.uid)),
+        Err(error) => lines.push(format!("Human manager club: {error}")),
     }
     lines.join(" | ")
 }
@@ -175,9 +172,8 @@ fn read_now(session: Option<&Session>, settings: &GrowthSettings, events: &Sende
 /// 已同意加盟的球员会被加入，得到游戏届时将拥有的阵容。仅读取内存。
 fn read_squad(session: &Session) -> Result<Read, String> {
     let date = session.game_date();
-    let clubs = session.human_clubs()?;
     let mut teams: Vec<u64> = Vec::new();
-    for club in &clubs {
+    if let Some(club) = session.human_club()? {
         teams.extend(session.team_objects_at(club.address, club.uid).unwrap_or_default());
         teams.extend(session.linked_team_addresses(club.address));
     }

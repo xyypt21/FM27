@@ -23,7 +23,7 @@ pub(crate) fn club_at(session: &Session, address: u64) -> Option<ClubIdentity> {
 }
 
 /// 从训练经理的列表读取人类经理执教的俱乐部，只保留拥有自己球队的俱乐部。仅读取内存。
-pub(crate) fn human_clubs(session: &Session) -> Result<Vec<ClubIdentity>, String> {
+pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, String> {
     let familiarity = session.layout.familiarity.as_ref().ok_or("this build does not place the training manager")?;
     let place = session.manager_place(Manager::Training).ok_or("the training manager was not found")?;
     let process = &session.process;
@@ -35,17 +35,17 @@ pub(crate) fn human_clubs(session: &Session) -> Result<Vec<ClubIdentity>, String
     }
     let begin = read(root + familiarity.managers)?;
     if !is_user_pointer(begin) {
-        return Ok(Vec::new());
+        return Ok(None);
     }
 
     let keeper = read(begin)?;
     if !is_user_pointer(keeper) {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let address = read(keeper + familiarity.club)?;
     let club = club_at(session, address).ok_or("the training manager's club is not one the editor understands")?;
     if !team_objects_at(session, club.address, club.uid).is_ok_and(|teams| !teams.is_empty()) {
         return Err("the training manager's club is not one the editor understands".to_owned());
     }
-    Ok(vec![club])
+    Ok(Some(club))
 }

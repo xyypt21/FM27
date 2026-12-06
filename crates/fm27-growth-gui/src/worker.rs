@@ -148,13 +148,10 @@ fn summarize(session: &Session) -> String {
         Some(loads) => format!("Saves loaded since the game started: {loads}"),
         None => "Saves loaded: not readable".to_owned(),
     });
-    match session.human_clubs() {
-        Ok(clubs) if clubs.is_empty() => lines.push("Human manager clubs: none (is a save loaded?)".to_owned()),
-        Ok(clubs) => {
-            let uids: Vec<String> = clubs.iter().map(|club| club.uid.to_string()).collect();
-            lines.push(format!("Human manager club UIDs: {}", uids.join(", ")));
-        }
-        Err(error) => lines.push(format!("Human manager clubs: {error}")),
+    match session.human_club() {
+        Ok(None) => lines.push("Human manager club: none (is a save loaded?)".to_owned()),
+        Ok(Some(club)) => lines.push(format!("Human manager club UID: {}", club.uid)),
+        Err(error) => lines.push(format!("Human manager club: {error}")),
     }
     lines.join("\n")
 }

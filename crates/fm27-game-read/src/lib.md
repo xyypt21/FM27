@@ -36,7 +36,7 @@ pub use transfer::AgreedMove;
 ```rust
 pub trait GameRead {
     fn club_at(&self, address: u64) -> Option<ClubIdentity>;
-    fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String>;
+    fn human_club(&self) -> Result<Option<ClubIdentity>, String>;
     fn linked_team_addresses(&self, club: u64) -> Vec<u64>;
     fn team_objects_at(&self, club: u64, uid: u32) -> Result<Vec<u64>, MoveError>;
     fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, MoveError>;
@@ -52,7 +52,7 @@ pub trait GameRead {
 ```rust
 use fm27_game_read::GameRead;
 
-session.human_clubs()?;
+session.human_club()?;
 session.team_players(team)?;
 ```
 
@@ -65,8 +65,8 @@ trait 的实现只是逐项转发，没有额外逻辑：
 
 ```rust
 impl GameRead for Session {
-    fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String> {
-        clubs::human_clubs(self)
+    fn human_club(&self) -> Result<Option<ClubIdentity>, String> {
+        clubs::human_club(self)
     }
 
     fn team_players(&self, team: u64) -> Result<Vec<TeamPlayer>, MoveError> {
@@ -140,7 +140,7 @@ pub fn date_text(date: FmDate) -> String {
 
 ## 相关文件
 
-- [clubs.md](clubs.md)：`club_at`、`human_clubs`
+- [clubs.md](clubs.md)：`club_at`、`human_club`
 - [squad.md](squad.md)：球队、名单、关联球队
 - [players.md](players.md)：`TeamPlayer` 和单个球员的读取
 - [names.md](names.md)：从游戏语言库查中文名

@@ -38,13 +38,13 @@ UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 
 或者这个对象根本不是俱乐部。
 
 这里不再读取名称，因此 `club_at` 只保证“地址可读且带非零 UID”，不单独保证对象
-一定是俱乐部。真正的校验放在 `human_clubs`：它要求俱乐部能通过
+一定是俱乐部。真正的校验放在 `human_club`：它要求俱乐部能通过
 `team_objects_at` 列出球队，而那条路径会校验 UID 和球队反向指针。
 
-## `human_clubs`：人类经理执教的俱乐部
+## `human_club`：人类经理执教的俱乐部
 
 ```rust
-pub(crate) fn human_clubs(session: &Session) -> Result<Vec<ClubIdentity>, String>
+pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, String>
 ```
 
 流程：
@@ -88,12 +88,12 @@ begin 不是用户指针        → 当作空列表
 
 当前工具面向单人存档，实测的训练经理列表只有一个 keeper。因此不再遍历列表，而是：
 
-- `begin` 不是用户指针：没有人类经理，返回空 `Vec`；
-- `begin` 处的 keeper 不是用户指针：同样返回空 `Vec`；
-- 否则只使用第一个 keeper，后面的条目直接忽略。
+- `begin` 不是用户指针：没有人类经理，返回 `None`；
+- `begin` 处的 keeper 不是用户指针：同样返回 `None`；
+- 否则使用第一个 keeper，返回 `Some(club)`，后面的条目直接忽略。
 
 这样代码最短，但不会读取第二个及之后的 keeper。如果以后需要支持一个经理执教多个
-俱乐部，再恢复成遍历列表即可。
+俱乐部，再把返回类型改回 `Vec` 并遍历列表即可。
 
 ### 为什么要求俱乐部有球队
 
@@ -110,9 +110,9 @@ begin 不是用户指针        → 当作空列表
 - 俱乐部没有球队：返回错误。
 
 这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
-游戏版本不匹配。返回空列表会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
+游戏版本不匹配。返回 `None` 会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
 
-如果训练经理列表为空，或者第一个 keeper 指针无效，则返回空 `Vec`，这是正常的
+如果训练经理列表为空，或者第一个 keeper 指针无效，则返回 `None`，这是正常的
 “没有人类经理”状态。
 
 ### 存档加载前
@@ -124,7 +124,7 @@ begin 不是用户指针        → 当作空列表
 could not find the player list; load a save (not just the main menu) and try again
 ```
 
-因此主菜单阶段通常连 `human_clubs` 都不会调用。上面的空列表处理只用于
+因此主菜单阶段通常连 `human_club` 都不会调用。上面的 `None` 处理只用于
 “存档已加载，但训练经理列表暂时为空”这种状态。
 
 ## 实机验证
@@ -144,7 +144,7 @@ club address     = 0x25308340fb0
 club UID         = 899
 
 team_objects_at  = 2 支球队（26 + 19 名球员）
-human_clubs()    = 1 个俱乐部
+human_club()     = Some(俱乐部)
 ```
 
 地址每次启动都会变化，这里只用于说明各层指针的关系：
@@ -172,6 +172,6 @@ clubs.rs ──→ squad.rs ──→ players.rs
 
 ## 相关文件
 
-- [lib.md](lib.md)：`GameRead::human_clubs`
+- [lib.md](lib.md)：`GameRead::human_club`
 - [squad.md](squad.md)：俱乐部球队和关联球队
 - [pointer_list.md](pointer_list.md)：其他列表的读取方式

@@ -6,7 +6,7 @@
 //! 之后为 PA 本身。规则沿用 FM27 成长工具（`20261118-fm27-tool`），但年龄之间不再线性提高上限。
 //!
 //! 本模块只保留窗口需要的读写；增长规则本身位于 `fm27-growth-model`，与阵容窗口共享；
-//! 定向读取名单的代码位于 `fm27-game-read`（`human_clubs`、`team_objects_at`、`linked_team_addresses`
+//! 定向读取名单的代码位于 `fm27-game-read`（`human_club`、`team_objects_at`、`linked_team_addresses`
 //! 和 `team_players`），构建在 `fmlibre-core` 的公开 API 之上。它不会扫描职员、俱乐部列表或球员总表。
 //!
 //! 人类经理的俱乐部来自训练经理的列表，该列表为每位人类经理保存一个对象，并记录其俱乐部。
@@ -56,11 +56,10 @@ pub fn plan_growth(session: &Session, settings: &GrowthSettings) -> Result<Growt
     settings.validate()?;
 
     let date = session.game_date();
-    let clubs = session.human_clubs()?;
 
     let mut seen = BTreeSet::new();
     let mut changes = Vec::new();
-    for club in &clubs {
+    if let Some(club) = session.human_club()? {
         for team in session.team_objects_at(club.address, club.uid).unwrap_or_default() {
             if let Ok(roster) = session.team_players(team) {
                 collect_players(&roster, date, settings, &mut seen, &mut changes);

@@ -25,7 +25,7 @@ pub trait GameRead {
     /// 读取位于 `address` 的俱乐部，不经过俱乐部总表。
     fn club_at(&self, address: u64) -> Option<ClubIdentity>;
     /// 人类经理执教的俱乐部，只保留拥有自己球队的俱乐部。
-    fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String>;
+    fn human_club(&self) -> Result<Option<ClubIdentity>, String>;
     /// 该俱乐部运营的其他俱乐部的高级球队（例如 B 队），返回球队地址。
     fn linked_team_addresses(&self, club: u64) -> Vec<u64>;
     /// 读取位于 `club`、UID 为 `uid` 的俱乐部的球队。
@@ -41,8 +41,8 @@ impl GameRead for Session {
         clubs::club_at(self, address)
     }
 
-    fn human_clubs(&self) -> Result<Vec<ClubIdentity>, String> {
-        clubs::human_clubs(self)
+    fn human_club(&self) -> Result<Option<ClubIdentity>, String> {
+        clubs::human_club(self)
     }
 
     fn linked_team_addresses(&self, club: u64) -> Vec<u64> {
