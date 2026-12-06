@@ -17,8 +17,7 @@ use std::time::Duration;
 use eframe::egui;
 use egui::{Align, Color32, RichText};
 use fm27_growth_model::{
-    DEFAULT_FORMATION, GrowthSettings, formation_text, load_formation, load_settings, parse_formation, position_counts,
-    save_formation, update_settings,
+    DEFAULT_FORMATION, GrowthSettings, formation_text, load_settings, parse_formation, position_counts, update_settings,
 };
 
 use worker::{Command, Event, SquadView};
@@ -114,10 +113,8 @@ struct App {
 impl App {
     fn new() -> Self {
         let mut settings = load_settings();
-        // 阵型文件是首选来源；其次尝试旧设置文件中的阵型，最后使用默认值。
-        let counts = load_formation()
-            .or_else(|| parse_formation(&settings.formation).ok().map(|formation| position_counts(&formation)))
-            .unwrap_or_else(default_counts);
+        // 阵型和其他设置一起保存在 settings.json。
+        let counts = parse_formation(&settings.formation).map_or_else(|_| default_counts(), |f| position_counts(&f));
         // 保持 worker 手中的副本有效，并符合游戏中的位置顺序。
         settings.formation = formation_text(&counts);
         let (commands, events) = worker::spawn(settings.clone());
@@ -411,7 +408,7 @@ impl App {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.label(
                 "The window reads the human manager's clubs, their teams and B teams, and never writes to the game; it \
-                 only writes formation.json and the shared settings file. It reconnects every 3 seconds while the game \
+                 only writes the shared settings file. It reconnects every 3 seconds while the game \
                  is missing, reads the squad every 30 seconds, and Refresh reads at once.",
             );
             ui.add_space(4.0);
@@ -482,10 +479,10 @@ impl App {
             ui.add_space(4.0);
             ui.strong("Settings");
             ui.label(
-                "The formation is read from `%APPDATA%\\fm27-growth\\formation.json` at start and the last valid one is \
-                 saved there when the window closes. The ACA and APA parameters are shared with the growth window \
-                 through `settings.json`; they can also be edited here under ACA / APA settings and are saved when this \
-                 window closes.",
+                "The formation and the ACA and APA parameters are stored in \
+                 `%APPDATA%\\fm27-growth\\settings.json`; the growth window shares that file. The formation is read at \
+                 start and the last valid one is saved when this window closes; they can also be edited here under \
+                 ACA / APA settings and are saved when this window closes.",
             );
         });
     }
@@ -670,14 +667,14 @@ impl eframe::App for App {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         // 只保存最后一次有效的阵型，绝不保存未完成的编辑。下次启动时会重新读取。
-        let counts = parse_formation(&self.settings.formation)
-            .map_or_else(|_| default_counts(), |formation| position_counts(&formation));
-        let _ = save_formation(&counts);
-        // 增长窗口共用该文件。只保存本窗口负责的 ACA/APA 输入，并且只在它们变化时保存，
+        let formation = parse_formation(&self.settings.formation)
+            .map_or_else(|_| DEFAULT_FORMATION.to_owned(), |formation| formation_text(&position_counts(&formation)));
+        // 增长窗口共用该文件。只保存本窗口负责的字段，并且只在设置变化时保存，
         // 避免用旧副本覆盖另一个窗口写入的内容。
         if self.settings_dirty && self.settings.validate().is_ok() {
             let settings = &self.settings;
             update_settings(|saved| {
+                saved.formation = formation;
                 saved.monthly_gain = settings.monthly_gain;
                 saved.max_age = settings.max_age;
                 saved.apa_shortfall_years = settings.apa_shortfall_years;
@@ -685,6 +682,8 @@ impl eframe::App for App {
                 saved.cap = settings.cap;
                 saved.sell_age = settings.sell_age;
             });
+        } else {
+            update_settings(|saved| saved.formation = formation);
         }
     }
 }

@@ -44,14 +44,8 @@ pub struct GrowthSettings {
     pub sell_age: Option<u16>,
     /// 阵容窗口使用的阵型，每个位置一个 `POSITION COUNT` 对；数量为 0 表示该位置不使用。
     ///
-    /// 只在运行时传给阵容计算；磁盘上由 `formation.json` 保存，不写入 `settings.json`。
-    /// 旧版本的设置文件可能仍有该字段，读取时用它做一次性迁移，之后不再写回。
-    #[serde(default = "default_formation", skip_serializing)]
+    /// 与其余设置一起保存在 `settings.json`。
     pub formation: String,
-}
-
-fn default_formation() -> String {
-    DEFAULT_FORMATION.to_owned()
 }
 
 impl Default for GrowthSettings {
@@ -137,21 +131,17 @@ pub fn settings_path() -> PathBuf {
 
 /// 读取磁盘上的设置；文件缺失或无法读取时使用默认值。
 ///
-/// 旧版本把阵型写在 `settings.json` 的 `formation` 字段里。这里做一次性迁移：
-/// 如果 `formation.json` 还不存在，先把旧阵型写进去；然后重写设置文件，去掉该字段。
+/// 旧版本把阵型单独放在 `formation.json`。这里做一次性迁移：把它并进
+/// `settings.json` 的 `formation` 字段，然后删除旧文件。
 pub fn load_settings() -> GrowthSettings {
     let Ok(text) = std::fs::read_to_string(settings_path()) else {
         return GrowthSettings::default();
     };
-    let Ok(settings) = serde_json::from_str::<GrowthSettings>(&text) else {
+    let Ok(mut settings) = serde_json::from_str::<GrowthSettings>(&text) else {
         return GrowthSettings::default();
     };
-    if text.contains("\"formation\"") {
-        if load_formation().is_none()
-            && let Ok(formation) = crate::squad::parse_formation(&settings.formation)
-        {
-            let _ = save_formation(&crate::squad::position_counts(&formation));
-        }
+    if let Some(formation) = migrate_formation_file() {
+        settings.formation = formation;
         save_settings(&settings);
     }
     settings
@@ -176,27 +166,17 @@ pub fn update_settings(edit: impl FnOnce(&mut GrowthSettings)) {
     save_settings(&settings);
 }
 
-/// 阵容窗口保存阵型的位置：与设置文件同目录。
-pub fn formation_path() -> PathBuf {
-    settings_path().with_file_name("formation.json")
-}
-
-/// 读取阵型文件中的全部 15 个位置；文件缺失或不是合法阵型时返回 `None`。
-pub fn load_formation() -> Option<Vec<(String, u8)>> {
-    let text = std::fs::read_to_string(formation_path()).ok()?;
+/// 把旧版 `formation.json` 转成阵型文本，并删除该文件。
+///
+/// 只在旧文件存在且内容合法时返回；之后阵型只保存在 `settings.json`。
+fn migrate_formation_file() -> Option<String> {
+    let path = settings_path().with_file_name("formation.json");
+    let text = std::fs::read_to_string(&path).ok()?;
     let counts: BTreeMap<String, u8> = serde_json::from_str(&text).ok()?;
-    crate::squad::counts_from_map(counts).ok()
-}
-
-/// 写入全部 15 个位置（包括 0），需要时创建目录。
-pub fn save_formation(counts: &[(String, u8)]) -> Result<(), String> {
-    let path = formation_path();
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
-    }
-    let map: BTreeMap<&str, u8> = counts.iter().map(|(position, count)| (position.as_str(), *count)).collect();
-    let text = serde_json::to_string_pretty(&map).map_err(|error| error.to_string())?;
-    std::fs::write(path, text).map_err(|error| error.to_string())
+    let ordered = crate::squad::counts_from_map(counts).ok()?;
+    let formation = crate::squad::formation_text(&ordered);
+    let _ = std::fs::remove_file(path);
+    Some(formation)
 }
 
 #[cfg(test)]
