@@ -18,7 +18,6 @@ CREATE_NO_WINDOW = 0x08000000
 
 #: 未指定可执行文件时，先看环境变量，再用程序旁边、模块旁边、仓库里 debug 构建的路径。
 REPOSITORY_BRIDGE = Path(__file__).resolve().parents[2] / "rust" / "target" / "debug" / "fm27-bridge.exe"
-LEGACY_BRIDGE = Path(__file__).resolve().parents[2] / "target" / "debug" / "fm27-bridge.exe"
 
 
 def default_bridge() -> Path:
@@ -27,7 +26,6 @@ def default_bridge() -> Path:
         Path(sys.executable).resolve().parent / "fm27-bridge.exe",
         Path(__file__).resolve().parent / "fm27-bridge.exe",
         REPOSITORY_BRIDGE,
-        LEGACY_BRIDGE,
     ]
     for candidate in candidates:
         if candidate.is_file():
