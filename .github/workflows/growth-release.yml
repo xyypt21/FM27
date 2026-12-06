@@ -38,21 +38,26 @@ jobs:
         run: python -m pip install --upgrade pytest pyinstaller
 
       - name: Update the core to upstream's latest commit
+        working-directory: rust
         run: cargo update -p fmlibre-core -p fmlibre-mem
 
       - name: Formatting
+        working-directory: rust
         run: cargo fmt -p fm27-game-read -- --check
 
       - name: Clippy
+        working-directory: rust
         run: cargo clippy -p fm27-game-read --all-targets -- -D warnings
 
       - name: Rust tests
+        working-directory: rust
         run: cargo test -p fm27-game-read
 
       - name: Python tests
         run: python -m pytest python/tests -q
 
       - name: Build the bridge
+        working-directory: rust
         run: cargo build -p fm27-game-read --release
 
       - name: Package the growth window
@@ -71,7 +76,7 @@ jobs:
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item dist/fm27-growth.exe out/
           Copy-Item dist/fm27-squad.exe out/
-          Copy-Item target/release/fm27-bridge.exe out/
+          Copy-Item rust/target/release/fm27-bridge.exe out/
           Compress-Archive -Path out/fm27-growth.exe, out/fm27-squad.exe, out/fm27-bridge.exe `
             -DestinationPath "out/FM27-Tools-${{ github.ref_name }}.zip"
           Get-ChildItem out | Format-Table Name, Length
