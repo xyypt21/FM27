@@ -1,11 +1,12 @@
 //! 增长设置与写入 CA 的规则：分档年龄上限、一次结算增加多少 CA，以及球员何时因年龄或接近 PA 而停止增长。
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
 /// 阵容窗口启动时使用的默认阵型：按用户书写方式给出 11 名首发，使用游戏的位置键。
-pub const DEFAULT_FORMATION: &str = "GK 1, WBL 1, WBR 1, DC 3, MC 2, AML 1, AMR 1, ST 1";
+pub const DEFAULT_FORMATION: &str = "GK 1, DC 3, MC 2, AML 1, AMR 1, ST 1, WBL 1, WBR 1";
 
 /// 分档年龄上限：`age70` 及以前为 PA 的 70%，`age80` 及以前为 80%，`age90` 及以前为 90%，之后为 PA 本身。
 /// 每个年龄是所在档的最后一年，再多十分之一年就进入下一档。
@@ -44,7 +45,9 @@ pub struct GrowthSettings {
     pub sell_age: Option<u16>,
     /// 阵容窗口使用的阵型，每个位置一个 `POSITION COUNT` 对；数量为 0 表示该位置不使用。
     ///
-    /// 与其余设置一起保存在 `settings.toml`。
+    /// 在 `settings.toml` 里保存为 `[formation]` 表，包含全部 15 个位置，例如
+    /// `GK = 1`、`SW = 0`。内存里仍用 `POSITION COUNT` 文本，方便现有代码使用。
+    #[serde(serialize_with = "serialize_formation", deserialize_with = "deserialize_formation")]
     pub formation: String,
 }
 
@@ -60,6 +63,22 @@ impl Default for GrowthSettings {
             formation: DEFAULT_FORMATION.to_owned(),
         }
     }
+}
+
+/// 把阵型文本写成包含全部 15 个位置的 TOML 表，例如 `GK = 1`、`SW = 0`。
+fn serialize_formation<S: serde::Serializer>(formation: &str, serializer: S) -> Result<S::Ok, S::Error> {
+    let ordered = crate::squad::parse_formation(formation)
+        .map(|formation| crate::squad::position_counts(&formation))
+        .map_err(serde::ser::Error::custom)?;
+    let map: BTreeMap<&str, u8> = ordered.iter().map(|(position, count)| (position.as_str(), *count)).collect();
+    map.serialize(serializer)
+}
+
+/// 读取 `[formation]` 表，检查位置和首发人数后转回内存里的阵型文本。
+fn deserialize_formation<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let map = BTreeMap::<String, u8>::deserialize(deserializer)?;
+    let ordered = crate::squad::counts_from_map(map).map_err(serde::de::Error::custom)?;
+    Ok(crate::squad::formation_text(&ordered))
 }
 
 impl GrowthSettings {
