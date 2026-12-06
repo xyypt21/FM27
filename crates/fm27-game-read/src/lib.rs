@@ -22,9 +22,7 @@ pub use transfer::AgreedMove;
 
 /// 成长工具需要的定向读取；由 [`Session`] 实现，窗口需要先 `use` 这个 trait。
 pub trait GameRead {
-    /// 读取位于 `address` 的俱乐部，不经过俱乐部总表。
-    fn club_at(&self, address: u64) -> Option<ClubIdentity>;
-    /// 人类经理执教的俱乐部，只保留拥有自己球队的俱乐部。
+    /// 人类经理执教的俱乐部。
     fn human_club(&self) -> Result<Option<ClubIdentity>, String>;
     /// 该俱乐部运营的其他俱乐部的高级球队（例如 B 队），返回球队地址。
     fn linked_team_addresses(&self, club: u64) -> Vec<u64>;
@@ -37,10 +35,6 @@ pub trait GameRead {
 }
 
 impl GameRead for Session {
-    fn club_at(&self, address: u64) -> Option<ClubIdentity> {
-        clubs::club_at(self, address)
-    }
-
     fn human_club(&self) -> Result<Option<ClubIdentity>, String> {
         clubs::human_club(self)
     }

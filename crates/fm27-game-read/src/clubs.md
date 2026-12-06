@@ -4,8 +4,8 @@
 
 ## 这个文件写什么
 
-`clubs.rs` 从俱乐部对象本身读取身份，并从训练经理的列表找出人类经理执教的俱乐部。
-它不经过游戏的俱乐部总表，也不扫描职员数组。
+`clubs.rs` 从训练经理的列表找出人类经理执教的俱乐部。它不经过游戏的俱乐部总表，
+也不扫描职员数组。
 
 公开类型只有一个：
 
@@ -18,28 +18,6 @@ pub struct ClubIdentity {
 
 `uid` 是俱乐部 UID，`address` 是俱乐部对象地址。调用方只需要 UID 和地址来读取
 球队，不读取俱乐部名称。
-
-## `club_at`：从一个地址读俱乐部
-
-```rust
-pub(crate) fn club_at(session: &Session, address: u64) -> Option<ClubIdentity>
-```
-
-读取顺序：
-
-```text
-address
-  → 检查是不是用户指针
-  → 读 layout.club.uid，要求非 0
-  → 返回 ClubIdentity { uid, address }
-```
-
-UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 0 通常说明偏移不对，
-或者这个对象根本不是俱乐部。
-
-这里不再读取名称，因此 `club_at` 只保证“地址可读且带非零 UID”，不单独保证对象
-一定是俱乐部。调用方在拿它读取球队时，再用 `team_objects_at` 校验 UID 和球队反向
-指针。
 
 ## `human_club`：人类经理执教的俱乐部
 
@@ -57,7 +35,7 @@ layout.familiarity
   → root + familiarity.managers 处的 begin 和 end
   → 要求 end - begin 正好是一个 keeper
   → keeper + familiarity.club 处的俱乐部地址
-  → club_at()
+  → 检查用户指针，读 layout.club.uid 并要求非 0
   → 返回俱乐部；球队校验由调用方的 team_objects_at() 完成
 ```
 
@@ -68,6 +46,21 @@ layout.familiarity
 
 上游负责找到训练经理的静态位置 `place.rva`；本文件只读取该位置上的指针，再按
 layout 里的 `familiarity` 偏移取经理列表和俱乐部指针。
+
+### 俱乐部地址校验
+
+`keeper + familiarity.club` 可能读到空值或错误对象。这里只检查两件事：
+
+```text
+address 是用户指针
+address + layout.club.uid 处的 UID 非 0
+```
+
+UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 0 通常说明偏移不对，
+或者这个对象根本不是俱乐部。
+
+这里不读取名称，也不读取球队；对象是否真的是俱乐部，由调用方的
+`team_objects_at` 再验证 UID 和球队反向指针。
 
 ### 如何保证只有一个 keeper
 
@@ -105,7 +98,7 @@ end - begin 不等于 8         → 错误
 - keeper 列表的 `begin` 或 `end` 不是用户指针：返回错误；
 - 列表长度不是正好一个 keeper：返回错误；
 - keeper 指针无效：返回错误；
-- 读不出俱乐部 UID：返回错误。
+- 俱乐部地址不是用户指针、读不出 UID 或 UID 为 0：返回错误。
 
 这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
 游戏版本不匹配。返回 `None` 会让窗口安静地显示“没有俱乐部”，反而不容易发现问题。
