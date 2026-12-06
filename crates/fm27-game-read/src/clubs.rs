@@ -23,16 +23,11 @@ pub(crate) fn human_club(session: &Session) -> Result<Option<ClubIdentity>, Stri
     }
     let begin = read(root + familiarity.managers)?;
     let end = read(root + familiarity.managers + 8)?;
-    if begin == 0 && end == 0 {
+    if begin == end {
         return Ok(None);
     }
-    if !is_user_pointer(begin) || !is_user_pointer(end) {
-        return Err("the training manager's keeper list is not one the editor understands".to_owned());
-    }
-    match end.checked_sub(begin) {
-        Some(0) => return Ok(None),
-        Some(8) => {}
-        _ => return Err("the training manager's keeper list does not hold exactly one club".to_owned()),
+    if !is_user_pointer(begin) || end.checked_sub(begin) != Some(8) {
+        return Err("the training manager's keeper list does not hold exactly one club".to_owned());
     }
 
     let keeper = read(begin)?;
