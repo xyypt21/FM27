@@ -35,7 +35,7 @@ layout.familiarity
   → root + familiarity.managers 处的 begin 和 end
   → 要求非空且正好一个 keeper
   → keeper + familiarity.club 处的俱乐部地址
-  → 检查用户指针，读 layout.club.uid 并要求非 0
+  → 读 layout.club.uid 并要求非 0
   → 返回俱乐部；球队校验由调用方的 team_objects_at() 完成
 ```
 
@@ -49,10 +49,10 @@ layout 里的 `familiarity` 偏移取经理列表和俱乐部指针。
 
 ### 俱乐部地址校验
 
-`keeper + familiarity.club` 可能读到空值或错误对象。这里只检查两件事：
+`keeper + familiarity.club` 可能读到空值或错误对象。这里只检查 `layout.club.uid`
+处的 UID 是否为 0：
 
 ```text
-address 是用户指针
 address + layout.club.uid 处的 UID 非 0
 ```
 
@@ -64,19 +64,21 @@ UID 为 0 时直接拒绝。游戏不会给正常俱乐部分配 UID 0，读到 
 
 ### 如何保证只有一个 keeper
 
-列表头部有 `begin` 和 `end` 两个指针。这里要求列表非空且正好包含一项：
+列表头部有 `begin` 和 `end` 两个指针。这里只要求列表非空且正好包含一项：
 
 ```text
-begin 不是用户指针，或 end - begin != 8 → 错误
-[begin] 不是用户指针                     → 错误
-否则                                     → 使用这个 keeper
+end - begin != 8 → 错误
+否则             → 使用这个 keeper
 ```
 
 空列表也按错误处理。当前工具面向“人类经理一定有俱乐部”的存档，读到 0 个或 2 个
 以上 keeper 都说明结构不符合预期，因此不再区分“没有俱乐部”的正常状态。
 
-`end` 只参与减法，不会被解引用，因此不需要单独检查它是不是用户指针。`end - begin`
-用 `checked_sub` 计算，避免 `end < begin` 时下溢。
+`end - begin` 用 `checked_sub` 计算，避免 `end < begin` 时下溢。
+
+这里不再逐个检查 `root`、`begin`、`keeper`、`address` 是不是用户指针。这些地址
+会立刻被 `process.read_u64` / `read_u32` 解引用，地址无效时读取会直接报错，错误
+信息里还带着具体地址，比前置的格式判断更容易定位问题。
 
 如果以后需要支持一个经理执教多个俱乐部，再把返回类型改回 `Vec`，并放宽这里的长度
 检查。
@@ -94,10 +96,9 @@ begin 不是用户指针，或 end - begin != 8 → 错误
 
 - layout 没有 `familiarity`：这个构建没有放训练经理，返回错误；
 - 找不到训练经理：返回错误；
-- 训练经理指针不是用户指针：返回错误；
-- keeper 列表的 `begin` 不是用户指针，或 `end - begin` 不是 8：返回错误；
-- keeper 指针无效：返回错误；
-- 俱乐部地址不是用户指针、读不出 UID 或 UID 为 0：返回错误。
+- `end - begin` 不是 8：返回错误；
+- 任一指针读取失败：返回错误，错误信息包含地址；
+- 读出的俱乐部 UID 为 0：返回错误。
 
 这些错误是有意为之：如果结构明明存在，却读不出预期结果，通常说明 layout 与当前
 游戏版本不匹配。这里不再返回 `None`；空列表同样按错误处理，避免窗口安静地显示
