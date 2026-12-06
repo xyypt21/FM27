@@ -70,7 +70,12 @@ fn settings_are_validated() {
 fn settings_survive_json_and_missing_fields_take_defaults() {
     let settings = settings();
     let text = serde_json::to_string(&settings).unwrap();
+    assert!(!text.contains("\"formation\"")); // 阵型只存在 formation.json
     assert_eq!(serde_json::from_str::<GrowthSettings>(&text).unwrap(), settings);
+
+    // 旧设置文件里的阵型仍能读出来，用于一次性迁移。
+    let legacy: GrowthSettings = serde_json::from_str(r#"{"formation": "GK 11"}"#).unwrap();
+    assert_eq!(legacy.formation, "GK 11");
 
     let parsed: GrowthSettings = serde_json::from_str(r#"{"monthly_gain": 3}"#).unwrap();
     assert_eq!(parsed.monthly_gain, 3);

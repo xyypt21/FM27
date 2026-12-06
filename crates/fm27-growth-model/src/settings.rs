@@ -43,7 +43,15 @@ pub struct GrowthSettings {
     /// 出售规则使用的年龄分界；`None` 时使用 [`GrowthSettings::max_age`]。
     pub sell_age: Option<u16>,
     /// 阵容窗口使用的阵型，每个位置一个 `POSITION COUNT` 对；数量为 0 表示该位置不使用。
+    ///
+    /// 只在运行时传给阵容计算；磁盘上由 `formation.json` 保存，不写入 `settings.json`。
+    /// 旧版本的设置文件可能仍有该字段，读取时用它做一次性迁移，之后不再写回。
+    #[serde(default = "default_formation", skip_serializing)]
     pub formation: String,
+}
+
+fn default_formation() -> String {
+    DEFAULT_FORMATION.to_owned()
 }
 
 impl Default for GrowthSettings {
@@ -128,8 +136,25 @@ pub fn settings_path() -> PathBuf {
 }
 
 /// 读取磁盘上的设置；文件缺失或无法读取时使用默认值。
+///
+/// 旧版本把阵型写在 `settings.json` 的 `formation` 字段里。这里做一次性迁移：
+/// 如果 `formation.json` 还不存在，先把旧阵型写进去；然后重写设置文件，去掉该字段。
 pub fn load_settings() -> GrowthSettings {
-    std::fs::read_to_string(settings_path()).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+    let Ok(text) = std::fs::read_to_string(settings_path()) else {
+        return GrowthSettings::default();
+    };
+    let Ok(settings) = serde_json::from_str::<GrowthSettings>(&text) else {
+        return GrowthSettings::default();
+    };
+    if text.contains("\"formation\"") {
+        if load_formation().is_none()
+            && let Ok(formation) = crate::squad::parse_formation(&settings.formation)
+        {
+            let _ = save_formation(&crate::squad::position_counts(&formation));
+        }
+        save_settings(&settings);
+    }
+    settings
 }
 
 /// 写入设置，需要时创建目录。
