@@ -9,7 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use fmlibre_core::{Session, fold};
+use fmlibre_core::Session;
 use ruzstd::decoding::StreamingDecoder;
 use serde::{Deserialize, Serialize};
 
@@ -49,13 +49,9 @@ pub(crate) struct Names {
     #[serde(skip)]
     text_ids: HashMap<Box<str>, u32>,
     given: Index,
-    given_folded: Index,
     surname: Index,
-    surname_folded: Index,
     common: Index,
-    common_folded: Index,
     full: Index,
-    full_folded: Index,
 }
 
 impl Names {
@@ -74,19 +70,19 @@ impl Names {
         let (first, last, common) = (first.unwrap_or(""), last.unwrap_or(""), common.unwrap_or(""));
         if !first.is_empty() && !last.is_empty() && !common.is_empty() {
             let full = full_key(first, last, common);
-            if let Some(name) = lookup(&self.full, &self.full_folded, &full, nation, &self.texts) {
+            if let Some(name) = lookup(&self.full, &full, nation, &self.texts) {
                 return Some(name);
             }
         }
         if !common.is_empty()
-            && let Some(name) = lookup(&self.common, &self.common_folded, common, nation, &self.texts)
-                .or_else(|| lookup(&self.given, &self.given_folded, common, nation, &self.texts))
+            && let Some(name) = lookup(&self.common, common, nation, &self.texts)
+                .or_else(|| lookup(&self.given, common, nation, &self.texts))
         {
             return Some(name);
         }
         if !first.is_empty() && !last.is_empty() {
-            let given = lookup(&self.given, &self.given_folded, first, nation, &self.texts);
-            let surname = lookup(&self.surname, &self.surname_folded, last, nation, &self.texts);
+            let given = lookup(&self.given, first, nation, &self.texts);
+            let surname = lookup(&self.surname, last, nation, &self.texts);
             return match (given, surname) {
                 (Some(given), Some(surname)) => {
                     Some(if east_asian { format!("{surname}{given}") } else { format!("{given}·{surname}") })
@@ -96,10 +92,10 @@ impl Names {
             };
         }
         if !first.is_empty() {
-            return lookup(&self.given, &self.given_folded, first, nation, &self.texts);
+            return lookup(&self.given, first, nation, &self.texts);
         }
         if !last.is_empty() {
-            return lookup(&self.surname, &self.surname_folded, last, nation, &self.texts);
+            return lookup(&self.surname, last, nation, &self.texts);
         }
         None
     }
@@ -107,12 +103,12 @@ impl Names {
     fn insert(&mut self, first: &str, last: &str, common: &str, nation: u8, zh: &str) {
         let entry = Entry { nation, text: self.text_id(zh) };
         match (first.is_empty(), last.is_empty(), common.is_empty()) {
-            (false, true, true) => insert_token(&mut self.given, &mut self.given_folded, first, entry),
-            (true, false, true) => insert_token(&mut self.surname, &mut self.surname_folded, last, entry),
-            (true, true, false) => insert_token(&mut self.common, &mut self.common_folded, common, entry),
+            (false, true, true) => insert_token(&mut self.given, first, entry),
+            (true, false, true) => insert_token(&mut self.surname, last, entry),
+            (true, true, false) => insert_token(&mut self.common, common, entry),
             _ => {
                 let key = full_key(first, last, common);
-                insert_token(&mut self.full, &mut self.full_folded, &key, entry);
+                insert_token(&mut self.full, &key, entry);
             }
         }
     }
@@ -149,7 +145,7 @@ pub(crate) fn for_session(session: &Session) -> Option<&'static Names> {
 }
 
 /// 缓存格式版本；改动 [`Names`] 的字段时递增，旧缓存会自动失效。
-const CACHE_FORMAT: u32 = 1;
+const CACHE_FORMAT: u32 = 2;
 
 /// 语言库的身份：路径、大小和修改时间。任何一项变化都让缓存失效。
 struct SourceId {
@@ -355,20 +351,9 @@ fn full_key(first: &str, last: &str, common: &str) -> String {
     key
 }
 
-/// 向保留重音和去掉重音的两张表加入同一条译名。
-///
-/// 纯 ASCII 文本不需要 Unicode 归一化：它折叠后的结果和小写完全相同，所以只写
-/// 保留重音的表。语言库里绝大多数是英文名，这样可以省掉大量 `fold` 调用。
-fn insert_token(index: &mut Index, folded: &mut Index, token: &str, entry: Entry) {
-    let spelling = token.to_lowercase();
-    insert_one(index, spelling.clone(), entry);
-    if token.is_ascii() {
-        return;
-    }
-    let folded_key = fold(token);
-    if folded_key != spelling {
-        insert_one(folded, folded_key, entry);
-    }
+/// 向索引加入一个姓名片段，键统一转成小写。
+fn insert_token(index: &mut Index, token: &str, entry: Entry) {
+    insert_one(index, token.to_lowercase(), entry);
 }
 
 fn insert_one(index: &mut Index, key: String, entry: Entry) {
@@ -378,21 +363,10 @@ fn insert_one(index: &mut Index, key: String, entry: Entry) {
     }
 }
 
-/// 查一个姓名片段：先找拼写完全一致的记录，再退回去掉重音的记录。
-fn lookup(index: &Index, folded: &Index, token: &str, nation: Option<u8>, texts: &[Box<str>]) -> Option<String> {
-    let spelling = token.to_lowercase();
-    if let Some(entries) = index.get(spelling.as_str()) {
-        return pick(entries, nation, texts);
-    }
-    // 折叠表里可能有纯 ASCII 的键，例如由 `Hörst` 折叠出的 `horst`，所以即使
-    // 查询词本身没有重音，也要再查一次折叠表。
-    let folded_key = fold(token);
-    lookup_one(folded, &folded_key, nation, texts)
-        .or_else(|| (folded_key != spelling).then(|| lookup_one(index, &folded_key, nation, texts)).flatten())
-}
-
-fn lookup_one(index: &Index, key: &str, nation: Option<u8>, texts: &[Box<str>]) -> Option<String> {
-    pick(index.get(key)?, nation, texts)
+/// 查一个姓名片段，大小写不敏感；重音必须一致。
+fn lookup(index: &Index, token: &str, nation: Option<u8>, texts: &[Box<str>]) -> Option<String> {
+    let key = token.to_lowercase();
+    pick(index.get(key.as_str())?, nation, texts)
 }
 
 /// 在同类记录里先按国籍筛选，再要求结果唯一。
@@ -558,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn prefers_the_same_spelling_before_a_folded_one() {
+    fn keeps_accented_and_unaccented_names_apart() {
         let bytes =
             buffer(&[(0, "占位", "", "", ""), (145, "奥斯特", "", "Horst", ""), (145, "霍斯特", "", "Hörst", "")]);
         let mut names = Names::default();
@@ -568,10 +542,10 @@ mod tests {
     }
 
     #[test]
-    fn an_ascii_name_falls_back_to_an_accented_entry() {
+    fn does_not_match_a_different_accent() {
         let bytes = buffer(&[(0, "占位", "", "", ""), (145, "何塞", "", "José", "")]);
         let mut names = Names::default();
         names.parse(&bytes);
-        assert_eq!(names.chinese(None, Some("Jose"), None, Some(145), false), Some("何塞".to_owned()));
+        assert_eq!(names.chinese(None, Some("Jose"), None, Some(145), false), None);
     }
 }
