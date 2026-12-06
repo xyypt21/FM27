@@ -4,9 +4,12 @@
 //!
 //! ```text
 //! {"cmd":"connect"}
+//! {"cmd":"status"}
 //! {"cmd":"human_club"}
 //! {"cmd":"players"}
 //! {"cmd":"players","include_linked":false}
+//! {"cmd":"agreed_moves"}
+//! {"cmd":"write_ca","changes":[{"uid":1,"address":0,"shift":0,"ca":100,"new_ca":102}]}
 //! {"cmd":"quit"}
 //! ```
 //!
@@ -21,7 +24,7 @@
 use std::collections::HashSet;
 use std::io::{self, BufRead, BufWriter, Write};
 
-use fm27_game_read::{GameRead, TeamPlayer, connect, date_text};
+use fm27_game_read::{AgreedMove, GameRead, TeamPlayer, connect, date_text};
 use fmlibre_core::Session;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -31,12 +34,27 @@ use serde_json::{Value, json};
 #[serde(tag = "cmd", rename_all = "snake_case")]
 enum Command {
     Connect,
+    Status,
     HumanClub,
     Players {
         #[serde(default = "linked_by_default")]
         include_linked: bool,
     },
+    AgreedMoves,
+    WriteCa {
+        changes: Vec<CaChange>,
+    },
     Quit,
+}
+
+/// 一次 CA 写入：地址和偏移来自 `players` 的返回，`ca` 是读取时的旧值。
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+struct CaChange {
+    uid: u32,
+    address: u64,
+    shift: u64,
+    ca: u16,
+    new_ca: u16,
 }
 
 fn linked_by_default() -> bool {
@@ -75,12 +93,13 @@ fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
     match command {
         Command::Connect => match connect() {
             Ok(connected) => {
-                let data = session_summary(&connected);
+                let data = status(Some(&connected));
                 *session = Some(connected);
                 (success(data), false)
             }
             Err(error) => (failure(error), false),
         },
+        Command::Status => (success(status(session.as_ref())), false),
         Command::HumanClub => match session.as_ref() {
             None => (not_connected(), false),
             Some(session) => match session.human_club() {
@@ -91,6 +110,20 @@ fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
         Command::Players { include_linked } => match session.as_ref() {
             None => (not_connected(), false),
             Some(session) => match players(session, include_linked) {
+                Ok(data) => (success(data), false),
+                Err(error) => (failure(error), false),
+            },
+        },
+        Command::AgreedMoves => match session.as_ref() {
+            None => (not_connected(), false),
+            Some(session) => match session.agreed_moves() {
+                Ok(moves) => (success(json!({ "moves": moves.iter().map(move_json).collect::<Vec<_>>() })), false),
+                Err(error) => (failure(error.to_string()), false),
+            },
+        },
+        Command::WriteCa { changes } => match session.as_ref() {
+            None => (not_connected(), false),
+            Some(session) => match write_ca(session, &changes) {
                 Ok(data) => (success(data), false),
                 Err(error) => (failure(error), false),
             },
@@ -139,6 +172,74 @@ fn session_summary(session: &Session) -> Value {
         "loads": session.loads(),
         "writes_allowed": session.writes_allowed(),
     })
+}
+
+/// 连接状态；未连接也返回成功，方便调用方轮询。
+fn status(session: Option<&Session>) -> Value {
+    match session {
+        None => json!({ "connected": false }),
+        Some(session) => {
+            let mut summary = session_summary(session);
+            if let Value::Object(map) = &mut summary {
+                map.insert("connected".to_owned(), json!(true));
+            }
+            summary
+        }
+    }
+}
+
+/// 一条已同意的转会或租借，连同球员的全部字段，调用方无需再次读取名单。
+fn move_json(moved: &AgreedMove) -> Value {
+    json!({
+        "uid": moved.uid,
+        "name": moved.name,
+        "buyer_team": moved.buyer_team,
+        "seller_team": moved.seller_team,
+        "move_day": moved.move_day.map(date_text),
+        "loan": moved.loan,
+        "player": player_json(&moved.player),
+    })
+}
+
+/// 逐条写入 CA：先确认对象仍是同一名球员，再确认 CA 没变，写后回读。
+/// 每条独立处理，失败的不影响其他条目，和窗口的结算行为一致。
+fn write_ca(session: &Session, changes: &[CaChange]) -> Result<Value, String> {
+    if !session.writes_allowed() {
+        return Err("the editor cannot write to this build".to_owned());
+    }
+    let layout = &session.layout.player;
+    let u16_at = |address: u64| {
+        session.process.read_bytes(address, 2).ok().map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
+    };
+    let mut written = Vec::new();
+    let mut failed = Vec::new();
+    for change in changes {
+        let Some(uid_at) = change.address.checked_add(layout.at(layout.uid, change.shift)) else {
+            failed.push(json!({ "uid": change.uid, "reason": "address overflow" }));
+            continue;
+        };
+        if session.process.read_u32(uid_at).ok() != Some(change.uid) {
+            failed.push(json!({ "uid": change.uid, "reason": "no longer at that address" }));
+            continue;
+        }
+        let Some(at) = change.address.checked_add(layout.at(layout.current_ability, change.shift)) else {
+            failed.push(json!({ "uid": change.uid, "reason": "address overflow" }));
+            continue;
+        };
+        if u16_at(at) != Some(change.ca) {
+            failed.push(json!({ "uid": change.uid, "reason": "CA changed since the plan" }));
+            continue;
+        }
+        let bytes = change.new_ca.to_le_bytes();
+        let written_ok = session.process.write_bytes(at, &bytes).is_ok()
+            && session.process.read_bytes(at, 2).is_ok_and(|read| read.as_slice() == bytes);
+        if written_ok {
+            written.push(json!({ "uid": change.uid, "new_ca": change.new_ca }));
+        } else {
+            failed.push(json!({ "uid": change.uid, "reason": "write failed" }));
+        }
+    }
+    Ok(json!({ "written": written, "failed": failed }))
 }
 
 /// 球员只输出 Python 需要的字段；地址和偏移随球员一起返回，供后续写入使用。
@@ -215,5 +316,34 @@ mod tests {
         assert!(!quit);
         assert_eq!(response["ok"], json!(false));
         assert!(response["error"].as_str().is_some_and(|text| text.contains("not connected")));
+    }
+
+    #[test]
+    fn status_answers_before_connecting() {
+        let (response, quit) = run(&mut None, r#"{"cmd":"status"}"#);
+        assert!(!quit);
+        assert_eq!(response["ok"], json!(true));
+        assert_eq!(response["data"]["connected"], json!(false));
+    }
+
+    #[test]
+    fn moves_and_writes_need_a_connection_first() {
+        for request in [r#"{"cmd":"agreed_moves"}"#, r#"{"cmd":"write_ca","changes":[]}"#] {
+            let (response, quit) = run(&mut None, request);
+            assert!(!quit);
+            assert_eq!(response["ok"], json!(false));
+            assert!(response["error"].as_str().is_some_and(|text| text.contains("not connected")));
+        }
+    }
+
+    #[test]
+    fn a_ca_change_reads_all_the_fields_the_bridge_needs() {
+        let request = r#"{"cmd":"write_ca","changes":[{"uid":7,"address":4096,"shift":8,"ca":100,"new_ca":102}]}"#;
+        let Some(Command::WriteCa { changes }) = serde_json::from_str::<Command>(request).ok() else {
+            panic!("the request should parse as a CA write");
+        };
+        assert_eq!(changes.len(), 1);
+        assert_eq!((changes[0].uid, changes[0].address, changes[0].shift), (7, 4096, 8));
+        assert_eq!((changes[0].ca, changes[0].new_ca), (100, 102));
     }
 }
