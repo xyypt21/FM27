@@ -60,14 +60,23 @@ FF FF FF FF  分隔符
 
 ## 索引与匹配
 
-索引的键是折叠后的 `(名, 姓, 常用名)`：
+索引的键是 `(名, 姓, 常用名)`，保存在两张表里：
 
 ```rust
-HashMap<String, Vec<(u8, String)>>
+HashMap<String, Vec<(u8, String)>>  // by_spelling：只统一大小写，保留重音
+HashMap<String, Vec<(u8, String)>>  // by_folded：去掉重音，只保存带重音的记录
 ```
 
-`fold` 来自 `fmlibre-core`，会去掉重音并统一大小写，所以存档里的
-`Michaël` 和语言库里的 `mickael` 能匹配。值里的 `u8` 是语言库国籍编号。
+先查保留重音的表，找不到再用折叠表。这样 `Horst` 和 `Hörst` 不会被混成同一个
+名字：
+
+```text
+Horst  → 奥斯特
+Hörst  → 霍斯特
+```
+
+如果只看折叠后的 `horst`，德国国籍下会同时出现两个译名，结果只能放弃翻译。
+值里的 `u8` 是语言库国籍编号。
 
 `Names::chinese` 的查找顺序：
 

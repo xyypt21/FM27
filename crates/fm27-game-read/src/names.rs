@@ -31,8 +31,10 @@ const CARRY: usize = 8192;
 /// 从语言库读出的姓名索引。
 #[derive(Default)]
 pub(crate) struct Names {
-    /// 键为折叠后的 `(名, 姓, 常用名)`，值最多几十条同名学生。
-    by_name: HashMap<String, Vec<(u8, String)>>,
+    /// 保留重音的键（只统一大小写），优先用它匹配原文完全一致的姓名。
+    by_spelling: HashMap<String, Vec<(u8, String)>>,
+    /// 去掉重音的键，只保存带重音的记录，用作原文对不上时的退路。
+    by_folded: HashMap<String, Vec<(u8, String)>>,
 }
 
 impl Names {
@@ -71,22 +73,29 @@ impl Names {
         }
     }
 
-    /// 查一个姓名键：优先使用球员的国籍，取不到时退回所有国籍。
-    /// 只有当结果唯一时才返回，避免同名球员被翻错。
+    /// 查一个姓名键：先找拼写完全一致的记录，再退回去掉重音的记录。
+    /// 优先使用球员的国籍，取不到时退回所有国籍；只有结果唯一时才返回，
+    /// 避免同名球员被翻错。
     fn lookup(&self, first: &str, last: &str, common: &str, nation: Option<u8>) -> Option<String> {
-        let entries = self.by_name.get(&key(first, last, common))?;
-        if let Some(nation) = nation
-            && let Some(name) = unique(entries.iter().filter(|(at, _)| *at == nation).map(|(_, name)| name.as_str()))
-        {
-            return Some(name);
+        let spelling = key(first, last, common, |value: &str| value.to_lowercase());
+        if let Some(entries) = self.by_spelling.get(&spelling) {
+            return pick(entries, nation);
         }
-        unique(entries.iter().map(|(_, name)| name.as_str()))
+        let folded = key(first, last, common, fold);
+        self.lookup_key(&self.by_folded, &folded, nation)
+            .or_else(|| (folded != spelling).then(|| self.lookup_key(&self.by_spelling, &folded, nation)).flatten())
+    }
+
+    fn lookup_key(&self, index: &HashMap<String, Vec<(u8, String)>>, key: &str, nation: Option<u8>) -> Option<String> {
+        pick(index.get(key)?, nation)
     }
 
     fn insert(&mut self, first: &str, last: &str, common: &str, nation: u8, zh: &str) {
-        let entries = self.by_name.entry(key(first, last, common)).or_default();
-        if !entries.iter().any(|(at, name)| *at == nation && name == zh) {
-            entries.push((nation, zh.to_owned()));
+        let spelling = key(first, last, common, |value: &str| value.to_lowercase());
+        let folded = key(first, last, common, fold);
+        insert(&mut self.by_spelling, spelling.clone(), nation, zh);
+        if folded != spelling {
+            insert(&mut self.by_folded, folded, nation, zh);
         }
     }
 
@@ -113,7 +122,7 @@ fn load(exe: &Path) -> Option<Names> {
     let path = lang_db_path(exe)?;
     let raw = std::fs::read(&path).ok()?;
     let mut names = Names::default();
-    if !decode_frames(&raw, |chunk| names.parse(chunk)) || names.by_name.is_empty() {
+    if !decode_frames(&raw, |chunk| names.parse(chunk)) || names.by_spelling.is_empty() {
         return None;
     }
     Some(names)
@@ -192,14 +201,22 @@ fn text(bytes: &[u8], cursor: &mut usize) -> Option<String> {
     Some(value.to_owned())
 }
 
-fn key(first: &str, last: &str, common: &str) -> String {
+fn key(first: &str, last: &str, common: &str, normalize: impl Fn(&str) -> String) -> String {
     let mut key = String::with_capacity(first.len() + last.len() + common.len() + 2);
-    key.push_str(&fold(first));
+    key.push_str(&normalize(first));
     key.push('\0');
-    key.push_str(&fold(last));
+    key.push_str(&normalize(last));
     key.push('\0');
-    key.push_str(&fold(common));
+    key.push_str(&normalize(common));
     key
+}
+
+/// 向一张索引表加入译名，跳过重复记录。
+fn insert(index: &mut HashMap<String, Vec<(u8, String)>>, key: String, nation: u8, zh: &str) {
+    let entries = index.entry(key).or_default();
+    if !entries.iter().any(|(at, name)| *at == nation && name == zh) {
+        entries.push((nation, zh.to_owned()));
+    }
 }
 
 /// 结果集合中只剩一个不同值时返回它。
@@ -213,6 +230,16 @@ fn unique<'a>(values: impl Iterator<Item = &'a str>) -> Option<String> {
         }
     }
     found.map(str::to_owned)
+}
+
+/// 在同类记录里先按国籍筛选，再要求结果唯一。
+fn pick(entries: &[(u8, String)], nation: Option<u8>) -> Option<String> {
+    if let Some(nation) = nation
+        && let Some(name) = unique(entries.iter().filter(|(at, _)| *at == nation).map(|(_, name)| name.as_str()))
+    {
+        return Some(name);
+    }
+    unique(entries.iter().map(|(_, name)| name.as_str()))
 }
 
 fn find(haystack: &[u8], needle: &[u8; 4]) -> Option<usize> {
@@ -351,5 +378,15 @@ mod tests {
         names.parse(&bytes);
         assert_eq!(names.chinese(None, Some("Biron"), None, None, false), None);
         assert_eq!(names.chinese(None, Some("Biron"), None, Some(149), false), Some("比洛".to_owned()));
+    }
+
+    #[test]
+    fn prefers_the_same_spelling_before_a_folded_one() {
+        let bytes =
+            buffer(&[(0, "占位", "", "", ""), (145, "奥斯特", "", "Horst", ""), (145, "霍斯特", "", "Hörst", "")]);
+        let mut names = Names::default();
+        names.parse(&bytes);
+        assert_eq!(names.chinese(None, Some("Horst"), None, Some(145), false), Some("奥斯特".to_owned()));
+        assert_eq!(names.chinese(None, Some("Hörst"), None, Some(145), false), Some("霍斯特".to_owned()));
     }
 }
