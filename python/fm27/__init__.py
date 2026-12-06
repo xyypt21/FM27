@@ -1,4 +1,4 @@
-"""FM27 工具的 Python 实现：桥客户端，之后会加入规则和窗口。"""
+"""FM27 工具的 Python 实现：桥客户端、规则和数据文件。"""
 
 from fm27.bridge import (
     Bridge,
@@ -13,17 +13,73 @@ from fm27.bridge import (
     WriteResult,
     Written,
 )
+from fm27.date import Ymd, age_tenths_on
+from fm27.settings import (
+    DEFAULT_FORMATION,
+    CapRule,
+    GrowthSettings,
+    growth_cap,
+    growth_target,
+    load_settings,
+    month_key,
+    save_settings,
+    settings_path,
+    to_toml,
+    update_settings,
+)
+from fm27.squad import (
+    Candidate,
+    FilledSquad,
+    PositionLine,
+    Sale,
+    SquadEntry,
+    build_squad,
+    depth_quotas,
+    formation_text,
+    parse_formation,
+    position_counts,
+    predict_aca,
+    predict_apa,
+    prepare,
+)
 
 __all__ = [
     "Bridge",
     "BridgeError",
     "CaChange",
+    "Candidate",
+    "CapRule",
     "Club",
+    "DEFAULT_FORMATION",
     "Failed",
+    "FilledSquad",
+    "GrowthSettings",
     "Move",
     "Player",
+    "PositionLine",
+    "Sale",
     "Squad",
+    "SquadEntry",
     "Status",
     "WriteResult",
     "Written",
+    "Ymd",
+    "age_tenths_on",
+    "build_squad",
+    "depth_quotas",
+    "formation_text",
+    "growth_cap",
+    "growth_target",
+    "load_settings",
+    "month_key",
+    "parse_formation",
+    "position_counts",
+    "predict_aca",
+    "predict_apa",
+    "prepare",
+    "save_settings",
+    "settings_path",
+    "to_toml",
+    "update_settings",
 ]
+
