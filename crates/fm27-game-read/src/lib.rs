@@ -4,7 +4,7 @@
 //! 每次读取都从游戏自己给出的指针开始（训练经理的经理列表、俱乐部的球队列表），
 //! 球员从球队名单里的对象直接读取。已同意的转会来自转会经理的报价列表。
 
-#![cfg(any(windows, target_os = "macos"))]
+#![cfg(windows)]
 
 mod clubs;
 mod names;

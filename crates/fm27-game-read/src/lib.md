@@ -124,10 +124,10 @@ pub fn date_text(date: FmDate) -> String {
 ## 平台限制
 
 ```rust
-#![cfg(any(windows, target_os = "macos"))]
+#![cfg(windows)]
 ```
 
-`fmlibre-mem` 的进程读取只在 Windows 和 macOS 上实现。其他平台不编译这个 crate，
+`fmlibre-mem` 的进程读取在本仓库中只用于 Windows。其他平台不编译这个 crate，
 而不是留下无法工作的空实现。
 
 ## 为什么入口文件这么薄

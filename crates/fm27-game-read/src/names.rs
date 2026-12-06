@@ -262,10 +262,6 @@ fn install_root(exe: &Path) -> Option<PathBuf> {
         if database_dir(ancestor).is_dir() {
             return Some(ancestor.to_path_buf());
         }
-        let resources = ancestor.join("Contents/Resources");
-        if database_dir(&resources).is_dir() {
-            return Some(resources);
-        }
     }
     None
 }
