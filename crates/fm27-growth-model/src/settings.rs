@@ -1,6 +1,5 @@
 //! 增长设置与写入 CA 的规则：分档年龄上限、一次结算增加多少 CA，以及球员何时因年龄或接近 PA 而停止增长。
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -41,10 +40,11 @@ pub struct GrowthSettings {
     pub aca_growth_years: f32,
     pub cap: CapRule,
     /// 出售规则使用的年龄分界；`None` 时使用 [`GrowthSettings::max_age`]。
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sell_age: Option<u16>,
     /// 阵容窗口使用的阵型，每个位置一个 `POSITION COUNT` 对；数量为 0 表示该位置不使用。
     ///
-    /// 与其余设置一起保存在 `settings.json`。
+    /// 与其余设置一起保存在 `settings.toml`。
     pub formation: String,
 }
 
@@ -124,27 +124,27 @@ pub fn growth_target(ca: u16, pa: i16, age: f64, settings: &GrowthSettings) -> O
 /// 设置文件的位置：`%APPDATA%` 下；没有该环境变量时放在工作目录旁。
 pub fn settings_path() -> PathBuf {
     match std::env::var_os("APPDATA") {
-        Some(dir) => PathBuf::from(dir).join("fm27-growth").join("settings.json"),
-        None => PathBuf::from("fm27-growth-settings.json"),
+        Some(dir) => PathBuf::from(dir).join("fm27-growth").join("settings.toml"),
+        None => PathBuf::from("fm27-growth-settings.toml"),
     }
 }
 
-/// 读取磁盘上的设置；文件缺失或无法读取时使用默认值。
+/// 读取磁盘上的设置。
 ///
-/// 旧版本把阵型单独放在 `formation.json`。这里做一次性迁移：把它并进
-/// `settings.json` 的 `formation` 字段，然后删除旧文件。
+/// 文件缺失时返回默认值；内容不是合法 TOML 或字段类型不对时，把文件重置为默认值
+/// 并返回这份默认值，避免带着坏配置继续运行。
 pub fn load_settings() -> GrowthSettings {
     let Ok(text) = std::fs::read_to_string(settings_path()) else {
         return GrowthSettings::default();
     };
-    let Ok(mut settings) = serde_json::from_str::<GrowthSettings>(&text) else {
-        return GrowthSettings::default();
-    };
-    if let Some(formation) = migrate_formation_file() {
-        settings.formation = formation;
-        save_settings(&settings);
+    match toml::from_str::<GrowthSettings>(&text) {
+        Ok(settings) => settings,
+        Err(_) => {
+            let settings = GrowthSettings::default();
+            save_settings(&settings);
+            settings
+        }
     }
-    settings
 }
 
 /// 写入设置，需要时创建目录。
@@ -153,7 +153,7 @@ pub fn save_settings(settings: &GrowthSettings) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Ok(text) = serde_json::to_string_pretty(settings) {
+    if let Ok(text) = toml::to_string_pretty(settings) {
         let _ = std::fs::write(path, text);
     }
 }
@@ -164,19 +164,6 @@ pub fn update_settings(edit: impl FnOnce(&mut GrowthSettings)) {
     let mut settings = load_settings();
     edit(&mut settings);
     save_settings(&settings);
-}
-
-/// 把旧版 `formation.json` 转成阵型文本，并删除该文件。
-///
-/// 只在旧文件存在且内容合法时返回；之后阵型只保存在 `settings.json`。
-fn migrate_formation_file() -> Option<String> {
-    let path = settings_path().with_file_name("formation.json");
-    let text = std::fs::read_to_string(&path).ok()?;
-    let counts: BTreeMap<String, u8> = serde_json::from_str(&text).ok()?;
-    let ordered = crate::squad::counts_from_map(counts).ok()?;
-    let formation = crate::squad::formation_text(&ordered);
-    let _ = std::fs::remove_file(path);
-    Some(formation)
 }
 
 #[cfg(test)]

@@ -113,7 +113,7 @@ struct App {
 impl App {
     fn new() -> Self {
         let mut settings = load_settings();
-        // 阵型和其他设置一起保存在 settings.json。
+        // 阵型和其他设置一起保存在 settings.toml。
         let counts = parse_formation(&settings.formation).map_or_else(|_| default_counts(), |f| position_counts(&f));
         // 保持 worker 手中的副本有效，并符合游戏中的位置顺序。
         settings.formation = formation_text(&counts);
@@ -480,7 +480,7 @@ impl App {
             ui.strong("Settings");
             ui.label(
                 "The formation and the ACA and APA parameters are stored in \
-                 `%APPDATA%\\fm27-growth\\settings.json`; the growth window shares that file. The formation is read at \
+                 `%APPDATA%\\fm27-growth\\settings.toml`; the growth window shares that file. The formation is read at \
                  start and the last valid one is saved when this window closes; they can also be edited here under \
                  ACA / APA settings and are saved when this window closes.",
             );
@@ -490,7 +490,7 @@ impl App {
     /// ACA 与 APA 的输入项，可编辑；有效修改立即发送给 worker，并在窗口关闭时保存。
     fn settings_body(&mut self, ui: &mut egui::Ui) {
         ui.label(
-            RichText::new("These are the inputs of ACA and APA, shared with the growth window through settings.json.")
+            RichText::new("These are the inputs of ACA and APA, shared with the growth window through settings.toml.")
                 .small()
                 .color(muted(ui)),
         );

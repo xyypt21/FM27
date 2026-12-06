@@ -67,13 +67,13 @@ fn settings_are_validated() {
 }
 
 #[test]
-fn settings_survive_json_and_missing_fields_take_defaults() {
+fn settings_survive_toml_and_missing_fields_take_defaults() {
     let settings = settings();
-    let text = serde_json::to_string(&settings).unwrap();
-    assert!(text.contains("\"formation\"")); // 阵型和其余设置一起保存在 settings.json
-    assert_eq!(serde_json::from_str::<GrowthSettings>(&text).unwrap(), settings);
+    let text = toml::to_string(&settings).unwrap();
+    assert!(text.contains("formation")); // 阵型和其余设置一起保存在 settings.toml
+    assert_eq!(toml::from_str::<GrowthSettings>(&text).unwrap(), settings);
 
-    let parsed: GrowthSettings = serde_json::from_str(r#"{"monthly_gain": 3}"#).unwrap();
+    let parsed: GrowthSettings = toml::from_str("monthly_gain = 3").unwrap();
     assert_eq!(parsed.monthly_gain, 3);
     assert_eq!(parsed.max_age, GrowthSettings::default().max_age);
     assert_eq!(parsed.cap, CapRule::default());
@@ -87,18 +87,11 @@ fn settings_survive_json_and_missing_fields_take_defaults() {
 fn the_sell_age_is_its_own_setting() {
     let mut settings = settings();
     settings.sell_age = Some(26);
-    let text = serde_json::to_string(&settings).unwrap();
-    assert_eq!(serde_json::from_str::<GrowthSettings>(&text).unwrap(), settings);
-    assert_eq!(serde_json::from_str::<GrowthSettings>(r#"{"sell_age": 25}"#).unwrap().sell_age, Some(25));
+    let text = toml::to_string(&settings).unwrap();
+    assert_eq!(toml::from_str::<GrowthSettings>(&text).unwrap(), settings);
+    assert_eq!(toml::from_str::<GrowthSettings>("sell_age = 25").unwrap().sell_age, Some(25));
     assert_eq!(settings.sell_age(), 26.0);
     assert_eq!(GrowthSettings::default().sell_age(), 21.0); // 旧的 max_age - apa_shortfall_years
-}
-
-#[test]
-fn a_cap_from_the_old_settings_takes_the_new_defaults() {
-    let old = r#"{"cap": {"age1": 18, "ratio1": 0.7, "age2": 20, "ratio2": 0.8}}"#;
-    let parsed: GrowthSettings = serde_json::from_str(old).unwrap();
-    assert_eq!(parsed.cap, CapRule { age70: 18, age80: 20, age90: 22 });
 }
 
 #[test]
