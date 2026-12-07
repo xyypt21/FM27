@@ -23,7 +23,7 @@ struct HumanClub {
 }
 
 fn main() -> ExitCode {
-    match run(std::env::args().skip(1)) {
+    match run() {
         Ok(clubs) => {
             for club in clubs {
                 println!("{}", club.uid);
@@ -37,50 +37,13 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(mut args: impl Iterator<Item = String>) -> Result<Vec<HumanClub>, String> {
-    let mut pid = None;
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--pid" => {
-                let value = args.next().ok_or("--pid needs a value")?;
-                pid = Some(
-                    value
-                        .parse::<u32>()
-                        .map_err(|_| format!("invalid pid: {value}"))?,
-                );
-            }
-            "-h" | "--help" => {
-                print_help();
-                std::process::exit(0);
-            }
-            other => return Err(format!("unknown argument: {other}")),
-        }
-    }
-
-    let pid = match pid {
-        Some(pid) => pid,
-        None => find_game(None).map_err(|error| error.to_string())?,
-    };
+fn run() -> Result<Vec<HumanClub>, String> {
+    let pid = find_game(None).map_err(|error| error.to_string())?;
     let process = Process::open_read(pid)
         .map_err(|error| format!("could not open process {pid}: {error}"))?;
     let session = Session::connect(process, ArraySource::ProfileFirst)
         .map_err(|error| format!("could not read the game: {error}"))?;
     human_clubs(&session)
-}
-
-fn print_help() {
-    println!(
-        "\
-Read the club a human manager runs in Football Manager 27.
-
-Usage: fm27-human-club [--pid <pid>]
-
-  --pid <pid>  read this process instead of looking for the game
-  -h, --help   show this help
-
-Prints the club UID, one per line. Exits with an error when no human club
-can be read, for example at the main menu before a save is loaded."
-    );
 }
 
 /// 从训练经理的经理列表读取人类经理执教的俱乐部，按 UID 去重。
@@ -140,24 +103,4 @@ fn human_clubs(session: &Session) -> Result<Vec<HumanClub>, String> {
         return Err("the training manager keeps no human club (is a save loaded?)".to_owned());
     }
     Ok(clubs)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_unknown_arguments() {
-        assert!(run(["--nope".to_owned()].into_iter()).is_err());
-    }
-
-    #[test]
-    fn rejects_a_missing_pid() {
-        assert!(run(["--pid".to_owned()].into_iter()).is_err());
-    }
-
-    #[test]
-    fn rejects_a_pid_that_is_not_a_number() {
-        assert!(run(["--pid".to_owned(), "game".to_owned()].into_iter()).is_err());
-    }
 }
