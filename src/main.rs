@@ -43,7 +43,11 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<Vec<HumanClub>, String>
         match arg.as_str() {
             "--pid" => {
                 let value = args.next().ok_or("--pid needs a value")?;
-                pid = Some(value.parse::<u32>().map_err(|_| format!("invalid pid: {value}"))?);
+                pid = Some(
+                    value
+                        .parse::<u32>()
+                        .map_err(|_| format!("invalid pid: {value}"))?,
+                );
             }
             "-h" | "--help" => {
                 print_help();
@@ -57,7 +61,8 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<Vec<HumanClub>, String>
         Some(pid) => pid,
         None => find_game(None).map_err(|error| error.to_string())?,
     };
-    let process = Process::open_read(pid).map_err(|error| format!("could not open process {pid}: {error}"))?;
+    let process = Process::open_read(pid)
+        .map_err(|error| format!("could not open process {pid}: {error}"))?;
     let session = Session::connect(process, ArraySource::ProfileFirst)
         .map_err(|error| format!("could not read the game: {error}"))?;
     human_clubs(&session)
@@ -80,19 +85,37 @@ can be read, for example at the main menu before a save is loaded."
 
 /// 从训练经理的经理列表读取人类经理执教的俱乐部，按 UID 去重。
 fn human_clubs(session: &Session) -> Result<Vec<HumanClub>, String> {
-    let familiarity = session.layout.familiarity.as_ref().ok_or("this build does not place the training manager")?;
-    let place = session.manager_place(Manager::Training).ok_or("the training manager was not found")?;
+    let familiarity = session
+        .layout
+        .familiarity
+        .as_ref()
+        .ok_or("this build does not place the training manager")?;
+    let place = session
+        .manager_place(Manager::Training)
+        .ok_or("the training manager was not found")?;
     let process = &session.process;
-    let read = |at: u64| process.read_u64(at).map_err(|error| format!("could not read {at:#x}: {error}"));
+    let read = |at: u64| {
+        process
+            .read_u64(at)
+            .map_err(|error| format!("could not read {at:#x}: {error}"))
+    };
 
     let manager = read(session.plugin.base + place.rva)?;
     if !is_user_pointer(manager) {
-        return Err(format!("the training manager at {manager:#x} is not a user pointer"));
+        return Err(format!(
+            "the training manager at {manager:#x} is not a user pointer"
+        ));
     }
     let begin = read(manager + familiarity.managers)?;
     let end = read(manager + familiarity.managers + 8)?;
-    if !is_user_pointer(begin) || end < begin || !(end - begin).is_multiple_of(8) || end - begin > 8 * MOST_MANAGERS {
-        return Err(format!("the training manager's keeper list {begin:#x}..{end:#x} is not a list of managers"));
+    if !is_user_pointer(begin)
+        || end < begin
+        || !(end - begin).is_multiple_of(8)
+        || end - begin > 8 * MOST_MANAGERS
+    {
+        return Err(format!(
+            "the training manager's keeper list {begin:#x}..{end:#x} is not a list of managers"
+        ));
     }
 
     let mut clubs: Vec<HumanClub> = Vec::new();
