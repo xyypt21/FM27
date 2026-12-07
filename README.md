@@ -16,9 +16,7 @@ tools/
 src/lib.md
 src/human.md
 src/squad.md
-src/upstream/mod.md
-src/upstream/players.md
-src/upstream/pointer_list.md
+src/upstream.md
 ```
 
 ```powershell

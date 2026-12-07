@@ -1,12 +1,77 @@
-//! 从球队名单里的球员对象直接读取。
+//! 上游留在 crate 内部、这里必须重写的实现。
 //!
-//! 上游把 `person_shift` 留在 `pub(crate)`，而且用打分探测偏移；这里按公开的 layout 和
-//! RTTI 走“类名 → 类型 → 偏移”。差异与去留见同目录的 `mod.md`。
+//! 这些代码与上游 `fmlibre-core` 的私有实现同名或功能重合：上游标成 `pub(crate)`，
+//! 下游调不到，只能按公开的 layout 和 RTTI 重写需要的那一小部分。
+//!
+//! 只放“与上游私有实现对应”的代码；俱乐部指针链、球队名单整理这类本仓库自己的组合
+//! 逻辑留在上一级。差异、维护检查和去留见 `upstream.md`。
 
 use std::collections::HashMap;
 
 use fmlibre_core::{FmDate, PlayerLayout, Session, read_name_entry, rtti};
-use fmlibre_mem::is_user_pointer;
+use fmlibre_mem::{Process, is_user_pointer};
+
+/// 读取的最长列表；没有哪支球队的名单接近这个数。
+const LONGEST_LIST: u64 = 2_000;
+
+/// 一块游戏自己的指针数组：起点和终点，都是地址。
+///
+/// 上游在 `transfer.rs` 里有同名 `pub(crate)` 实现，同时服务于读取和写回。这里只保留
+/// 读取需要的一小部分。
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PointerList {
+    begin: u64,
+    end: u64,
+}
+
+impl PointerList {
+    /// 头部在 `header` 的列表；头部不是能理解的列表时返回 `None`。
+    pub(crate) fn read(process: &Process, header: u64) -> Result<Option<Self>, String> {
+        Self::read_up_to(process, header, LONGEST_LIST)
+    }
+
+    /// [`PointerList::read`]，但最多允许 `longest` 个条目。
+    pub(crate) fn read_up_to(
+        process: &Process,
+        header: u64,
+        longest: u64,
+    ) -> Result<Option<Self>, String> {
+        let bytes = process
+            .read_bytes(header, 24)
+            .map_err(|error| format!("could not read the list at {header:#x}: {error}"))?;
+        let word =
+            |i: usize| u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().expect("8 bytes"));
+        let (begin, end, capacity) = (word(0), word(1), word(2));
+        let sane = is_user_pointer(begin)
+            && begin <= end
+            && end <= capacity
+            && (end - begin).is_multiple_of(8)
+            && (capacity - begin).is_multiple_of(8)
+            && capacity - begin <= 8 * longest;
+        Ok(sane.then_some(Self { begin, end }))
+    }
+
+    /// 列表里的条目数。
+    pub(crate) fn len(&self) -> u64 {
+        (self.end - self.begin) / 8
+    }
+
+    /// 读出现在列表里的所有指针。
+    pub(crate) fn elements(&self, process: &Process) -> Result<Vec<u64>, String> {
+        if self.end == self.begin {
+            return Ok(Vec::new());
+        }
+        let bytes = process
+            .read_bytes(self.begin, (self.end - self.begin) as usize)
+            .map_err(|error| format!("could not read the list at {:#x}: {error}", self.begin))?;
+        Ok(bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|word| u64::from_le_bytes(*word))
+            .collect())
+    }
+}
 
 /// 普通球员的 RTTI 类名后缀。
 const PLAYER_CLASS: &str = "ACTUAL_PLAYER@db@@";
@@ -14,6 +79,8 @@ const PLAYER_CLASS: &str = "ACTUAL_PLAYER@db@@";
 const PLAYER_COACH_CLASS: &str = "ACTUAL_PLAYER_AND_NON_PLAYER@db@@";
 
 /// 球员对象在游戏里的类型。类型决定人员区块偏移。
+///
+/// 上游的 `person_shift` 用姓名解码得分在候选偏移里挑一个；这里改用类名决定类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlayerType {
     Player,

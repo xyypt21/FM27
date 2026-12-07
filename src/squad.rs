@@ -6,8 +6,7 @@ use fmlibre_core::{FmDate, Session};
 use fmlibre_mem::is_user_pointer;
 
 use crate::human::{Club, human_clubs};
-use crate::upstream::players::{PlayerType, read_player};
-use crate::upstream::pointer_list::PointerList;
+use crate::upstream::{PlayerType, PointerList, read_player};
 
 /// 一个俱乐部最多允许的球队数；俱乐部通常只有几支。
 const MOST_TEAMS: u64 = 16;
