@@ -7,6 +7,7 @@
 #![cfg(windows)]
 
 mod human;
+mod players;
 mod squad;
 mod upstream;
 

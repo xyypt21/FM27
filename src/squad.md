@@ -44,14 +44,15 @@ human_clubs(session)
 预备队、青年队和关联 B 队不在这个函数里。它们也在俱乐部下面，但属于另外的球队列表项；
 如果以后要把它们一起列出，改这里遍历全部 `teams`，再按 UID 去重即可。
 
-### 类型缓存跨球队共享
+### 偏移缓存跨球队共享
 
 ```rust
-let mut types: HashMap<u64, Option<PlayerType>> = HashMap::new();
+let mut shifts: HashMap<u64, u64> = HashMap::new();
 ```
 
-同一支球队里大部分球员属于同一个类。缓存按 vtable 复用，读到球员兼教练时也不会重复
-解析 RTTI。多个主控俱乐部共用同一份缓存也没有问题，因为键是进程内唯一的 vtable 地址。
+同一支球队里大部分球员属于同一个类，而人员区块偏移是对象类的属性。缓存按 vtable 复用，
+`players::read_player` 每个类只调用一次 `person_shift`。多个主控俱乐部共用同一份缓存也
+没有问题，因为键是进程内唯一的 vtable 地址。
 
 ### 空结果
 
@@ -104,7 +105,7 @@ fn team_players(
     session: &Session,
     team: u64,
     today: Option<FmDate>,
-    types: &mut HashMap<u64, Option<PlayerType>>,
+    shifts: &mut HashMap<u64, u64>,
     warn: &mut dyn FnMut(String),
 ) -> Result<Vec<SquadPlayer>, String>
 ```
@@ -150,7 +151,7 @@ PointerList       俱乐部的球队列表、球队的球员列表
 read_player       每个球员的字段
 ```
 
-它自己不定义偏移，不解析 RTTI，也不扫描总表。保留这一层的理由是：
+它自己不定义偏移，不自己探测人员区块，也不扫描总表。保留这一层的理由是：
 
 - “俱乐部 → 球队 → 球员”的顺序和校验集中在一个地方；
 - 输出字段的整理（姓名、年龄）只有一份；

@@ -15,6 +15,7 @@ tools/
 ```text
 src/lib.md
 src/human.md
+src/players.md
 src/squad.md
 src/upstream.md
 ```

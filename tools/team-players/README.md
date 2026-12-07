@@ -33,8 +33,8 @@ name	uid	age	ca	pa
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
 
-球员类型由对象开头的 vtable 经 RTTI 判定。普通球员与球员兼教练的人员区块偏移不同，
-这由 `PlayerType` 换算，不写死偏移。
+球员的人员区块偏移由 `players::read_player` 决定：它用 `upstream::person_shift` 在候选
+偏移里按姓名解码得分挑一个，和上游一致，不写死偏移。
 
 ## 限制
 

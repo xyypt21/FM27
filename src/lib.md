@@ -6,6 +6,7 @@
 
 ```rust
 mod human;
+mod players;
 mod squad;
 mod upstream;
 ```
@@ -13,8 +14,9 @@ mod upstream;
 | 模块 | 内容 |
 | --- | --- |
 | `human` | 训练经理 → 人类俱乐部 |
+| `players` | 球员对象 → 姓名、生日、CA、PA |
 | `squad` | 俱乐部 → 第一支球队 → 球员名单 |
-| `upstream` | 上游私有实现的重写：指针列表、球员类型与字段读取 |
+| `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 对外只导出读取结果，不导出内部结构：
 
@@ -23,12 +25,12 @@ pub use human::{Club, human_clubs};
 pub use squad::{SquadPlayer, human_team_players};
 ```
 
-这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或 RTTI 类名。以后内部换实现，
+这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，
 工具的代码不用跟着改。
 
 ## `#![cfg(windows)]`
 
-整个 crate 只在 Windows 上编译。上游的进程读取和 RTTI 类名都依赖 Windows 实现；
+整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；
 在其他平台上这个库没有可做的事，所以直接不编译。
 
 ## `connect`

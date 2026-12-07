@@ -6,7 +6,8 @@ use fmlibre_core::{FmDate, Session};
 use fmlibre_mem::is_user_pointer;
 
 use crate::human::{Club, human_clubs};
-use crate::upstream::{PlayerType, PointerList, read_player};
+use crate::players::read_player;
+use crate::upstream::PointerList;
 
 /// 一个俱乐部最多允许的球队数；俱乐部通常只有几支。
 const MOST_TEAMS: u64 = 16;
@@ -29,7 +30,7 @@ pub struct SquadPlayer {
 /// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 第一支球队 → 球队名单。
 pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
     let today = session.game_date();
-    let mut types: HashMap<u64, Option<PlayerType>> = HashMap::new();
+    let mut shifts: HashMap<u64, u64> = HashMap::new();
     let mut warn = |message: String| eprintln!("warning: {message}");
     let mut roster = Vec::new();
     for club in human_clubs(session)? {
@@ -38,7 +39,7 @@ pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String>
             warn(format!("club {}: it has no teams", club.uid));
             continue;
         };
-        roster.extend(team_players(session, team, today, &mut types, &mut warn)?);
+        roster.extend(team_players(session, team, today, &mut shifts, &mut warn)?);
     }
     if roster.is_empty() {
         return Err("the human manager's first team has no readable players".to_owned());
@@ -58,13 +59,15 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     if uid != club.uid {
         return Err(format!("club {} moved (read {uid})", club.uid));
     }
-    let Some(list) = PointerList::read(process, club.address + c.teams)? else {
+    let Some(list) =
+        PointerList::read(process, club.address + c.teams).map_err(|error| error.to_string())?
+    else {
         return Ok(Vec::new());
     };
     if list.len() > MOST_TEAMS {
         return Err(format!("club {} lists {} teams", club.uid, list.len()));
     }
-    let teams = list.elements(process)?;
+    let teams = list.elements(process).map_err(|error| error.to_string())?;
     for &team in &teams {
         if !is_user_pointer(team) {
             return Err(format!(
@@ -90,17 +93,20 @@ fn team_players(
     session: &Session,
     team: u64,
     today: Option<FmDate>,
-    types: &mut HashMap<u64, Option<PlayerType>>,
+    shifts: &mut HashMap<u64, u64>,
     warn: &mut dyn FnMut(String),
 ) -> Result<Vec<SquadPlayer>, String> {
-    let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)?
+    let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)
+        .map_err(|error| error.to_string())?
     else {
         return Ok(Vec::new());
     };
-    let objects = list.elements(&session.process)?;
+    let objects = list
+        .elements(&session.process)
+        .map_err(|error| error.to_string())?;
     let mut players = Vec::new();
     for object in objects {
-        let Some(player) = read_player(session, object, types, warn) else {
+        let Some(player) = read_player(session, object, shifts, warn) else {
             continue;
         };
         let name = match (player.first_name, player.last_name) {
