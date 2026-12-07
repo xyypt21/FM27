@@ -1,0 +1,18 @@
+[package]
+name = "fm27-human-club"
+description = "Read the club a human manager runs in Football Manager 27"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-3.0-or-later"
+authors = ["FMLibreEditor contributors"]
+
+[dependencies]
+# 上游 FMLibreEditor：layout、profile 与进程读取由它维护。
+fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
+fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
+
+# 本地 debug 构建不生成调试信息，这是 exe 和 target 体积的主要来源。
+[profile.dev]
+debug = 0
+incremental = true
