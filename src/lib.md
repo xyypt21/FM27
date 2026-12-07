@@ -1,0 +1,84 @@
+# `lib.rs`
+
+根 crate `fm27-read` 的入口。它把游戏连接和对外类型收在一起，`tools/` 下的二进制只依赖它。
+
+## 模块
+
+```rust
+mod human;
+mod players;
+mod pointer_list;
+mod squad;
+```
+
+| 模块 | 内容 |
+| --- | --- |
+| `human` | 训练经理 → 人类俱乐部 |
+| `players` | 球员对象 → 姓名、生日、CA、PA |
+| `pointer_list` | 游戏自己的 `(begin, end, capacity)` 指针列表 |
+| `squad` | 俱乐部 → 第一支球队 → 球员名单 |
+
+对外只导出读取结果，不导出内部结构：
+
+```rust
+pub use human::{Club, human_clubs};
+pub use squad::{SquadPlayer, human_team_players};
+```
+
+这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或 RTTI 类名。以后内部换实现，
+工具的代码不用跟着改。
+
+## `#![cfg(windows)]`
+
+整个 crate 只在 Windows 上编译。上游的进程读取和 RTTI 类名都依赖 Windows 实现；
+在其他平台上这个库没有可做的事，所以直接不编译。
+
+## `connect`
+
+```rust
+pub fn connect() -> Result<Session, String> {
+    let pid = find_game(None).map_err(|error| error.to_string())?;
+    connect_to(pid)
+}
+```
+
+`find_game(None)` 让上游自己找正在运行的 FM27 进程。找到后交给 `connect_to`。
+
+`Session::connect` 由上游完成的主要工作：
+
+- 读游戏 build 指纹，找到当前版本的 layout；
+- 按 layout 和 profile 定位实体数组；
+- 准备后续读取需要的所有位置。
+
+我们没有自己实现这些，因为它们依赖上游维护的 build profile，重复实现只会跟着版本漂移。
+
+## `connect_to`
+
+```rust
+pub fn connect_to(pid: u32) -> Result<Session, String> {
+    let process = Process::open_read(pid)...;
+    Session::connect(process, ArraySource::ProfileFirst)
+        .map_err(|error| format!("could not read the game: {error}"))
+}
+```
+
+两个选择：
+
+- `Process::open_read`：这些工具只读，不需要写权限。用只读句柄能少要一部分权限，也让
+  “不会写内存”成为进程层面的约束。
+- `ArraySource::ProfileFirst`：有可用的 build profile 就按它定位，缺的部分再搜索。
+  `ScanOnly` 会跳过 profile、全部靠扫描，对这一版没有必要。
+
+失败时统一转成 `String`。工具只关心“有没有读到”和“为什么没读到”，用不上上游的
+`SessionError` 分类。
+
+## 必要性
+
+- 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，
+  三份代码会逐渐不一致。
+- 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖
+  `fmlibre-core` / `fmlibre-mem`。
+- 这里不做扫描、不做写回、不解析命令行。库只负责“连上并读”。
+
+上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是
+锁死实现。
