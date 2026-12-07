@@ -15,10 +15,10 @@ tools/
 ```text
 src/lib.md
 src/human.md
-src/players.md
-src/pointer_list.md
 src/squad.md
-src/upstream.md
+src/upstream/mod.md
+src/upstream/players.md
+src/upstream/pointer_list.md
 ```
 
 ```powershell

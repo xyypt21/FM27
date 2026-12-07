@@ -6,17 +6,17 @@
 
 ```rust
 mod human;
-mod players;
-mod pointer_list;
 mod squad;
+mod upstream;
 ```
 
 | 模块 | 内容 |
 | --- | --- |
 | `human` | 训练经理 → 人类俱乐部 |
-| `players` | 球员对象 → 姓名、生日、CA、PA |
-| `pointer_list` | 游戏自己的 `(begin, end, capacity)` 指针列表 |
 | `squad` | 俱乐部 → 第一支球队 → 球员名单 |
+| `upstream` | 上游私有实现的重写，集中放在 `src/upstream/` |
+| `upstream::players` | 球员对象 → 姓名、生日、CA、PA |
+| `upstream::pointer_list` | 游戏自己的 `(begin, end, capacity)` 指针列表 |
 
 对外只导出读取结果，不导出内部结构：
 

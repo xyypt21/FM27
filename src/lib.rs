@@ -7,9 +7,8 @@
 #![cfg(windows)]
 
 mod human;
-mod players;
-mod pointer_list;
 mod squad;
+mod upstream;
 
 use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;

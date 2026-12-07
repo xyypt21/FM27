@@ -1,6 +1,6 @@
 //! 游戏自己维护的指针列表：头部是 `(begin, end, capacity)` 三个地址。
 //!
-//! 上游有同名 `pub(crate)` 实现；本文件的差异与去留见 `upstream.md`。
+//! 上游有同名 `pub(crate)` 实现；本文件的差异与去留见同目录的 `mod.md`。
 
 use fmlibre_mem::{Process, is_user_pointer};
 

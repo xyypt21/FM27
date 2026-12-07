@@ -156,11 +156,12 @@ read_name_entry
 FmDate::from_raw
 ```
 
-但上游的 `read_player` / `person_shift` 是 `pub(crate)`，而且用打分探测人员区块偏移。
-这些工具需要的是“类名 → 类型 → layout 偏移”的确定性路径，所以：
+但上游把 `person_shift` / `name_score` 留在 `pub(crate)`，而且它们用打分探测人员区块
+偏移；公开的 `read_players` 则要扫完整球员表。这些工具需要的是“类名 → 类型 → layout
+偏移”的确定性路径，所以：
 
 - 复用上游的 RTTI、layout、文本读取；
 - 自己保留不到 20 行的类型映射；
 - 字段读取只按 `at` 做定向读取。
 
-与上游同名实现的逐项对照、以及上游公开后该删哪一段，见 [upstream.md](upstream.md)。
+与上游同名实现的逐项对照、以及上游公开后该删哪一段，见 [mod.md](mod.md)。
