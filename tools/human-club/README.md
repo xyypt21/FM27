@@ -1,0 +1,40 @@
+# fm27-human-club
+
+读取 Football Manager 27 中人类经理（主控）执教的俱乐部 UID 的小工具。
+
+在仓库根目录运行：
+
+```text
+cargo run -p fm27-human-club
+```
+
+输出一行一个 UID；有多个主控俱乐部时逐行输出。读不到时在 stderr 打出原因并返回非零退出码。
+
+## 为什么这么读
+
+工具不使用俱乐部总表，也不扫描插件内存。路径全部来自游戏自己的指针：
+
+```text
+上游 profile / layout
+  → 训练经理（TRAINING_MANAGER）的静态位置
+  → 训练经理 + familiarity.managers 处的 keeper 列表
+  → keeper + familiarity.club 处的俱乐部对象
+  → 俱乐部对象 + layout.club.uid 处的 UID
+```
+
+训练经理的列表就是游戏为人类经理保存的那一份，因此不需要再判断哪家俱乐部“像”主控俱乐部。
+
+## 依赖
+
+```toml
+fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
+fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
+```
+
+`fmlibre-core` 负责构建识别、layout、profile 和读取会话，`fmlibre-mem` 负责打开进程与读内存。本工具只补上“从训练经理走到俱乐部 UID”这一段定向读取。
+
+## 限制
+
+- 只在 Windows 上构建；游戏必须先加载存档。
+- 读取的是游戏当前进程的内存，退出游戏或读档后需要重新运行。
+- 以只读方式打开进程，不写入任何数据。
