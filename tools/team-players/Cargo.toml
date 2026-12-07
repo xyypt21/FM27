@@ -1,0 +1,11 @@
+[package]
+name = "fm27-team-players"
+description = "List the players of the team a human manager runs in Football Manager 27"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fm27-read = { path = "../read" }

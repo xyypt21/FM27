@@ -8,5 +8,4 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
-fmlibre-core.workspace = true
-fmlibre-mem.workspace = true
+fm27-read = { path = "../read" }
