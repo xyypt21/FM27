@@ -1,4 +1,7 @@
 //! 从球队名单里的球员对象直接读取。
+//!
+//! 上游有同名 `pub(crate)` 的 `read_player` / `person_shift`；本文件的差异与去留见
+//! `upstream.md`。这里只按公开的 layout 和 RTTI 做定向读取。
 
 use std::collections::HashMap;
 

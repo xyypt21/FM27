@@ -18,6 +18,7 @@ src/human.md
 src/players.md
 src/pointer_list.md
 src/squad.md
+src/upstream.md
 ```
 
 ```powershell

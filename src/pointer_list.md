@@ -69,7 +69,7 @@ pub(crate) fn elements(&self, process: &Process) -> Result<Vec<u64>, String>
 
 ## 必要性
 
-上游 `fmlibre-core` 里也有同名实现，但它是 `pub(crate)`，外部 crate 调不到。公开的
+上游同名实现的可见性、差异和去留集中记录在 [upstream.md](upstream.md)。公开的
 `Session::club_teams` 需要先有 `PlayerIndex`，而 `PlayerIndex` 来自完整球员表；用它就会
 回到“扫描总表再过滤”，正是这些工具要避免的。
 
