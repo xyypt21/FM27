@@ -33,7 +33,7 @@ name	uid	age	ca	pa
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
 
-球员对象先按 RTTI 类名确认类型，再选 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`。类名不符或字段读不出时跳过；姓名和生日也是必读字段。
+球员对象先按 RTTI 类名确认类型，再选 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`。类名不是这两种时报错并返回非零退出码；字段读不出时跳过该球员。
 
 ## 限制
 

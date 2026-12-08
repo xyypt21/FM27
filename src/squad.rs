@@ -86,7 +86,7 @@ fn team_players(
         .map_err(|error| error.to_string())?;
     let mut players = Vec::new();
     for object in objects {
-        let Some(player) = read_player(session, object) else {
+        let Some(player) = read_player(session, object)? else {
             continue;
         };
         let name = format!("{} {}", player.first_name, player.last_name);

@@ -20,8 +20,10 @@ pub(crate) struct Player {
 ## `read_player`
 
 ```rust
-pub(crate) fn read_player(session: &Session, object: u64) -> Option<Player>
+pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String>
 ```
+
+返回 `Err` 只表示对象不是这两类球员之一；字段读不出时返回 `Ok(None)`，由调用方跳过。
 
 ### 按类名选偏移
 
@@ -29,13 +31,14 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Option<Player>
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
 const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 
-let class = class_of(process, &session.plugin, object)?;
+let class = class_of(process, &session.plugin, object)
+    .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
 let shift = if class == mangled(PLAYER_CLASS) {
     0
 } else if class == mangled(PLAYER_COACH_CLASS) {
     0xF8
 } else {
-    return None;
+    return Err(format!("player object {object:#x} has an unexpected class {class}"));
 };
 ```
 
@@ -43,7 +46,9 @@ let shift = if class == mangled(PLAYER_CLASS) {
 
 - `db::ACTUAL_PLAYER`：普通球员，人员区块用 layout 的基础偏移，`shift` 为 0；
 - `db::ACTUAL_PLAYER_AND_NON_PLAYER`：球员兼教练，人员区块前面多一块，`shift` 为 `0xF8`；
-- 其他类：不是这个工具要读的对象，直接返回 `None`。
+- 其他类：返回 `Err`，错误文本带上对象地址和实际类名。
+
+类名读不出也返回 `Err`。不像字段读不出那样静默跳过，因为“这个对象根本不是球员”属于名单和读取逻辑不匹配，应当让工具报错而不是悄悄少人。
 
 类和 layout 一样绑定当前 build，版本变化时要一起核对。`shift` 来自 layout 的 `person_block_shifts = [0x0, 0xF8]`，不是写死的猜测。
 
@@ -67,6 +72,8 @@ let date_of_birth = ...;       // 读不出：放弃
 let current_ability = ...;     // 读不出：放弃
 let potential_ability = ...;   // 读不出：放弃
 ```
+
+这些字段缺失时，这名球员无法可靠地显示，所以 `read_player` 返回 `Ok(None)`；调用方跳过，不中断整份名单。
 
 姓名：
 
@@ -97,4 +104,4 @@ PA 是 2 字节。负数表示“潜力是一个范围”，`as i16` 是按补�
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、解释 PA，读不出的对象返回 `None`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、解释 PA。类名不是球员时返回 `Err`，字段读不出时返回 `Ok(None)`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。

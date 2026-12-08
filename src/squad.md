@@ -96,7 +96,7 @@ fn team_players(
 
 1. 用 `PointerList` 读 `team + team.players` 的指针列表；
 2. 每个对象交给 `players::read_player`；
-3. 读不出的对象跳过；
+3. 类名不是球员时 `read_player` 返回 `Err`，整次读取失败；字段读不出返回 `Ok(None)`，跳过这个对象；
 4. 组装 `SquadPlayer`。
 
 ### 姓名
