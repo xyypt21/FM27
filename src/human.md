@@ -20,7 +20,7 @@ pub struct Club {
 pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-返回 `Vec` 是因为一局游戏可能有多个主控经理；每个主控对应一个俱乐部。单个经理时通常只有一项。
+单人存档只有一个主控，所以返回的 `Vec` 固定只有一项；保留 `Vec` 是为了不改动工具的现有接口。
 
 流程：
 
@@ -30,7 +30,7 @@ session.layout.familiarity
   → plugin.base + place.rva
   → 训练经理对象
   → 训练经理 + familiarity.managers 的 begin/end
-  → 每个 keeper
+  → keeper
   → keeper + familiarity.club
   → 俱乐部对象
   → 俱乐部对象 + layout.club.uid
@@ -58,16 +58,16 @@ if end.checked_sub(begin) != Some(8) {
 }
 ```
 
-keeper 列表是 `(begin, end)` 两个地址。单人存档只有一个 keeper，所以长度必须正好 8 字节：0 项通常说明还没读档，多项则不是预期的单人存档。这一步也把后面的遍历限制在一项。
+keeper 列表是 `(begin, end)` 两个地址。单人存档只有一个 keeper，所以长度必须正好 8 字节：0 项通常说明还没读档，多项则不是预期的单人存档。校验之后直接读取 `begin` 处的那一项，不再遍历。
 
-### 单个 keeper 失败也整体失败
+### keeper 读取失败也整体失败
 
 ```rust
-let keeper = read(at)?;
+let keeper = read(begin)?;
 let address = read(keeper + familiarity.club)?;
 ```
 
-沿着列表读取时，正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让结果少一个俱乐部却仍然返回成功，调用方无法区分“只有一个主控”和“另一个主控读失败”。严格报错至少能暴露数据与预期不一致。
+正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让调用方拿到空结果却仍然返回成功。严格报错至少能暴露数据与预期不一致。
 
 ### 俱乐部类名
 
@@ -84,10 +84,10 @@ if class != mangled("db::CLUB") { return Err(...); }
 
 ```rust
 let uid = process.read_u32(address + session.layout.club.uid)?;
-clubs.push(Club { uid, address });
+Ok(vec![Club { uid, address }])
 ```
 
-UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。结果按 keeper 列表原样返回，不按 UID 去重。
+UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。
 
 ## 必要性
 

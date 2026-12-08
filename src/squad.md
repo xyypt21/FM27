@@ -48,7 +48,7 @@ human_clubs(session)
 let mut shifts: HashMap<u64, u64> = HashMap::new();
 ```
 
-同一支球队里大部分球员属于同一个类，而人员区块偏移是对象类的属性。缓存按 vtable 复用，`players::read_player` 每个类只调用一次 `person_shift`。多个主控俱乐部共用同一份缓存也没有问题，因为键是进程内唯一的 vtable 地址。
+同一支球队里大部分球员属于同一个类，而人员区块偏移是对象类的属性。缓存按 vtable 复用，`players::read_player` 每个类只调用一次 `person_shift`。缓存只在本次名单读取内使用，键是进程内唯一的 vtable 地址。
 
 ### 空结果
 

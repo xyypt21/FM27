@@ -41,24 +41,19 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
         ));
     }
 
-    let club_class = mangled(CLUB_CLASS);
-    let mut clubs: Vec<Club> = Vec::new();
-    for at in (begin..end).step_by(8) {
-        let keeper = read(at)?;
-        let address = read(keeper + familiarity.club)?;
-        let Some(class) = class_of(process, &session.plugin, address) else {
-            return Err(format!("the club at {address:#x} is not a game object"));
-        };
-        if class != club_class {
-            return Err(format!(
-                "the club at {address:#x} is {class}, not {CLUB_CLASS}"
-            ));
-        }
-        let uid = process
-            .read_u32(address + session.layout.club.uid)
-            .map_err(|error| format!("could not read the club UID at {address:#x}: {error}"))?;
-        clubs.push(Club { uid, address });
+    let keeper = read(begin)?;
+    let address = read(keeper + familiarity.club)?;
+    let Some(class) = class_of(process, &session.plugin, address) else {
+        return Err(format!("the club at {address:#x} is not a game object"));
+    };
+    if class != mangled(CLUB_CLASS) {
+        return Err(format!(
+            "the club at {address:#x} is {class}, not {CLUB_CLASS}"
+        ));
     }
+    let uid = process
+        .read_u32(address + session.layout.club.uid)
+        .map_err(|error| format!("could not read the club UID at {address:#x}: {error}"))?;
 
-    Ok(clubs)
+    Ok(vec![Club { uid, address }])
 }
