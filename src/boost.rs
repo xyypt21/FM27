@@ -106,7 +106,7 @@ pub fn boost_human_team_abilities(
     Ok(changed)
 }
 
-/// 从出生日期到 `today` 的年龄，单位是十分之一年，四舍五入到一位小数。
+/// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 生日在 `today` 之前时，用当天到生日那天的天数除以这一年的天数；生日还没到时，从上一年生日算起。
 fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Option<u32> {
@@ -135,7 +135,7 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Option<u32> {
             days_in_year(last_year),
         )
     };
-    Some(years * 10 + (elapsed_days * 10 + year_days / 2) / year_days)
+    Some(years * 10 + elapsed_days * 10 / year_days)
 }
 
 /// 一年的天数，闰年 366。
@@ -163,24 +163,20 @@ mod tests {
     fn counts_fractional_years_to_one_decimal() {
         let today = date(2026, 7, 13);
         assert_eq!(age_in_tenths(date(2003, 7, 13), today), Some(230));
-        assert_eq!(age_in_tenths(date(2003, 1, 13), today), Some(235));
-        assert_eq!(age_in_tenths(date(2003, 7, 14), today), Some(230));
+        assert_eq!(age_in_tenths(date(2003, 1, 13), today), Some(234));
+        // 差一天满 23 岁：364/365 截断后是 .9，不是 .0。
+        assert_eq!(age_in_tenths(date(2003, 7, 14), today), Some(229));
     }
 
     #[test]
-    fn rounds_to_the_nearest_tenth() {
+    fn truncates_to_one_decimal() {
         let today = date(2026, 1, 2);
-        // 一天是 1/365 年，约 0.003 年，四舍五入后仍是 .0。
+        // 一天是 1/365 年，约 0.003 年，保留一位后仍是 .0。
         assert_eq!(age_in_tenths(date(2000, 1, 1), today), Some(260));
-        // 18 天约 0.049 年仍是 .0；19 天约 0.052 年进位到 .1。
-        assert_eq!(
-            age_in_tenths(date(2000, 1, 1), date(2026, 1, 19)),
-            Some(260)
-        );
-        assert_eq!(
-            age_in_tenths(date(2000, 1, 1), date(2026, 1, 20)),
-            Some(261)
-        );
+        // 36 天约 0.098 年，仍是 .0。
+        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 6)), Some(260));
+        // 37 天约 0.101 年，截断后是 .1。
+        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 7)), Some(261));
     }
 
     #[test]
