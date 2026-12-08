@@ -29,7 +29,7 @@ session.layout.familiarity
   → session.manager_place(Manager::Training)
   → plugin.base + place.rva
   → 训练经理对象
-  → 训练经理 + familiarity.managers 的 begin/end
+  → 训练经理 + familiarity.managers 的 begin
   → keeper
   → keeper + familiarity.club
   → 俱乐部对象
@@ -52,13 +52,10 @@ session.layout.familiarity
 ```rust
 let manager = read(session.plugin.base + place.rva)?;
 let begin = read(manager + familiarity.managers)?;
-let end = read(manager + familiarity.managers + 8)?;
-if end.checked_sub(begin) != Some(8) {
-    return Err(...);
-}
+let keeper = read(begin)?;
 ```
 
-keeper 列表是 `(begin, end)` 两个地址。单人存档只有一个 keeper，所以长度必须正好 8 字节：0 项通常说明还没读档，多项则不是预期的单人存档。校验之后直接读取 `begin` 处的那一项，不再遍历。
+keeper 列表是 `(begin, end)` 两个地址，单人存档只有一个 keeper，所以直接读取 `begin` 处的那一项，不读 `end`，也不遍历。
 
 ### keeper 读取失败也整体失败
 
@@ -97,6 +94,6 @@ UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效�
 静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → UID
 ```
 
-keeper 数量校验和俱乐部类名校验是这个项目自己的约束，不是上游 API 的一部分。
+俱乐部类名校验是这个项目自己的约束，不是上游 API 的一部分。
 
 如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。
