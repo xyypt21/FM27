@@ -54,7 +54,7 @@ if roster.is_empty() {
 }
 ```
 
-俱乐部没有球队时只警告并跳过；所有俱乐部都没有读到球员才返回错误。这样“某个俱乐部数据异常”和“完全没有可读名单”能区分开。
+俱乐部没有球队时跳过；所有俱乐部都没有读到球员才返回错误。这样“某个俱乐部数据异常”和“完全没有可读名单”能区分开。
 
 ## `club_teams`
 
@@ -91,13 +91,12 @@ fn team_players(
     session: &Session,
     team: u64,
     today: Option<FmDate>,
-    warn: &mut dyn FnMut(String),
 ) -> Result<Vec<SquadPlayer>, String>
 ```
 
 1. 用 `PointerList` 读 `team + team.players` 的指针列表；
 2. 每个对象交给 `players::read_player`；
-3. 读不出的对象跳过，原因通过 `warn` 输出；
+3. 读不出的对象跳过；
 4. 组装 `SquadPlayer`。
 
 ### 姓名

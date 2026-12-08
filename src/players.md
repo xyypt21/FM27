@@ -20,11 +20,7 @@ pub(crate) struct Player {
 ## `read_player`
 
 ```rust
-pub(crate) fn read_player(
-    session: &Session,
-    object: u64,
-    warn: &mut dyn FnMut(String),
-) -> Option<Player>
+pub(crate) fn read_player(session: &Session, object: u64) -> Option<Player>
 ```
 
 ### 固定偏移
@@ -46,7 +42,7 @@ let at = |offset: u64| object + p.at(offset, 0);
 ### 必读字段
 
 ```rust
-let uid = ...;                 // 读不出或为 0：放弃
+let uid = ...;                 // 读不出：放弃
 let birth_day/year ...;        // 读不出：放弃
 let current_ability = ...;     // 读不出：放弃
 let potential_ability = ...;   // 读不出：放弃
@@ -80,18 +76,8 @@ last_name: read_name_entry(process, u64_at(p.last_name)),
 
 姓名指针读不出时当作 0，`read_name_entry` 返回 `None`。姓名缺失不应该让整名球员消失，`squad.rs` 会退回 `UID <uid>`。
 
-### `warn`
-
-读取层不打印。每个跳过的对象和字段都把原因交给调用方传入的 `warn`：
-
-```text
-UID 读不出、生日/CA/PA 读不出 → 放弃对象
-```
-
-`squad.rs` 目前把它写到 stderr。保留回调是为了以后能改成日志窗口或随结果返回，而不必在每个字段处改打印方式。
-
 ## 必要性
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：从单个对象按固定偏移定位字段、解释 PA、把异常交给调用方。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：从单个对象按固定偏移定位字段、解释 PA，读不出的对象返回 `None`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。

@@ -28,15 +28,13 @@ pub struct SquadPlayer {
 /// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 第一支球队 → 球队名单。
 pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
     let today = session.game_date();
-    let mut warn = |message: String| eprintln!("warning: {message}");
     let mut roster = Vec::new();
     for club in human_clubs(session)? {
         let teams = club_teams(session, &club)?;
         let Some(&team) = teams.first() else {
-            warn(format!("club {}: it has no teams", club.uid));
             continue;
         };
-        roster.extend(team_players(session, team, today, &mut warn)?);
+        roster.extend(team_players(session, team, today)?);
     }
     if roster.is_empty() {
         return Err("the human manager's first team has no readable players".to_owned());
@@ -77,7 +75,6 @@ fn team_players(
     session: &Session,
     team: u64,
     today: Option<FmDate>,
-    warn: &mut dyn FnMut(String),
 ) -> Result<Vec<SquadPlayer>, String> {
     let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)
         .map_err(|error| error.to_string())?
@@ -89,7 +86,7 @@ fn team_players(
         .map_err(|error| error.to_string())?;
     let mut players = Vec::new();
     for object in objects {
-        let Some(player) = read_player(session, object, warn) else {
+        let Some(player) = read_player(session, object) else {
             continue;
         };
         let name = match (player.first_name, player.last_name) {
