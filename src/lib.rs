@@ -15,7 +15,7 @@ use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
 pub use human::{Club, human_clubs};
-pub use squad::{SquadPlayer, boost_human_team_abilities, human_team_players};
+pub use squad::{SquadPlayer, boost_player_ability, human_team_players};
 
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。
 pub fn connect() -> Result<Session, String> {

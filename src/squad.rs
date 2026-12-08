@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use fmlibre_core::{FmDate, Session};
 
 use crate::human::{Club, human_clubs};
-use crate::players::{read_player, write_current_ability};
+use crate::players::{Player, read_player, read_player_uid, write_current_ability};
 use crate::read_u64;
 use crate::upstream::PointerList;
 
@@ -22,21 +22,24 @@ pub struct SquadPlayer {
     pub potential_ability: i16,
 }
 
+/// 把读到的球员整理成输出行。
+fn squad_player(player: Player) -> SquadPlayer {
+    SquadPlayer {
+        name: format!("{} {}", player.first_name, player.last_name),
+        uid: player.uid,
+        date_of_birth: player.date_of_birth,
+        current_ability: player.current_ability,
+        potential_ability: player.potential_ability,
+    }
+}
+
 /// 人类经理执教俱乐部的所有球队里的所有球员。
 ///
 /// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 每支球队 → 球队名单。
 pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
     let mut roster = Vec::new();
     for object in human_team_objects(session)? {
-        let player = read_player(session, object)?;
-        let name = format!("{} {}", player.first_name, player.last_name);
-        roster.push(SquadPlayer {
-            name,
-            uid: player.uid,
-            date_of_birth: player.date_of_birth,
-            current_ability: player.current_ability,
-            potential_ability: player.potential_ability,
-        });
+        roster.push(squad_player(read_player(session, object)?));
     }
     if roster.is_empty() {
         return Err("the human manager's teams have no readable players".to_owned());
@@ -88,24 +91,78 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     Ok(teams)
 }
 
-/// 把人类经理执教的所有球队球员的 CA 增加 `delta`，返回改动的球员数。
+/// 把 UID 为 `uid` 的人类球队球员的 CA 增加 `delta`，但不超过 PA。
 ///
-/// `session` 必须以读写方式打开，见 [`connect_writable`](crate::connect_writable)。
-pub fn boost_human_team_abilities(session: &Session, delta: i16) -> Result<usize, String> {
+/// 返回改动后的球员。`session` 必须以读写方式打开，见
+/// [`connect_writable`](crate::connect_writable)。
+pub fn boost_player_ability(
+    session: &Session,
+    uid: u32,
+    delta: i16,
+) -> Result<SquadPlayer, String> {
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
-    let mut changed = 0;
-    for object in human_team_objects(session)? {
-        let player = read_player(session, object)?;
-        let ability = i32::from(player.current_ability) + i32::from(delta);
-        let ability = u16::try_from(ability)
-            .map_err(|_| format!("player {}: ability {ability} is out of range", player.uid))?;
-        write_current_ability(session, object, ability)?;
-        changed += 1;
+    let mut object = None;
+    for candidate in human_team_objects(session)? {
+        if read_player_uid(session, candidate)? == uid {
+            object = Some(candidate);
+            break;
+        }
     }
-    if changed == 0 {
-        return Err("the human manager's teams have no readable players".to_owned());
+    let object =
+        object.ok_or_else(|| format!("player {uid}: not found in the human manager's teams"))?;
+
+    let player = read_player(session, object)?;
+    let after = capped_ability(uid, player.current_ability, player.potential_ability, delta)?;
+    if after != player.current_ability {
+        write_current_ability(session, object, after)?;
     }
+
+    let mut changed = squad_player(player);
+    changed.current_ability = after;
     Ok(changed)
+}
+
+/// 计算增加后的 CA：正数不超过 PA，负数不低于 0。
+fn capped_ability(uid: u32, before: u16, potential: i16, delta: i16) -> Result<u16, String> {
+    let potential = i32::from(potential);
+    if potential <= 0 {
+        return Err(format!(
+            "player {uid}: potential ability {potential} is a range, so its ceiling is unknown"
+        ));
+    }
+    let before = i32::from(before);
+    let after = if delta >= 0 {
+        (before + i32::from(delta)).min(potential).max(before)
+    } else {
+        (before + i32::from(delta)).max(0)
+    };
+    Ok(after as u16)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capped_ability;
+
+    #[test]
+    fn increases_without_passing_potential() {
+        assert_eq!(capped_ability(1, 100, 140, 1), Ok(101));
+    }
+
+    #[test]
+    fn stops_at_potential() {
+        assert_eq!(capped_ability(1, 139, 140, 1), Ok(140));
+        assert_eq!(capped_ability(1, 140, 140, 1), Ok(140));
+    }
+
+    #[test]
+    fn never_lowers_a_current_ability_above_potential() {
+        assert_eq!(capped_ability(1, 150, 140, 1), Ok(150));
+    }
+
+    #[test]
+    fn rejects_a_potential_range() {
+        assert!(capped_ability(1, 100, -5, 1).is_err());
+    }
 }

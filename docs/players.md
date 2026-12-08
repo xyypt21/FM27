@@ -17,6 +17,14 @@ pub(crate) struct Player {
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
+## `read_player_uid`
+
+```rust
+pub(crate) fn read_player_uid(session: &Session, object: u64) -> Result<u32, String>
+```
+
+只做类名校验和 UID 读取，给 `boost_player_ability` 在名单里按 UID 找对象用。不读姓名、生日、CA、PA，避免无关字段出错影响查找。
+
 ## `read_player`
 
 ```rust
@@ -34,7 +42,7 @@ const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 fn shift_of(session: &Session, object: u64) -> Result<u64, String>
 ```
 
-`read_player` 和 `write_current_ability` 都先调用 `shift_of`：
+`read_player`、`read_player_uid` 和 `write_current_ability` 都先调用 `shift_of`：
 
 ```rust
 let class = class_of(process, &session.plugin, object)

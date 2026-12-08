@@ -42,6 +42,13 @@ fn shift_of(session: &Session, object: u64) -> Result<u64, String> {
     ))
 }
 
+/// 只读 UID，用于在名单里按 UID 找对象。
+pub(crate) fn read_player_uid(session: &Session, object: u64) -> Result<u32, String> {
+    let p = &session.layout.player;
+    let shift = shift_of(session, object)?;
+    read_u32(&session.process, object + p.at(p.uid, shift))
+}
+
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
 /// 类名不是这两种球员、或任一字段读不出时返回错误。

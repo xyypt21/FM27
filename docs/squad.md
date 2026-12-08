@@ -1,6 +1,6 @@
 # `squad.rs`
 
-从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行；也提供把这些球员的 CA 统一加一。
+从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行；也提供按 UID 把指定球员的 CA 增加，但不超过 PA。
 
 ## `SquadPlayer`
 
@@ -120,28 +120,39 @@ fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 3. 按对象地址检查重复，第二次出现即报错；
 4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `SquadPlayer`。
 
-## `boost_human_team_abilities`
+## `boost_player_ability`
 
 ```rust
-pub fn boost_human_team_abilities(session: &Session, delta: i16) -> Result<usize, String>
+pub fn boost_player_ability(
+    session: &Session,
+    uid: u32,
+    delta: i16,
+) -> Result<SquadPlayer, String>
 ```
 
-遍历路径和 `human_team_players` 相同，但每个对象多一步写回：
+1. 会话必须以读写方式打开，否则直接报错；
+2. 用 `human_team_objects` 拿到全部球员对象，逐个用 `read_player_uid` 找到 UID 匹配的对象；找不到时报错；
+3. 读取这名球员的 CA 和 PA；
+4. 把 CA 增加 `delta`，增加后不超过 PA；如果 CA 本来就已经达到或超过 PA，就保持不变；
+5. 值有变化才写回，返回改动后的 `SquadPlayer`。
 
 ```rust
-if !session.process.can_write() {
-    return Err("the game was opened read-only".to_owned());
+let potential = i32::from(player.potential_ability);
+if potential <= 0 {
+    return Err(format!(
+        "player {uid}: potential ability {potential} is a range, so its ceiling is unknown"
+    ));
 }
-let player = read_player(session, object)?;
-let ability = i32::from(player.current_ability) + i32::from(delta);
-let ability = u16::try_from(ability)?;
-write_current_ability(session, object, ability)?;
+let after = if delta >= 0 {
+    (before + i32::from(delta)).min(potential).max(before)
+} else {
+    (before + i32::from(delta)).max(0)
+} as u16;
 ```
 
-- 会话必须以读写方式打开，否则直接报错；
-- 重复检测在 `human_team_objects` 里完成，遇到同一名球员出现在多支球队名单时直接报错；
-- 读球员、范围检查和写回任何一步失败都会终止，不会跳过；
-- 返回实际改动的球员数，一个都没有时返回错误。
+PA 为负数时表示一个范围，具体上限无法从这里确定。这种情况下函数直接报错，不会写内存，避免猜错上限。
+
+上限计算放在 `capped_ability` 里，覆盖“正常增加”“停在 PA”“CA 已高于 PA 时不降低”“PA 为负数时报错”几个单元测试。
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`。
 
