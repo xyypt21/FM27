@@ -76,9 +76,7 @@ fn watch(config: Config) -> Result<(), String> {
                         println!("save loaded; baseline reset to {}", now.month.label());
                         baseline = Some(now);
                     }
-                    Ok(Step::SameMonth) => {
-                        baseline = Some(now);
-                    }
+                    Ok(Step::SameMonth) => {}
                     Ok(Step::Boost) => match boost(config.delta, config.ages) {
                         Ok(changed) => {
                             println!(
