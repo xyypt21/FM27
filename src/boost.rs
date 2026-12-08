@@ -108,46 +108,25 @@ pub fn boost_human_team_abilities(
 
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
-/// 生日在 `today` 之前时，用当天到生日那天的天数除以这一年的天数；生日还没到时，从上一年生日算起。
+/// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
 fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Option<u32> {
     let years = u32::from(date_of_birth.age_on(today)?);
-    let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
-    let (elapsed_days, year_days) = if birthday_passed {
-        let birthday = FmDate {
-            year: today.year,
-            month: date_of_birth.month,
-            day: date_of_birth.day,
-        };
-        (
-            u32::from(today.day_of_year()) - u32::from(birthday.day_of_year()),
-            days_in_year(today.year),
-        )
-    } else {
-        let last_year = today.year - 1;
-        let birthday = FmDate {
-            year: last_year,
-            month: date_of_birth.month,
-            day: date_of_birth.day,
-        };
-        (
-            days_in_year(last_year) - u32::from(birthday.day_of_year())
-                + u32::from(today.day_of_year()),
-            days_in_year(last_year),
-        )
+    let birthday = FmDate {
+        year: today.year,
+        month: date_of_birth.month,
+        day: date_of_birth.day,
     };
-    Some(years * 10 + elapsed_days * 10 / year_days)
-}
-
-/// 一年的天数，闰年 366。
-fn days_in_year(year: u16) -> u32 {
-    u32::from(
+    let year_days = i32::from(
         FmDate {
-            year,
+            year: today.year,
             month: 12,
             day: 31,
         }
         .day_of_year(),
-    )
+    );
+    let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
+    let elapsed = if days < 0 { days + year_days } else { days };
+    Some(years * 10 + elapsed as u32 * 10 / year_days as u32)
 }
 
 #[cfg(test)]
@@ -177,6 +156,15 @@ mod tests {
         assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 6)), Some(260));
         // 37 天约 0.101 年，截断后是 .1。
         assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 7)), Some(261));
+    }
+
+    #[test]
+    fn uses_the_leap_year_length() {
+        // 闰年年末：365/366 年，截断后是 .9。
+        assert_eq!(
+            age_in_tenths(date(2000, 1, 1), date(2028, 12, 31)),
+            Some(289)
+        );
     }
 
     #[test]
