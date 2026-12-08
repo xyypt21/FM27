@@ -1,6 +1,6 @@
 # `squad.rs`
 
-从人类经理执教的俱乐部出发，读出其所有球队的球员；也提供按年龄给年轻球员增加 CA，并按年龄限制相对 PA 的上限。
+从人类经理执教的俱乐部出发，读出其所有球队的球员。CA 的年龄规则和写回在 [boost.md](boost.md)。
 
 球员字段和公开类型 `Player` 由 [players.md](players.md) 定义，这里只负责把名单里的对象交给 `read_player`。
 
@@ -80,7 +80,7 @@ for &team in &teams {
 ## `human_team_objects`
 
 ```rust
-fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
+pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 ```
 
 1. 遍历每个主控俱乐部的每支球队；
@@ -88,67 +88,7 @@ fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 3. 按对象地址检查重复，第二次出现即报错；
 4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
 
-## `AbilityAges`
-
-```rust
-pub struct AbilityAges {
-    pub growth_age: u16,
-    pub ninety_age: u16,
-    pub eighty_age: u16,
-    pub seventy_age: u16,
-}
-```
-
-`Default` 是 `23 / 21 / 19 / 17`。CA 上限只按年龄分档，百分比固定：
-
-| 年龄 | CA 上限 |
-| --- | --- |
-| 17 岁及以下 | PA 的 70% |
-| 19 岁及以下 | PA 的 80% |
-| 21 岁及以下 | PA 的 90% |
-| 23 岁及以下 | PA |
-| 超过 23 岁 | 不修改 |
-
-四个年龄可以调整，百分比写死。年龄必须满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`，否则 `boost_human_team_abilities` 在扫描前返回错误。
-
-## `boost_human_team_abilities`
-
-```rust
-pub fn boost_human_team_abilities(
-    session: &Session,
-    delta: i16,
-    ages: AbilityAges,
-) -> Result<usize, String>
-```
-
-1. 会话必须以读写方式打开，否则直接报错；
-2. 校验年龄顺序，并读取当前游戏日期；
-3. 用 `human_team_objects` 拿到全部球员对象；
-4. 逐个读取球员，用出生日期和游戏日期算出年龄；超过 `growth_age` 的直接跳过；
-5. 按年龄取 PA 的固定比例作为 CA 上限；
-6. 把 CA 增加 `delta`，不超过上限；CA 本来已经高于上限时保持不变；
-7. 有变化才写回，返回实际改动的球员数。
-
-```rust
-let age = player.date_of_birth.age_on(today).ok_or_else(|| {
-    format!(
-        "player {}: the date of birth is after the in-game date",
-        player.uid
-    )
-})?;
-let Some(ceiling) = ages.ceiling(age, player.potential_ability) else {
-    continue;
-};
-let after = if delta >= 0 {
-    (before + i32::from(delta))
-        .min(i32::from(ceiling))
-        .max(before)
-} else {
-    (before + i32::from(delta)).max(0)
-} as u16;
-```
-
-`fm27-team-ca` 调用它时 `delta` 是 `1`，`ages` 默认是 23/21/19/17，也可以从命令行覆盖。
+`boost.rs` 也通过它拿到要写回的球员对象。
 
 ## 必要性
 
@@ -162,8 +102,8 @@ read_player       每个球员的字段
 
 它自己不定义偏移，不自己探测人员区块，也不扫描总表。保留这一层的理由是：
 
-- “俱乐部 → 球队 → 球员”的顺序和校验集中在一个地方；
-- 输出字段的整理（姓名、出生日期）和 CA 写回只有一份；
+- “俱乐部 → 球队 → 球员”的顺序和重复校验集中在一个地方；
+- `boost.rs` 直接复用 `human_team_objects`，不用再走一遍名单；
 - 以后加“所有球队”“关联 B 队”或 JSON 输出时，不需要改底层读取。
 
 如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 的一部分。

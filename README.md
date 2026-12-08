@@ -15,6 +15,7 @@ tools/
 
 ```text
 docs/lib.md
+docs/boost.md
 docs/human.md
 docs/players.md
 docs/squad.md

@@ -6,6 +6,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
+| [boost.md](boost.md) | 按年龄增加球员 CA、CA/PA 上限与写回 |
 | [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、生日、CA、PA |
 | [squad.md](squad.md) | 俱乐部 → 所有球队 → 球员名单 |
@@ -14,6 +15,7 @@
 ## 模块
 
 ```rust
+mod boost;
 mod human;
 mod players;
 mod squad;
@@ -22,6 +24,7 @@ mod upstream;
 
 | 模块 | 内容 |
 | --- | --- |
+| `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
 | `human` | 训练经理 → 人类俱乐部 |
 | `players` | 球员对象 → 姓名、生日、CA、PA |
 | `squad` | 俱乐部 → 所有球队 → 球员名单 |
@@ -36,20 +39,20 @@ connect / connect_writable
 human_clubs ──► Club
    │
    ▼
-human_team_players / boost_human_team_abilities
-   └─ human_team_objects   检查重复，读球队名单
-        └─ club_teams      ──► PointerList  (upstream)
-read_player ──► class_of + PlayerLayout::at
+human_team_objects ──► club_teams ──► PointerList
+   ├─ human_team_players ──► read_player
+   └─ boost_human_team_abilities ──► read_player + write_current_ability
 ```
 
-`players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
+pub use boost::{AbilityAges, boost_human_team_abilities};
 pub use human::{Club, human_clubs};
 pub use players::Player;
-pub use squad::{AbilityAges, boost_human_team_abilities, human_team_players};
+pub use squad::human_team_players;
 ```
 
 这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
