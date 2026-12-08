@@ -1,8 +1,6 @@
-//! 从一个球员对象地址读取工具需要的字段。
-//!
-//! 先用 RTTI 类名确认对象是 `db::ACTUAL_PLAYER`，再按 layout 的固定偏移读取人员区块
-//! （shift 为 0）：球队名单里是普通球员，不使用为球员兼教练准备的 `0xF8` 偏移。这里
-//! 只负责定位字段和解释 PA，读不出或类名不符的对象返回 `None`，由调用方跳过。
+//! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
+//! `0xF8`。这里只负责定位字段和解释 PA，类名不符或字段读不出的对象返回 `None`，由
+//! 调用方跳过。
 //!
 //! 上游公开的 `read_players` 要先扫完整球员表，`read_player_details` 又要先有
 //! `PlayerSummary`；这两个工具只需要球队名单里的单个对象，所以字段读取留在这里。
@@ -12,39 +10,51 @@ use fmlibre_core::{FmDate, Session, read_name_entry};
 
 use crate::read::{read_u16, read_u32, read_u64};
 
-/// 普通球员对象的类名；球员兼教练使用别的类和 `0xF8` 偏移，这里不支持。
+/// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
+
+/// 球员兼教练的类名，人员区块前面多一块，字段整体偏移 `0xF8`。
+const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 
 /// 名单里读出的球员；只包含这个工具需要的字段。
 #[derive(Debug, Clone)]
 pub(crate) struct Player {
     pub uid: u32,
-    pub first_name: Option<String>,
-    pub last_name: Option<String>,
-    pub date_of_birth: Option<FmDate>,
+    pub first_name: String,
+    pub last_name: String,
+    pub date_of_birth: FmDate,
     pub current_ability: u16,
     pub potential_ability: i16,
 }
 
-/// 把 `object` 当作球员读取：先校验 RTTI 类名，再按固定偏移读取字段。
+/// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 pub(crate) fn read_player(session: &Session, object: u64) -> Option<Player> {
     let (process, p) = (&session.process, &session.layout.player);
+    let class = class_of(process, &session.plugin, object)?;
     let player_class = mangled(PLAYER_CLASS);
-    if class_of(process, &session.plugin, object).as_deref() != Some(player_class.as_str()) {
+    let coach_class = mangled(PLAYER_COACH_CLASS);
+    let shift = if class == player_class {
+        0
+    } else if class == coach_class {
+        0xF8
+    } else {
         return None;
-    }
-    let at = |offset: u64| object + p.at(offset, 0);
+    };
+    let at = |offset: u64| object + p.at(offset, shift);
     let uid = read_u32(process, at(p.uid)).ok()?;
-    let u16_at = |offset: u64| read_u16(process, at(offset)).ok();
-    let u64_at = |offset: u64| read_u64(process, at(offset)).unwrap_or(0);
-    let (birth_day, birth_year) = (u16_at(p.date_of_birth)?, u16_at(p.date_of_birth + 2)?);
-    let current_ability = u16_at(p.current_ability)?;
-    let potential_ability = u16_at(p.potential_ability)?;
+    let first_name = read_name_entry(process, read_u64(process, at(p.first_name)).ok()?)?;
+    let last_name = read_name_entry(process, read_u64(process, at(p.last_name)).ok()?)?;
+    let date_of_birth = FmDate::from_raw(
+        read_u16(process, at(p.date_of_birth)).ok()?,
+        read_u16(process, at(p.date_of_birth + 2)).ok()?,
+    )?;
+    let current_ability = read_u16(process, at(p.current_ability)).ok()?;
+    let potential_ability = read_u16(process, at(p.potential_ability)).ok()?;
     Some(Player {
         uid,
-        first_name: read_name_entry(process, u64_at(p.first_name)),
-        last_name: read_name_entry(process, u64_at(p.last_name)),
-        date_of_birth: FmDate::from_raw(birth_day, birth_year),
+        first_name,
+        last_name,
+        date_of_birth,
         current_ability,
         potential_ability: potential_ability as i16,
     })

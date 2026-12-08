@@ -48,7 +48,7 @@ pub struct ...
 
 另外有三个不属于逻辑的调整：
 
-- 省略了 `players.rs` 不再使用的 `person_shift` / `name_score`。`players.rs` 现在固定用 shift 0，不回退到按姓名探测；以后要处理球员兼教练时再从同一 commit 复制回来。
+- 省略了本仓库不再使用的 `person_shift` / `name_score`。`players.rs` 按 RTTI 类名在 0 和 `0xF8` 之间选偏移，不回退到按姓名探测。
 - 模块顶部加了 `#![allow(dead_code)]`：逐字副本里有些方法本仓库用不到（`read_or_empty`、`begin_address` 等），保留它们是为了让副本完整，不必为了消除警告删掉上游代码。
 - `cargo fmt` 按本仓库默认规则重新折行。上游的 `rustfmt.toml` 宽度不同，所以空白和换行可能与上游 checkout 不完全一致；语义没有变化。
 

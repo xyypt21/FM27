@@ -13,10 +13,10 @@ const MOST_TEAMS: u64 = 16;
 /// 名单里的一名球员，按显示需要整理好的字段。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SquadPlayer {
-    /// 名和姓，都没有时用 `UID <uid>`。
+    /// 名和姓，读取时已确认都能读出。
     pub name: String,
     pub uid: u32,
-    /// 按游戏当前日期算出的整岁年龄；日期缺失时为 `None`。
+    /// 按游戏当前日期算出的整岁年龄；游戏日期读不出时为 `None`。
     pub age: Option<u16>,
     pub current_ability: u16,
     /// 负数表示潜力是一个范围，按补码重新解释。
@@ -89,16 +89,8 @@ fn team_players(
         let Some(player) = read_player(session, object) else {
             continue;
         };
-        let name = match (player.first_name, player.last_name) {
-            (Some(first), Some(last)) => format!("{first} {last}"),
-            (Some(first), None) => first,
-            (None, Some(last)) => last,
-            (None, None) => format!("UID {}", player.uid),
-        };
-        let age = player
-            .date_of_birth
-            .zip(today)
-            .and_then(|(birth, today)| birth.age_on(today));
+        let name = format!("{} {}", player.first_name, player.last_name);
+        let age = today.and_then(|today| player.date_of_birth.age_on(today));
         players.push(SquadPlayer {
             name,
             uid: player.uid,

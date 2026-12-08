@@ -14,8 +14,8 @@ cargo run -p fm27-team-players
 name	uid	age	ca	pa
 ```
 
-- `name`：游戏里的名和姓；都没有时用 `UID <uid>`。
-- `age`：按游戏当前日期算出的整岁年龄；生日缺失时留空。
+- `name`：游戏里的名和姓；姓名字段读不出的球员会被跳过。
+- `age`：按游戏当前日期算出的整岁年龄；游戏日期读不出时留空。
 - `ca`、`pa`：当前能力和潜力。`pa` 为负数时表示潜力是一个范围。
 
 读不到时在 stderr 打出原因并返回非零退出码。
@@ -33,7 +33,7 @@ name	uid	age	ca	pa
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
 
-球员对象先按 RTTI 类名确认是 `db::ACTUAL_PLAYER`，再按 layout 的固定人员区块偏移读取（shift 为 0）。类名不符或字段读不出时跳过；球队名单里是普通球员，不使用球员兼教练的 `0xF8` 偏移。
+球员对象先按 RTTI 类名确认类型，再选 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`。类名不符或字段读不出时跳过；姓名和生日也是必读字段。
 
 ## 限制
 

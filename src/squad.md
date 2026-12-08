@@ -14,8 +14,8 @@ pub struct SquadPlayer {
 }
 ```
 
-- `name`：名和姓用空格连接。两者都没有时退回 `UID <uid>`。
-- `age`：按游戏当前日期算出的整岁；生日或游戏日期缺失时为 `None`。
+- `name`：名和姓用空格连接；两者在读球员时都是必读字段。
+- `age`：按游戏当前日期算出的整岁；游戏日期读不出时为 `None`。生日在读球员时是必读字段。
 - `potential_ability` 为负数时表示潜力是一个范围。
 
 这是给工具用的输出类型，不是内存布局，所以字段顺序和命名按显示需要来。
@@ -44,7 +44,7 @@ human_clubs(session)
 
 ### 人员区块偏移
 
-球员对象按 layout 的固定人员区块偏移读取（shift 为 0），不再按对象 vtable 缓存 `person_shift` 的结果。球队名单里是普通球员，不使用球员兼教练的 `0xF8` 偏移。
+球员对象先按 RTTI 类名确认类型，再按类选择 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`，其他类跳过。具体见 [players.md](players.md)。
 
 ### 空结果
 
@@ -102,26 +102,18 @@ fn team_players(
 ### 姓名
 
 ```rust
-let name = match (player.first_name, player.last_name) {
-    (Some(first), Some(last)) => format!("{first} {last}"),
-    (Some(first), None) => first,
-    (None, Some(last)) => last,
-    (None, None) => format!("UID {}", player.uid),
-};
+let name = format!("{} {}", player.first_name, player.last_name);
 ```
 
-姓名片段由游戏单独保存，可能只有一部分。两种情况都保留能读到的部分；全都没有时仍然给一个可区分的标识，避免输出空行。
+姓名在 `players::read_player` 里已经确认能读出，这里只负责拼接。
 
 ### 年龄
 
 ```rust
-let age = player
-    .date_of_birth
-    .zip(today)
-    .and_then(|(birth, today)| birth.age_on(today));
+let age = today.and_then(|today| player.date_of_birth.age_on(today));
 ```
 
-`FmDate::age_on` 由上游实现，按“生日是否已过”计算整岁，不是简单减年份。生日或游戏日期缺失时保持 `None`，由工具输出为空。
+`FmDate::age_on` 由上游实现，按“生日是否已过”计算整岁，不是简单减年份。游戏日期读不出时保持 `None`，由工具输出为空。
 
 ## 必要性
 

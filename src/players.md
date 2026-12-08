@@ -7,15 +7,15 @@
 ```rust
 pub(crate) struct Player {
     pub uid: u32,
-    pub first_name: Option<String>,
-    pub last_name: Option<String>,
-    pub date_of_birth: Option<FmDate>,
+    pub first_name: String,
+    pub last_name: String,
+    pub date_of_birth: FmDate,
     pub current_ability: u16,
     pub potential_ability: i16,
 }
 ```
 
-只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。
+只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `None`。
 
 ## `read_player`
 
@@ -23,54 +23,67 @@ pub(crate) struct Player {
 pub(crate) fn read_player(session: &Session, object: u64) -> Option<Player>
 ```
 
-### 类名校验
+### 按类名选偏移
 
 ```rust
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
+const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 
-if class_of(process, &session.plugin, object).as_deref() != Some(mangled(PLAYER_CLASS).as_str()) {
+let class = class_of(process, &session.plugin, object)?;
+let shift = if class == mangled(PLAYER_CLASS) {
+    0
+} else if class == mangled(PLAYER_COACH_CLASS) {
+    0xF8
+} else {
     return None;
-}
+};
 ```
 
-先用 RTTI 确认对象是普通球员 `db::ACTUAL_PLAYER`。球队名单里正常都是这个类；指针指到别的对象、或对象不可读时，`class_of` 返回 `None`，直接跳过。类和 layout 一样绑定当前 build，版本变化时要一起核对。
+先用 RTTI 读对象的类名，再按类决定人员区块偏移：
 
-CA 位于人员区块之前，偏移是 `PlayerLayout::current_ability`，不随类或偏移变化；类名校验只是保证这个对象确实可以按球员 layout 读取。UID、姓名、生日等字段也各用 layout 里的固定偏移。
+- `db::ACTUAL_PLAYER`：普通球员，人员区块用 layout 的基础偏移，`shift` 为 0；
+- `db::ACTUAL_PLAYER_AND_NON_PLAYER`：球员兼教练，人员区块前面多一块，`shift` 为 `0xF8`；
+- 其他类：不是这个工具要读的对象，直接返回 `None`。
 
-### 固定偏移
-
-```rust
-let at = |offset: u64| object + p.at(offset, 0);
-```
-
-普通球员的人员区块使用 layout 的基础偏移。上游的 `person_block_shifts` 还包含 `0xF8`，那是球员兼教练的对象；这个工具只接受 `db::ACTUAL_PLAYER`，不支持那类对象，所以不做探测，也不按 vtable 缓存。
+类和 layout 一样绑定当前 build，版本变化时要一起核对。`shift` 来自 layout 的 `person_block_shifts = [0x0, 0xF8]`，不是写死的猜测。
 
 ### `at`
 
 ```rust
-let at = |offset: u64| object + p.at(offset, 0);
+let at = |offset: u64| object + p.at(offset, shift);
 ```
 
-`PlayerLayout::at` 由上游提供，规则是：只有人员区块及之后的字段才加 `shift`，之前的字段不动。统一加偏移会读错 CA/PA 这类位于区块前部的字段。这里 `shift` 固定为 0，等价于直接用 layout 的原始偏移。
+`PlayerLayout::at` 由上游提供，规则是：只有人员区块及之后的字段才加 `shift`，之前的字段不动。
+
+CA 位于人员区块之前，偏移是 `PlayerLayout::current_ability`，所以对普通球员和球员兼教练是同一个位置；统一给所有字段加 `0xF8` 会把 CA/PA 读错。`at` 按字段位置决定是否加偏移，正是为了避免这一点。
 
 ### 必读字段
 
 ```rust
 let uid = ...;                 // 读不出：放弃
-let birth_day/year ...;        // 读不出：放弃
+let first_name = ...;          // 读不出：放弃
+let last_name = ...;           // 读不出：放弃
+let date_of_birth = ...;       // 读不出：放弃
 let current_ability = ...;     // 读不出：放弃
 let potential_ability = ...;   // 读不出：放弃
 ```
 
-这些字段缺失时，这名球员无法可靠地显示，所以返回 `None`。
+姓名：
+
+```rust
+let first_name = read_name_entry(process, read_u64(process, at(p.first_name)).ok()?)?;
+let last_name = read_name_entry(process, read_u64(process, at(p.last_name)).ok()?)?;
+```
+
+姓名指针和姓名条目只要有一层读不出就放弃这名球员，不再退回 `UID <uid>`。
 
 生日：
 
 ```rust
-let date_of_birth = FmDate::from_raw(birth_day, birth_year);
+let date_of_birth = FmDate::from_raw(birth_day, birth_year)?;
 ```
 
-`FmDate::from_raw` 自己返回 `Option`。游戏没设置日期时字段是 `None`，球员仍然保留；字节读不出才放弃。
+`FmDate::from_raw` 返回 `Option`，游戏没设置日期时为 `None`，同样放弃这名球员。
 
 PA：
 
@@ -80,18 +93,8 @@ potential_ability: potential_ability as i16,
 
 PA 是 2 字节。负数表示“潜力是一个范围”，`as i16` 是按补码重新解释，不是数值换算。
 
-### 可选字段
-
-```rust
-let u64_at = |offset: u64| read_u64(process, at(offset)).unwrap_or(0);
-first_name: read_name_entry(process, u64_at(p.first_name)),
-last_name: read_name_entry(process, u64_at(p.last_name)),
-```
-
-姓名指针读不出时当作 0，`read_name_entry` 返回 `None`。姓名缺失不应该让整名球员消失，`squad.rs` 会退回 `UID <uid>`。
-
 ## 必要性
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：用 RTTI 类名确认对象是球员，再按固定偏移定位字段、解释 PA，读不出的对象返回 `None`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、解释 PA，读不出的对象返回 `None`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
