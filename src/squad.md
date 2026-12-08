@@ -62,19 +62,7 @@ if roster.is_empty() {
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
 ```
 
-读俱乐部对象自己的球队列表，并做三项校验：
-
-```rust
-if read_u32(process, club.address + c.uid)? != club.uid { ... }
-```
-
-- 地址处的 UID 必须仍是 `human.rs` 读到的 UID。游戏重载或地址失效后，这里会立刻发现，而不是把别的对象当成俱乐部。
-
-```rust
-if list.len() > MOST_TEAMS { ... }
-```
-
-一个俱乐部通常只有几支球队。超过 `16` 说明列表头可能读错，按错误处理。
+读俱乐部对象自己的球队列表，只保留一项校验：
 
 ```rust
 for &team in &teams {
@@ -82,7 +70,7 @@ for &team in &teams {
 }
 ```
 
-每个球队都必须指回这个俱乐部。这一条比“数量看起来对”更强：即使列表里混入别的指针，也能在读名单之前停下来。
+每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
 
 ## `team_players`
 

@@ -31,7 +31,7 @@ could not read 0x<地址>: <上游错误>
 ```text
 human.rs    俱乐部 UID、训练经理和地址链
 players.rs  UID、生日、CA/PA、姓名指针
-squad.rs    俱乐部 UID 回读、球队的 club 指针
+squad.rs    球队的 club 指针
 ```
 
 `upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不改成这里的函数。

@@ -4,11 +4,8 @@ use fmlibre_core::{FmDate, Session};
 
 use crate::human::{Club, human_clubs};
 use crate::players::read_player;
-use crate::read::{read_u32, read_u64};
+use crate::read::read_u64;
 use crate::upstream::PointerList;
-
-/// 一个俱乐部最多允许的球队数；俱乐部通常只有几支。
-const MOST_TEAMS: u64 = 16;
 
 /// 名单里的一名球员，按显示需要整理好的字段。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,18 +42,11 @@ pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String>
 /// 读取位于 `club` 的俱乐部的球队；每支球队都必须指回该俱乐部。
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
-    let uid = read_u32(process, club.address + c.uid)?;
-    if uid != club.uid {
-        return Err(format!("club {} moved (read {uid})", club.uid));
-    }
     let Some(list) =
         PointerList::read(process, club.address + c.teams).map_err(|error| error.to_string())?
     else {
         return Ok(Vec::new());
     };
-    if list.len() > MOST_TEAMS {
-        return Err(format!("club {} lists {} teams", club.uid, list.len()));
-    }
     let teams = list.elements(process).map_err(|error| error.to_string())?;
     for &team in &teams {
         let owner = read_u64(process, team + t.club)?;
