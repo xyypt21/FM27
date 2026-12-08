@@ -32,7 +32,7 @@ pub struct AbilityAges {
 ```rust
 pub fn boost_human_team_abilities(
     session: &Session,
-    delta: i16,
+    delta: u16,
     ages: AbilityAges,
 ) -> Result<usize, String>
 ```
@@ -42,7 +42,7 @@ pub fn boost_human_team_abilities(
 3. 用 `squad::human_team_objects` 拿到全部球员对象；
 4. 逐个读取球员，调用 `age_in_tenths` 算出年龄（单位十分之一年，截断到一位小数）；年龄不在 10.0 到 100.0 之间时由该函数返回错误；超过 `growth_age` 的直接跳过；
 5. 按年龄取 PA 的固定比例作为 CA 上限；
-6. 把 CA 增加 `delta`，不超过上限；CA 本来已经高于上限时保持不变；
+6. 把 CA 增加 `delta`（正整数），不超过上限；CA 本来已经高于上限时保持不变；
 7. 有变化才写回，返回实际改动的球员数。
 
 ```rust
@@ -51,13 +51,9 @@ let age = age_in_tenths(player.date_of_birth, today)
 let Some(ceiling) = ages.ceiling(age, player.potential_ability) else {
     continue;
 };
-let after = if delta >= 0 {
-    (before + i32::from(delta))
-        .min(i32::from(ceiling))
-        .max(before)
-} else {
-    (before + i32::from(delta)).max(0)
-} as u16;
+let after = (before + i32::from(delta))
+    .min(i32::from(ceiling))
+    .max(before) as u16;
 ```
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`，`ages` 默认是 23/21/19/17，也可以从命令行覆盖。

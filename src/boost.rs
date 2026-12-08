@@ -52,11 +52,11 @@ impl AbilityAges {
 
 /// 把人类经理执教的所有 23 岁及以下球员的 CA 增加 `delta`，按年龄限制不超过 PA 的固定比例。
 ///
-/// `ages` 可以调整各年龄上限，百分比固定。`session` 必须以读写方式打开，见
-/// [`connect_writable`](crate::connect_writable)。返回实际改动的球员数。
+/// `delta` 是正整数。`ages` 可以调整各年龄上限，百分比固定。`session` 必须以读写方式打开，
+/// 见 [`connect_writable`](crate::connect_writable)。返回实际改动的球员数。
 pub fn boost_human_team_abilities(
     session: &Session,
-    delta: i16,
+    delta: u16,
     ages: AbilityAges,
 ) -> Result<usize, String> {
     if !session.process.can_write() {
@@ -76,13 +76,9 @@ pub fn boost_human_team_abilities(
             continue;
         };
         let before = i32::from(player.current_ability);
-        let after = if delta >= 0 {
-            (before + i32::from(delta))
-                .min(i32::from(ceiling))
-                .max(before)
-        } else {
-            (before + i32::from(delta)).max(0)
-        } as u16;
+        let after = (before + i32::from(delta))
+            .min(i32::from(ceiling))
+            .max(before) as u16;
         if after != player.current_ability {
             write_current_ability(session, object, after)?;
             changed += 1;
