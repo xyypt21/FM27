@@ -1,7 +1,6 @@
 //! 从训练经理的列表读取人类经理执教的俱乐部。
 
 use fmlibre_core::{Manager, Session};
-use fmlibre_mem::is_user_pointer;
 
 /// 训练经理最多为多少名人类经理保存记录；超出的列表按异常处理。
 const MOST_MANAGERS: u64 = 64;
@@ -32,18 +31,9 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
     };
 
     let manager = read(session.plugin.base + place.rva)?;
-    if !is_user_pointer(manager) {
-        return Err(format!(
-            "the training manager at {manager:#x} is not a user pointer"
-        ));
-    }
     let begin = read(manager + familiarity.managers)?;
     let end = read(manager + familiarity.managers + 8)?;
-    if !is_user_pointer(begin)
-        || end < begin
-        || !(end - begin).is_multiple_of(8)
-        || end - begin > 8 * MOST_MANAGERS
-    {
+    if end < begin || !(end - begin).is_multiple_of(8) || end - begin > 8 * MOST_MANAGERS {
         return Err(format!(
             "the training manager's keeper list {begin:#x}..{end:#x} is not a list of managers"
         ));
@@ -52,15 +42,7 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let mut clubs: Vec<Club> = Vec::new();
     for at in (begin..end).step_by(8) {
         let keeper = read(at)?;
-        if !is_user_pointer(keeper) {
-            return Err(format!(
-                "the keeper at {at:#x} is not a user pointer ({keeper:#x})"
-            ));
-        }
         let address = read(keeper + familiarity.club)?;
-        if !is_user_pointer(address) {
-            return Err(format!("the keeper at {at:#x} has no club ({address:#x})"));
-        }
         let uid = process
             .read_u32(address + session.layout.club.uid)
             .map_err(|error| format!("could not read the club UID at {address:#x}: {error}"))?;

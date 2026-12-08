@@ -51,16 +51,9 @@ session.layout.familiarity
 
 ```rust
 let manager = read(session.plugin.base + place.rva)?;
-if !is_user_pointer(manager) { ... }
-```
-
-静态位置可能指向空值或错误对象，先检查它是不是用户态指针。
-
-```rust
 let begin = read(manager + familiarity.managers)?;
 let end = read(manager + familiarity.managers + 8)?;
-if !is_user_pointer(begin)
-    || end < begin
+if end < begin
     || !(end - begin).is_multiple_of(8)
     || end - begin > 8 * MOST_MANAGERS
 { ... }
@@ -68,7 +61,6 @@ if !is_user_pointer(begin)
 
 keeper 列表是 `(begin, end)` 两个地址。这里检查：
 
-- `begin` 是用户态指针；
 - `end` 不小于 `begin`；
 - 长度是 8 的倍数（每项一个指针）；
 - 不超过 `MOST_MANAGERS`。
@@ -79,12 +71,10 @@ keeper 列表是 `(begin, end)` 两个地址。这里检查：
 
 ```rust
 let keeper = read(at)?;
-if !is_user_pointer(keeper) { return Err(...); }
 let address = read(keeper + familiarity.club)?;
-if !is_user_pointer(address) { return Err(...); }
 ```
 
-列表已经通过整体校验，正常的主控记录应该指向有效的 keeper 和俱乐部。某一项不是用户态指针时直接返回 `Err`，而不是跳过：跳过会让结果少一个俱乐部却仍然返回成功，调用方无法区分“只有一个主控”和“另一个主控读失败”。严格报错至少能暴露数据与预期不一致。
+列表通过整体校验后，正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让结果少一个俱乐部却仍然返回成功，调用方无法区分“只有一个主控”和“另一个主控读失败”。严格报错至少能暴露数据与预期不一致。
 
 ### UID 与去重
 
@@ -114,6 +104,6 @@ if clubs.is_empty() {
 静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → UID
 ```
 
-`MOST_MANAGERS`、指针检查和 UID 去重是这个项目自己的约束，不是上游 API 的一部分。
+`MOST_MANAGERS` 上限和 UID 去重是这个项目自己的约束，不是上游 API 的一部分。
 
 如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。
