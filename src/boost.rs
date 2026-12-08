@@ -77,6 +77,14 @@ pub fn boost_human_team_abilities(
             ));
         }
         let age = age_in_tenths(player.date_of_birth, today);
+        if !(100..=1000).contains(&age) {
+            return Err(format!(
+                "player {}: age {}.{} is outside 10.0..=100.0",
+                player.uid,
+                age / 10,
+                age % 10
+            ));
+        }
         let Some(ceiling) = ages.ceiling(age, player.potential_ability) else {
             continue;
         };
