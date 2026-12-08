@@ -75,25 +75,26 @@ keeper 列表是 `(begin, end)` 两个地址。这里检查：
 
 最后一条是防御性上限。列表被读错时，不加限制就可能把大段内存当成指针数组。`64` 远超一局游戏的实际主控数。
 
-### 单个 keeper 失败不算整体失败
+### 单个 keeper 失败也整体失败
 
 ```rust
 let keeper = read(at)?;
-if !is_user_pointer(keeper) { continue; }
+if !is_user_pointer(keeper) { return Err(...); }
 let address = read(keeper + familiarity.club)?;
-if !is_user_pointer(address) { continue; }
+if !is_user_pointer(address) { return Err(...); }
 ```
 
-列表里混有失效项时跳过它，继续读后面的。只有列表本身不成立才返回 `Err`，因为那说明训练经理地址或 layout 不对，继续读没有意义。
+列表已经通过整体校验，正常的主控记录应该指向有效的 keeper 和俱乐部。某一项不是用户态指针时直接返回 `Err`，而不是跳过：跳过会让结果少一个俱乐部却仍然返回成功，调用方无法区分“只有一个主控”和“另一个主控读失败”。严格报错至少能暴露数据与预期不一致。
 
 ### UID 与去重
 
 ```rust
 let uid = process.read_u32(address + session.layout.club.uid)?;
-if uid != 0 && !clubs.iter().any(|club| club.uid == uid) { ... }
+if uid == 0 { return Err(...); }
+if !clubs.iter().any(|club| club.uid == uid) { ... }
 ```
 
-UID 为 0 的对象不是可用俱乐部，跳过。同一个俱乐部可能被多个 keeper 指向，按 UID 去重。
+UID 为 0 不能作为俱乐部身份，直接报错。同一个俱乐部可能被多个 keeper 指向，按 UID 去重。
 
 ### 空结果的语义
 

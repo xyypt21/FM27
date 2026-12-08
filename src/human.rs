@@ -53,16 +53,21 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
     for at in (begin..end).step_by(8) {
         let keeper = read(at)?;
         if !is_user_pointer(keeper) {
-            continue;
+            return Err(format!(
+                "the keeper at {at:#x} is not a user pointer ({keeper:#x})"
+            ));
         }
         let address = read(keeper + familiarity.club)?;
         if !is_user_pointer(address) {
-            continue;
+            return Err(format!("the keeper at {at:#x} has no club ({address:#x})"));
         }
         let uid = process
             .read_u32(address + session.layout.club.uid)
             .map_err(|error| format!("could not read the club UID at {address:#x}: {error}"))?;
-        if uid != 0 && !clubs.iter().any(|club| club.uid == uid) {
+        if uid == 0 {
+            return Err(format!("the club at {address:#x} has UID zero"));
+        }
+        if !clubs.iter().any(|club| club.uid == uid) {
             clubs.push(Club { uid, address });
         }
     }
