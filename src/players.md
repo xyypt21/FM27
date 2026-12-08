@@ -85,7 +85,7 @@ last_name: read_name_entry(process, u64_at(p.last_name)),
 读取层不打印。每个跳过的对象和字段都把原因交给调用方传入的 `warn`：
 
 ```text
-UID 为 0 或读不出、生日/CA/PA 读不出 → 放弃对象
+UID 读不出、生日/CA/PA 读不出 → 放弃对象
 ```
 
 `squad.rs` 目前把它写到 stderr。保留回调是为了以后能改成日志窗口或随结果返回，而不必在每个字段处改打印方式。

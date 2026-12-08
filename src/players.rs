@@ -30,11 +30,7 @@ pub(crate) fn read_player(
     let (process, p) = (&session.process, &session.layout.player);
     let at = |offset: u64| object + p.at(offset, 0);
     let uid = match read_u32(process, at(p.uid)) {
-        Ok(uid) if uid != 0 => uid,
-        Ok(_) => {
-            warn(format!("player object {object:#x}: UID is zero"));
-            return None;
-        }
+        Ok(uid) => uid,
         Err(error) => {
             warn(format!(
                 "player object {object:#x}: could not read the UID: {error}"
