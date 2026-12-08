@@ -36,10 +36,10 @@ connect / connect_writable
 human_clubs ──► Club
    │
    ▼
-human_team_players / boost_player_ability
+human_team_players / boost_human_team_abilities
    └─ human_team_objects   检查重复，读球队名单
         └─ club_teams      ──► PointerList  (upstream)
-read_player / read_player_uid ──► class_of + PlayerLayout::at
+read_player ──► class_of + PlayerLayout::at
 ```
 
 `players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream` 只提供上游代码，不包含本仓库的业务组合。
@@ -48,7 +48,7 @@ read_player / read_player_uid ──► class_of + PlayerLayout::at
 
 ```rust
 pub use human::{Club, human_clubs};
-pub use squad::{SquadPlayer, boost_player_ability, human_team_players};
+pub use squad::{AbilityAges, SquadPlayer, boost_human_team_abilities, human_team_players};
 ```
 
 这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。

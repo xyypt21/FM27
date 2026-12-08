@@ -1,6 +1,6 @@
 # `squad.rs`
 
-从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行；也提供按 UID 把指定球员的 CA 增加，但不超过 PA。
+从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行；也提供按年龄给年轻球员增加 CA，并按年龄限制相对 PA 的上限。
 
 ## `SquadPlayer`
 
@@ -119,35 +119,67 @@ fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 3. 按对象地址检查重复，第二次出现即报错；
 4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `SquadPlayer`。
 
-## `boost_player_ability`
+## `AbilityAges`
 
 ```rust
-pub fn boost_player_ability(
+pub struct AbilityAges {
+    pub growth_age: u16,
+    pub ninety_age: u16,
+    pub eighty_age: u16,
+    pub seventy_age: u16,
+}
+```
+
+`Default` 是 `23 / 21 / 19 / 17`。CA 上限只按年龄分档，百分比固定：
+
+| 年龄 | CA 上限 |
+| --- | --- |
+| 17 岁及以下 | PA 的 70% |
+| 19 岁及以下 | PA 的 80% |
+| 21 岁及以下 | PA 的 90% |
+| 23 岁及以下 | PA |
+| 超过 23 岁 | 不修改 |
+
+四个年龄可以调整，百分比写死。年龄必须满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`，否则 `boost_human_team_abilities` 在扫描前返回错误。
+
+## `boost_human_team_abilities`
+
+```rust
+pub fn boost_human_team_abilities(
     session: &Session,
-    uid: u32,
     delta: i16,
-) -> Result<SquadPlayer, String>
+    ages: AbilityAges,
+) -> Result<usize, String>
 ```
 
 1. 会话必须以读写方式打开，否则直接报错；
-2. 用 `human_team_objects` 拿到全部球员对象，逐个用 `read_player_uid` 找到 UID 匹配的对象；找不到时报错；
-3. 读取这名球员的 CA 和 PA，两者都必须在 1 到 200 之间；
-4. 把 CA 增加 `delta`，增加后不超过 PA；如果 CA 本来就已经达到或超过 PA，就保持不变；
-5. 值有变化才写回，返回改动后的 `SquadPlayer`。
+2. 校验年龄顺序，并读取当前游戏日期；
+3. 用 `human_team_objects` 拿到全部球员对象；
+4. 逐个读取球员，用出生日期和游戏日期算出年龄；超过 `growth_age` 的直接跳过；
+5. 按年龄取 PA 的固定比例作为 CA 上限；
+6. 把 CA 增加 `delta`，不超过上限；CA 本来已经高于上限时保持不变；
+7. 有变化才写回，返回实际改动的球员数。
 
 ```rust
+let age = player.date_of_birth.age_on(today).ok_or_else(|| {
+    format!(
+        "player {}: the date of birth is after the in-game date",
+        player.uid
+    )
+})?;
+let Some(ceiling) = ages.ceiling(age, player.potential_ability) else {
+    continue;
+};
 let after = if delta >= 0 {
     (before + i32::from(delta))
-        .min(i32::from(potential))
+        .min(i32::from(ceiling))
         .max(before)
 } else {
     (before + i32::from(delta)).max(0)
 } as u16;
 ```
 
-PA 是 `u16`，直接作为上限使用。正数 delta 不会把 CA 增加到 PA 以上；CA 本来已经高于 PA 时保持原值；负数 delta 时 CA 不低于 0。
-
-`fm27-team-ca` 调用它时 `delta` 是 `1`。
+`fm27-team-ca` 调用它时 `delta` 是 `1`，`ages` 默认是 23/21/19/17，也可以从命令行覆盖。
 
 ## 必要性
 

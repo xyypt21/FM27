@@ -1,12 +1,13 @@
-//! 按 UID 把 FM27 中人类球队的一名球员的 CA 加一，但不超过 PA。
+//! 把 FM27 中人类经理执教的所有 23 岁及以下球员的 CA 加一，按年龄限制不超过 PA 的固定比例。
 //!
-//! 只沿游戏自己的指针在人类经理的球队名单里找对象，再改写当前能力字段；不扫描俱乐部总表或球员总表。
+//! 默认年龄上限是 23/21/19/17，分别对应 100%/90%/80%/70% 的 PA；可以在命令行改这四个年龄。
+//! 只沿游戏自己的指针定位球员对象，不扫描俱乐部总表或球员总表。
 
 #![cfg(windows)]
 
 use std::process::ExitCode;
 
-use fm27_read::{boost_player_ability, connect_writable};
+use fm27_read::{AbilityAges, boost_human_team_abilities, connect_writable, human_team_players};
 
 fn main() -> ExitCode {
     match run() {
@@ -19,30 +20,47 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let uid = player_uid()?;
+    let ages = ability_ages()?;
     let session = connect_writable()?;
-    let player = boost_player_ability(&session, uid, 1)?;
-    let born = format!(
-        "{:04}-{:02}-{:02}",
-        player.date_of_birth.year, player.date_of_birth.month, player.date_of_birth.day
-    );
+    let changed = boost_human_team_abilities(&session, 1, ages)?;
+    eprintln!("updated {changed} players");
+
     println!("name\tuid\tborn\tca\tpa");
-    println!(
-        "{}\t{}\t{}\t{}\t{}",
-        player.name, player.uid, born, player.current_ability, player.potential_ability
-    );
+    for player in human_team_players(&session)? {
+        let born = format!(
+            "{:04}-{:02}-{:02}",
+            player.date_of_birth.year, player.date_of_birth.month, player.date_of_birth.day
+        );
+        println!(
+            "{}\t{}\t{}\t{}\t{}",
+            player.name, player.uid, born, player.current_ability, player.potential_ability
+        );
+    }
     Ok(())
 }
 
-fn player_uid() -> Result<u32, String> {
-    let mut args = std::env::args().skip(1);
-    let uid = args
-        .next()
-        .ok_or("usage: fm27-team-ca <uid>")?
-        .parse()
-        .map_err(|_| "the UID must be a non-negative integer".to_owned())?;
-    if args.next().is_some() {
-        return Err("usage: fm27-team-ca <uid>".to_owned());
+fn ability_ages() -> Result<AbilityAges, String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        return Ok(AbilityAges::default());
     }
-    Ok(uid)
+    if args.len() != 4 {
+        return Err(usage());
+    }
+    let mut values = [0u16; 4];
+    for (value, arg) in values.iter_mut().zip(&args) {
+        *value = arg
+            .parse()
+            .map_err(|_| format!("{arg}: age must be a non-negative integer"))?;
+    }
+    Ok(AbilityAges {
+        growth_age: values[0],
+        ninety_age: values[1],
+        eighty_age: values[2],
+        seventy_age: values[3],
+    })
+}
+
+fn usage() -> String {
+    "usage: fm27-team-ca [growth_age ninety_age eighty_age seventy_age]".to_owned()
 }

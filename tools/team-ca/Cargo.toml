@@ -1,6 +1,6 @@
 [package]
 name = "fm27-team-ca"
-description = "Raise the current ability of one player in the human manager's teams by one, up to their potential"
+description = "Raise the current ability of young players in the human manager's teams, capped by age"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
