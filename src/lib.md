@@ -1,7 +1,6 @@
 # `lib.rs`
 
-根 crate `fm27-read` 的入口。它把游戏连接和对外类型收在一起，`tools/` 下的二进制只依赖
-这个库。
+根 crate `fm27-read` 的入口。它把游戏连接和对外类型收在一起，`tools/` 下的二进制只依赖这个库。
 
 ## 文档索引
 
@@ -42,8 +41,7 @@ human_team_players
    └─ team_players ──► read_player  ──► person_shift (upstream)
 ```
 
-`players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream`
-只提供上游代码，不包含本仓库的业务组合。
+`players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出读取结果，不导出内部结构：
 
@@ -52,13 +50,11 @@ pub use human::{Club, human_clubs};
 pub use squad::{SquadPlayer, human_team_players};
 ```
 
-这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，
-工具的代码不用跟着改。
+这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
 
 ## `#![cfg(windows)]`
 
-整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；在其他平台上这个库
-没有可做的事，所以直接不编译。
+整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；在其他平台上这个库没有可做的事，所以直接不编译。
 
 ## `connect`
 
@@ -92,21 +88,15 @@ pub fn connect_to(pid: u32) -> Result<Session, String> {
 
 两个选择：
 
-- `Process::open_read`：这些工具只读，不需要写权限。用只读句柄能少要一部分权限，也让
-  “不会写内存”成为进程层面的约束。
-- `ArraySource::ProfileFirst`：有可用的 build profile 就按它定位，缺的部分再搜索。
-  `ScanOnly` 会跳过 profile、全部靠扫描，对这一版没有必要。
+- `Process::open_read`：这些工具只读，不需要写权限。用只读句柄能少要一部分权限，也让“不会写内存”成为进程层面的约束。
+- `ArraySource::ProfileFirst`：有可用的 build profile 就按它定位，缺的部分再搜索。`ScanOnly` 会跳过 profile、全部靠扫描，对这一版没有必要。
 
-失败时统一转成 `String`。工具只关心“有没有读到”和“为什么没读到”，用不上上游的
-`SessionError` 分类。
+失败时统一转成 `String`。工具只关心“有没有读到”和“为什么没读到”，用不上上游的 `SessionError` 分类。
 
 ## 必要性
 
-- 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，
-  各工具的代码会逐渐不一致。
-- 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖
-  `fmlibre-core` / `fmlibre-mem`。
+- 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
+- 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖 `fmlibre-core` / `fmlibre-mem`。
 - 这里不做扫描、不做写回、不解析命令行。库只负责“连上并读”。
 
-上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是
-锁死实现。
+上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是锁死实现。

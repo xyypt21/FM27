@@ -1,7 +1,6 @@
 # `upstream.rs`
 
-上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改
-逻辑：函数体、字段、注释都保持上游的样子。
+上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改逻辑：函数体、字段、注释都保持上游的样子。
 
 ```text
 src/upstream.rs
@@ -29,15 +28,11 @@ human.rs     训练经理 → 主控俱乐部
 
 `upstream.rs` 的文件头也记录了同样的来源。升级上游时按这里的 commit 对照。
 
-FM27 的字段偏移还有一个可对照的来源：[barak14/fm-editor](https://github.com/barak14/fm-editor)
-（GPL-3.0-or-later）。它的 FM27 偏移与这里一致，上游的 `layout.toml` 也注明 FM27 字段
-先由它映射。所以两边相同可以作为旁证；但 Game Pass 相关的数据既然经上游转手，就不能
-把它当成完全独立的验证。
+FM27 的字段偏移还有一个可对照的来源：[barak14/fm-editor](https://github.com/barak14/fm-editor)（GPL-3.0-or-later）。它的 FM27 偏移与这里一致，上游的 `layout.toml` 也注明 FM27 字段先由它映射。所以两边相同可以作为旁证；但 Game Pass 相关的数据既然经上游转手，就不能把它当成完全独立的验证。
 
 ## 唯一的改动：公开性
 
-上游把它们标成 `pub(crate)`，`fmlibre-core` 之外看不到。作为下游 crate，无论用什么宏或
-`unsafe` 都绕不过去。所以复制时只把：
+上游把它们标成 `pub(crate)`，`fmlibre-core` 之外看不到。作为下游 crate，无论用什么宏或 `unsafe` 都绕不过去。所以复制时只把：
 
 ```rust
 pub(crate) fn ...
@@ -55,10 +50,8 @@ pub struct ...
 
 另外有两个不属于逻辑的调整：
 
-- 模块顶部加了 `#![allow(dead_code)]`：逐字副本里有些方法本仓库用不到（`read_or_empty`、
-  `begin_address` 等），保留它们是为了让副本完整，不必为了消除警告删掉上游代码。
-- `cargo fmt` 按本仓库默认规则重新折行。上游的 `rustfmt.toml` 宽度不同，所以空白和换行
-  可能与上游 checkout 不完全一致；语义没有变化。
+- 模块顶部加了 `#![allow(dead_code)]`：逐字副本里有些方法本仓库用不到（`read_or_empty`、`begin_address` 等），保留它们是为了让副本完整，不必为了消除警告删掉上游代码。
+- `cargo fmt` 按本仓库默认规则重新折行。上游的 `rustfmt.toml` 宽度不同，所以空白和换行可能与上游 checkout 不完全一致；语义没有变化。
 
 ## 复制了哪些
 
@@ -99,12 +92,9 @@ impl PointerList {
 
 ### `person_shift` / `name_score`
 
-来自上游 `crates/fmlibre-core/src/players.rs`。`person_shift` 在 `person_block_shifts`
-的候选偏移里挑“姓名解码得分最高”的一个；`name_score` 数三个姓名片段里能解码的个数，
-并用 UID 是否为 0 先做排除。两个函数原样保留。
+来自上游 `crates/fmlibre-core/src/players.rs`。`person_shift` 在 `person_block_shifts` 的候选偏移里挑“姓名解码得分最高”的一个；`name_score` 数三个姓名片段里能解码的个数，并用 UID 是否为 0 先做排除。两个函数原样保留。
 
-上游的 `read_players` 也使用同样的缓存方式：人员区块偏移是对象类的属性，所以按 vtable
-只探测一次。`players.rs` 沿用这一点。
+上游的 `read_players` 也使用同样的缓存方式：人员区块偏移是对象类的属性，所以按 vtable 只探测一次。`players.rs` 沿用这一点。
 
 ## 为什么不直接依赖上游
 
@@ -116,8 +106,7 @@ impl PointerList {
 3. vendor / patch 上游源码（仓库变大，升级要手动合并）
 ```
 
-选 1 是因为需要的代码量很小，而且复制后仍然只依赖上游公开的 layout、文本读取和错误类型。
-如果以后上游公开了这些函数，直接删除 `upstream.rs` 里对应的部分并改 `use` 即可。
+选 1 是因为需要的代码量很小，而且复制后仍然只依赖上游公开的 layout、文本读取和错误类型。如果以后上游公开了这些函数，直接删除 `upstream.rs` 里对应的部分并改 `use` 即可。
 
 ## 维护检查
 
@@ -142,8 +131,7 @@ rg -n "pub\(crate\) fn (person_shift|name_score)" "$checkout\players.rs"
 %USERPROFILE%\.cargo\git\checkouts\fmlibreeditor-*\<rev>\
 ```
 
-如果设置了 `CARGO_HOME`，从实际值出发，例如本机是
-`D:\scoop\persist\rustup\.cargo\git\checkouts\...`。
+如果设置了 `CARGO_HOME`，从实际值出发，例如本机是 `D:\scoop\persist\rustup\.cargo\git\checkouts\...`。
 
 ### 上游变化怎么处理
 

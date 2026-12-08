@@ -33,8 +33,7 @@ name	uid	age	ca	pa
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
 
-球员的人员区块偏移由 `players::read_player` 决定：它用 `upstream::person_shift` 在候选
-偏移里按姓名解码得分挑一个，和上游一致，不写死偏移。
+球员的人员区块偏移由 `players::read_player` 决定：它用 `upstream::person_shift` 在候选偏移里按姓名解码得分挑一个，和上游一致，不写死偏移。
 
 ## 限制
 
