@@ -12,30 +12,31 @@ cargo run -p fm27-month-ca
 
 ```text
 watching from 2026-07
-2026-08: month advanced by 1; updated 53 players
+2026-08: month advanced by 1; added up to 1 CA to 53 players
 save loaded; baseline reset to 2026-06
 ```
 
 ## 参数
 
 ```text
-fm27-month-ca [growth_age ninety_age eighty_age seventy_age]
+fm27-month-ca [--delta ca_per_month] [growth_age ninety_age eighty_age seventy_age]
 ```
 
 - 轮询间隔固定为 10 秒，不能改；
+- `--delta`：每推进一个月的 CA 增量，默认 `1`，必须是大于 0 的整数；也支持 `--delta=2` 写法；
 - 四个年龄：默认 `23 21 19 17`，含义和 `fm27-team-ca` 相同。
 
 示例：
 
 ```text
-cargo run -p fm27-month-ca -- 24 22 20 18
+cargo run -p fm27-month-ca -- --delta 2 24 22 20 18
 ```
 
 ## 月份规则
 
 - 第一次成功读到日期时，只记录当前月份，不修改球员；
-- 月份向前推进时，调用 `boost_human_team_abilities`，增量为推进的月份数；
-- 例如从 `2026-07` 直接到 `2026-09`，会按 `delta = 2` 加一次，效果等同逐月各加一次；
+- 月份向前推进时，调用 `boost_human_team_abilities`，增量为“推进的月份数 × `delta`”；
+- 例如从 `2026-07` 直接到 `2026-09`，`delta = 1` 时按 `2` 加一次，`delta = 2` 时按 `4` 加一次；
 - 月份没变时什么也不做；
 - CA 仍然受年龄档位和 PA 比例限制，已经到上限的球员不会被调低。
 

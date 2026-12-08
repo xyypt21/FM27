@@ -1,6 +1,6 @@
 //! 持续监视 FM27 的游戏日期，每次月份推进时给人类球队的年轻球员增加 CA。
 //!
-//! 同时检测读档和游戏重启：重新读档或换了一个游戏进程时只重置月份基线，不补加 CA。
+//! 同时检测读档：存档计数变化时只重置月份基线，不补加 CA。
 //! 只沿游戏自己的指针读取，不扫描俱乐部总表或球员总表。
 
 #![cfg(windows)]
@@ -61,7 +61,7 @@ enum Step {
     Boost { months: i64 },
 }
 
-fn watch(ages: AbilityAges) -> Result<(), String> {
+fn watch(config: Config) -> Result<(), String> {
     let mut baseline: Option<Observation> = None;
 
     loop {
@@ -79,16 +79,19 @@ fn watch(ages: AbilityAges) -> Result<(), String> {
                     Step::SameMonth => {
                         baseline = Some(now);
                     }
-                    Step::Boost { months } => match boost(delta(months), ages) {
-                        Ok(changed) => {
-                            println!(
-                                "{}: month advanced by {months}; updated {changed} players",
-                                now.month.label()
-                            );
-                            baseline = Some(now);
+                    Step::Boost { months } => {
+                        let delta = total_delta(months, config.delta);
+                        match boost(delta, config.ages) {
+                            Ok(changed) => {
+                                println!(
+                                    "{}: month advanced by {months}; added up to {delta} CA to {changed} players",
+                                    now.month.label()
+                                );
+                                baseline = Some(now);
+                            }
+                            Err(error) => eprintln!("{}: {error}", now.month.label()),
                         }
-                        Err(error) => eprintln!("{}: {error}", now.month.label()),
-                    },
+                    }
                 },
             },
             Err(error) => eprintln!("{error}"),
@@ -133,13 +136,45 @@ fn save_loaded(previous: Option<u64>, current: Option<u64>) -> bool {
     matches!((previous, current), (Some(before), Some(now)) if now != before)
 }
 
-fn delta(months: i64) -> u16 {
-    u16::try_from(months).unwrap_or(u16::MAX)
+fn total_delta(months: i64, per_month: u16) -> u16 {
+    let months = u16::try_from(months).unwrap_or(u16::MAX);
+    u16::try_from(u32::from(months) * u32::from(per_month)).unwrap_or(u16::MAX)
 }
 
-fn config() -> Result<AbilityAges, String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    ability_ages(&args)
+struct Config {
+    /// 每个月的 CA 增量。
+    delta: u16,
+    ages: AbilityAges,
+}
+
+fn config() -> Result<Config, String> {
+    let mut delta = 1;
+    let mut ages = Vec::new();
+    let mut args = std::env::args().skip(1);
+
+    while let Some(arg) = args.next() {
+        if let Some(value) = arg.strip_prefix("--delta=") {
+            delta = parse_delta(value)?;
+        } else if arg == "--delta" {
+            let value = args.next().ok_or("--delta needs a positive integer")?;
+            delta = parse_delta(&value)?;
+        } else {
+            ages.push(arg);
+        }
+    }
+
+    Ok(Config {
+        delta,
+        ages: ability_ages(&ages)?,
+    })
+}
+
+fn parse_delta(value: &str) -> Result<u16, String> {
+    match value.parse::<u16>() {
+        Ok(0) => Err("delta must be greater than 0".to_owned()),
+        Ok(delta) => Ok(delta),
+        Err(_) => Err(format!("{value}: delta must be a positive integer")),
+    }
 }
 
 fn ability_ages(args: &[String]) -> Result<AbilityAges, String> {
@@ -169,14 +204,14 @@ fn ability_ages(args: &[String]) -> Result<AbilityAges, String> {
 }
 
 fn usage() -> String {
-    "usage: fm27-month-ca [growth_age ninety_age eighty_age seventy_age]\n\
-     defaults: ages 23 21 19 17; the game is checked every 10 seconds"
+    "usage: fm27-month-ca [--delta ca_per_month] [growth_age ninety_age eighty_age seventy_age]\n\
+     defaults: delta 1, ages 23 21 19 17; the game is checked every 10 seconds"
         .to_owned()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Month, Observation, Step, step};
+    use super::{Month, Observation, Step, parse_delta, step, total_delta};
 
     fn observation(year: u16, month: u8, loads: Option<u64>) -> Observation {
         Observation {
@@ -224,5 +259,20 @@ mod tests {
         let previous = observation(2026, 7, Some(3));
         let current = observation(2026, 7, Some(3));
         assert_eq!(step(&previous, &current), Step::SameMonth);
+    }
+
+    #[test]
+    fn the_delta_scales_with_the_month_gap() {
+        assert_eq!(total_delta(1, 2), 2);
+        assert_eq!(total_delta(3, 5), 15);
+        assert_eq!(total_delta(i64::MAX, u16::MAX), u16::MAX);
+    }
+
+    #[test]
+    fn the_delta_must_be_positive() {
+        assert_eq!(parse_delta("3"), Ok(3));
+        assert!(parse_delta("0").is_err());
+        assert!(parse_delta("-1").is_err());
+        assert!(parse_delta("abc").is_err());
     }
 }
