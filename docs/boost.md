@@ -17,11 +17,13 @@ pub struct AbilityAges {
 
 | 年龄 | CA 上限 |
 | --- | --- |
-| 17 岁及以下 | PA 的 70% |
-| 19 岁及以下 | PA 的 80% |
-| 21 岁及以下 | PA 的 90% |
-| 23 岁及以下 | PA |
-| 超过 23 岁 | 不修改 |
+| 17.0 岁及以下 | PA 的 70% |
+| 19.0 岁及以下 | PA 的 80% |
+| 21.0 岁及以下 | PA 的 90% |
+| 23.0 岁及以下 | PA |
+| 超过 23.0 岁 | 不修改 |
+
+年龄先按出生日期和游戏日期算到一位小数，再和四个整岁上限比较。例如 21.4 岁已经超过 21.0，不再按 90% 处理，而是进入 23 岁档；23.1 岁直接跳过。
 
 四个年龄可以调整，百分比写死。年龄必须满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`，否则 `boost_human_team_abilities` 在扫描前返回错误。
 
@@ -38,13 +40,13 @@ pub fn boost_human_team_abilities(
 1. 会话必须以读写方式打开，否则直接报错；
 2. 校验年龄顺序，并读取当前游戏日期；
 3. 用 `squad::human_team_objects` 拿到全部球员对象；
-4. 逐个读取球员，用出生日期和游戏日期算出年龄；超过 `growth_age` 的直接跳过；
+4. 逐个读取球员，用出生日期和游戏日期算出年龄（单位十分之一年，四舍五入到一位小数）；超过 `growth_age` 的直接跳过；
 5. 按年龄取 PA 的固定比例作为 CA 上限；
 6. 把 CA 增加 `delta`，不超过上限；CA 本来已经高于上限时保持不变；
 7. 有变化才写回，返回实际改动的球员数。
 
 ```rust
-let age = player.date_of_birth.age_on(today).ok_or_else(|| {
+let age = age_in_tenths(player.date_of_birth, today).ok_or_else(|| {
     format!(
         "player {}: the date of birth is after the in-game date",
         player.uid
@@ -63,6 +65,14 @@ let after = if delta >= 0 {
 ```
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`，`ages` 默认是 23/21/19/17，也可以从命令行覆盖。
+
+## `age_in_tenths`
+
+```rust
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Option<u32>
+```
+
+年龄以十分之一年为单位，四舍五入到一位小数。用已满整岁加上“生日到当天”的天数占这一年天数的比例；生日还没到时，从上一年生日算起。`today` 早于出生日期时返回 `None`。
 
 ## 必要性
 

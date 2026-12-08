@@ -1,6 +1,6 @@
 //! 按年龄给人类经理执教球队的年轻球员增加 CA。
 
-use fmlibre_core::Session;
+use fmlibre_core::{FmDate, Session};
 
 use crate::players::{read_player, write_current_ability};
 use crate::squad::human_team_objects;
@@ -30,15 +30,15 @@ impl Default for AbilityAges {
 }
 
 impl AbilityAges {
-    /// 返回这个年龄的 CA 上限；超过 `growth_age` 返回 `None`。
-    fn ceiling(self, age: u16, potential: u16) -> Option<u16> {
-        let percent = if age <= self.seventy_age {
+    /// 返回这个年龄的 CA 上限；`age` 是十分之一年，超过 `growth_age` 返回 `None`。
+    fn ceiling(self, age: u32, potential: u16) -> Option<u16> {
+        let percent = if age <= u32::from(self.seventy_age) * 10 {
             70
-        } else if age <= self.eighty_age {
+        } else if age <= u32::from(self.eighty_age) * 10 {
             80
-        } else if age <= self.ninety_age {
+        } else if age <= u32::from(self.ninety_age) * 10 {
             90
-        } else if age <= self.growth_age {
+        } else if age <= u32::from(self.growth_age) * 10 {
             100
         } else {
             return None;
@@ -81,7 +81,7 @@ pub fn boost_human_team_abilities(
     let mut changed = 0;
     for object in human_team_objects(session)? {
         let player = read_player(session, object)?;
-        let age = player.date_of_birth.age_on(today).ok_or_else(|| {
+        let age = age_in_tenths(player.date_of_birth, today).ok_or_else(|| {
             format!(
                 "player {}: the date of birth is after the in-game date",
                 player.uid
@@ -104,4 +104,95 @@ pub fn boost_human_team_abilities(
         }
     }
     Ok(changed)
+}
+
+/// 从出生日期到 `today` 的年龄，单位是十分之一年，四舍五入到一位小数。
+///
+/// 生日在 `today` 之前时，用当天到生日那天的天数除以这一年的天数；生日还没到时，从上一年生日算起。
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Option<u32> {
+    let years = u32::from(date_of_birth.age_on(today)?);
+    let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
+    let (elapsed_days, year_days) = if birthday_passed {
+        let birthday = FmDate {
+            year: today.year,
+            month: date_of_birth.month,
+            day: date_of_birth.day,
+        };
+        (
+            u32::from(today.day_of_year()) - u32::from(birthday.day_of_year()),
+            days_in_year(today.year),
+        )
+    } else {
+        let last_year = today.year - 1;
+        let birthday = FmDate {
+            year: last_year,
+            month: date_of_birth.month,
+            day: date_of_birth.day,
+        };
+        (
+            days_in_year(last_year) - u32::from(birthday.day_of_year())
+                + u32::from(today.day_of_year()),
+            days_in_year(last_year),
+        )
+    };
+    Some(years * 10 + (elapsed_days * 10 + year_days / 2) / year_days)
+}
+
+/// 一年的天数，闰年 366。
+fn days_in_year(year: u16) -> u32 {
+    u32::from(
+        FmDate {
+            year,
+            month: 12,
+            day: 31,
+        }
+        .day_of_year(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AbilityAges, age_in_tenths};
+    use fmlibre_core::FmDate;
+
+    fn date(year: u16, month: u8, day: u8) -> FmDate {
+        FmDate { year, month, day }
+    }
+
+    #[test]
+    fn counts_fractional_years_to_one_decimal() {
+        let today = date(2026, 7, 13);
+        assert_eq!(age_in_tenths(date(2003, 7, 13), today), Some(230));
+        assert_eq!(age_in_tenths(date(2003, 1, 13), today), Some(235));
+        assert_eq!(age_in_tenths(date(2003, 7, 14), today), Some(230));
+    }
+
+    #[test]
+    fn rounds_to_the_nearest_tenth() {
+        let today = date(2026, 1, 2);
+        // 一天是 1/365 年，约 0.003 年，四舍五入后仍是 .0。
+        assert_eq!(age_in_tenths(date(2000, 1, 1), today), Some(260));
+        // 18 天约 0.049 年仍是 .0；19 天约 0.052 年进位到 .1。
+        assert_eq!(
+            age_in_tenths(date(2000, 1, 1), date(2026, 1, 19)),
+            Some(260)
+        );
+        assert_eq!(
+            age_in_tenths(date(2000, 1, 1), date(2026, 1, 20)),
+            Some(261)
+        );
+    }
+
+    #[test]
+    fn uses_age_tiers_on_the_decimal_age() {
+        let ages = AbilityAges::default();
+        assert_eq!(ages.ceiling(170, 100), Some(70));
+        assert_eq!(ages.ceiling(171, 100), Some(80));
+        assert_eq!(ages.ceiling(190, 100), Some(80));
+        assert_eq!(ages.ceiling(191, 100), Some(90));
+        assert_eq!(ages.ceiling(210, 100), Some(90));
+        assert_eq!(ages.ceiling(211, 100), Some(100));
+        assert_eq!(ages.ceiling(230, 100), Some(100));
+        assert_eq!(ages.ceiling(231, 100), None);
+    }
 }
