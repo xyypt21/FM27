@@ -1,6 +1,6 @@
 # `players.rs`
 
-把一个球员对象地址变成工具需要的字段：UID、姓名片段、生日、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](upstream.rs)。
+把一个球员对象地址变成工具需要的字段：UID、姓名片段、生日、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../src/upstream.rs)。
 
 ## `Player`
 
