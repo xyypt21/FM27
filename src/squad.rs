@@ -2,24 +2,12 @@
 
 use std::collections::HashSet;
 
-use fmlibre_core::{FmDate, Session};
+use fmlibre_core::Session;
 
 use crate::human::{Club, human_clubs};
 use crate::players::{Player, read_player, write_current_ability};
 use crate::read_u64;
 use crate::upstream::PointerList;
-
-/// 名单里的一名球员，按显示需要整理好的字段。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SquadPlayer {
-    /// 名和姓，读取时已确认都能读出。
-    pub name: String,
-    pub uid: u32,
-    /// 出生日期。
-    pub date_of_birth: FmDate,
-    pub current_ability: u16,
-    pub potential_ability: u16,
-}
 
 /// 年龄上限；百分比固定，超过 `growth_age` 的球员不改。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,24 +65,13 @@ impl AbilityAges {
     }
 }
 
-/// 把读到的球员整理成输出行。
-fn squad_player(player: Player) -> SquadPlayer {
-    SquadPlayer {
-        name: format!("{} {}", player.first_name, player.last_name),
-        uid: player.uid,
-        date_of_birth: player.date_of_birth,
-        current_ability: player.current_ability,
-        potential_ability: player.potential_ability,
-    }
-}
-
 /// 人类经理执教俱乐部的所有球队里的所有球员。
 ///
 /// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 每支球队 → 球队名单。
-pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
+pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
     for object in human_team_objects(session)? {
-        roster.push(squad_player(read_player(session, object)?));
+        roster.push(read_player(session, object)?);
     }
     if roster.is_empty() {
         return Err("the human manager's teams have no readable players".to_owned());

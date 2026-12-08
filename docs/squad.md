@@ -1,28 +1,13 @@
 # `squad.rs`
 
-从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行；也提供按年龄给年轻球员增加 CA，并按年龄限制相对 PA 的上限。
+从人类经理执教的俱乐部出发，读出其所有球队的球员；也提供按年龄给年轻球员增加 CA，并按年龄限制相对 PA 的上限。
 
-## `SquadPlayer`
-
-```rust
-pub struct SquadPlayer {
-    pub name: String,
-    pub uid: u32,
-    pub date_of_birth: FmDate,
-    pub current_ability: u16,
-    pub potential_ability: u16,
-}
-```
-
-- `name`：名和姓用空格连接；两者在读球员时都是必读字段。
-- `date_of_birth`：出生日期；在读球员时是必读字段。
-
-这是给工具用的输出类型，不是内存布局，所以字段顺序和命名按显示需要来。
+球员字段和公开类型 `Player` 由 [players.md](players.md) 定义，这里只负责把名单里的对象交给 `read_player`。
 
 ## `human_team_players`
 
 ```rust
-pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String>
+pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 ```
 
 流程：
@@ -92,22 +77,6 @@ for &team in &teams {
 
 每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
 
-### 姓名
-
-```rust
-let name = format!("{} {}", player.first_name, player.last_name);
-```
-
-姓名在 `players::read_player` 里已经确认能读出，这里只负责拼接。
-
-### 出生日期
-
-```rust
-date_of_birth: player.date_of_birth,
-```
-
-生日在 `players::read_player` 里已经确认能读出，这里原样传给 `SquadPlayer`，不再计算年龄。日期格式化由工具负责，`FmDate` 本身只保存年、月、日。
-
 ## `human_team_objects`
 
 ```rust
@@ -117,7 +86,7 @@ fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 1. 遍历每个主控俱乐部的每支球队；
 2. 直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
 3. 按对象地址检查重复，第二次出现即报错；
-4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `SquadPlayer`。
+4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
 
 ## `AbilityAges`
 

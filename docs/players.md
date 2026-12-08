@@ -1,14 +1,13 @@
 # `players.rs`
 
-把一个球员对象地址变成工具需要的字段：UID、姓名片段、生日、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../src/upstream.rs)。
+把一个球员对象地址变成工具需要的字段：UID、姓名、生日、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../src/upstream.rs)。
 
 ## `Player`
 
 ```rust
-pub(crate) struct Player {
+pub struct Player {
+    pub name: String,
     pub uid: u32,
-    pub first_name: String,
-    pub last_name: String,
     pub date_of_birth: FmDate,
     pub current_ability: u16,
     pub potential_ability: u16,
@@ -16,6 +15,8 @@ pub(crate) struct Player {
 ```
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
+
+`Player` 同时是库对外的球员类型，`squad` 直接返回它，不再另建一套字段相同的输出结构。
 
 ## `read_player`
 
@@ -105,6 +106,8 @@ let last_name = read_name_entry(process, read_u64(process, at(p.last_name))?)
 ```
 
 指针读取失败时直接沿用 `read_u64` 的地址错误；`read_name_entry` 返回 `None` 才补一条读不出名字的错误。
+
+两个名字读完后，在返回 `Player` 时用空格连接成 `name`。
 
 生日：
 

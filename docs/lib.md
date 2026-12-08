@@ -48,7 +48,8 @@ read_player ──► class_of + PlayerLayout::at
 
 ```rust
 pub use human::{Club, human_clubs};
-pub use squad::{AbilityAges, SquadPlayer, boost_human_team_abilities, human_team_players};
+pub use players::Player;
+pub use squad::{AbilityAges, boost_human_team_abilities, human_team_players};
 ```
 
 这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。

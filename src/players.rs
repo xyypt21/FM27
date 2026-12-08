@@ -15,12 +15,12 @@ const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
 /// 球员兼教练的类名，人员区块前面多一块，字段整体偏移 `0xF8`。
 const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 
-/// 名单里读出的球员；只包含这个工具需要的字段。
+/// 名单里读出的球员；只包含这个工具需要的字段，可以直接显示。
 #[derive(Debug, Clone)]
-pub(crate) struct Player {
+pub struct Player {
+    /// 名和姓用空格连接。
+    pub name: String,
     pub uid: u32,
-    pub first_name: String,
-    pub last_name: String,
     pub date_of_birth: FmDate,
     pub current_ability: u16,
     pub potential_ability: u16,
@@ -72,9 +72,8 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
         ));
     }
     Ok(Player {
+        name: format!("{first_name} {last_name}"),
         uid,
-        first_name,
-        last_name,
         date_of_birth,
         current_ability,
         potential_ability,
