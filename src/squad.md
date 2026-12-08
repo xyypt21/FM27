@@ -1,6 +1,6 @@
 # `squad.rs`
 
-从人类经理执教的俱乐部出发，读出其第一支球队的球员，整理成可以直接显示的行。
+从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行。
 
 ## `SquadPlayer`
 
@@ -32,29 +32,29 @@ pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String>
 human_clubs(session)
   → 每个主控俱乐部
   → club_teams
-  → teams.first()      第一支球队
+  → 每支球队
   → team_players
 ```
 
-### 为什么取第一支球队
+### 所有球队与去重
 
-上游对俱乐部 `teams` 列表的说明是“从高级队开始”。工具要的是“控制的队伍”，所以取 `teams.first()`。
+上游对俱乐部 `teams` 列表的说明是“从高级队开始”。工具要的是人类经理控制的所有球队，所以遍历全部 `teams`，包括预备队、青年队和关联 B 队。
 
-预备队、青年队和关联 B 队不在这个函数里。它们也在俱乐部下面，但属于另外的球队列表项；如果以后要把它们一起列出，改这里遍历全部 `teams`，再按 UID 去重即可。
+同一名球员可能同时出现在多支球队的名单里，输出前按 UID 去重，保留第一次出现的顺序。
 
 ### 人员区块偏移
 
-球员对象先按 RTTI 类名确认类型，再按类选择 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`，其他类跳过。具体见 [players.md](players.md)。
+球员对象先按 RTTI 类名确认类型，再按类选择 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`，其他类报错。具体见 [players.md](players.md)。
 
 ### 空结果
 
 ```rust
 if roster.is_empty() {
-    return Err("the human manager's first team has no readable players".to_owned());
+    return Err("the human manager's teams have no readable players".to_owned());
 }
 ```
 
-俱乐部没有球队时跳过；所有俱乐部都没有读到球员才返回错误。这样“某个俱乐部数据异常”和“完全没有可读名单”能区分开。
+俱乐部没有球队时跳过；所有俱乐部、所有球队都没有读到球员才返回错误。这样“某个俱乐部数据异常”和“完全没有可读名单”能区分开。
 
 ## `club_teams`
 

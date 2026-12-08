@@ -9,7 +9,7 @@
 | [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、生日、CA、PA |
 | [read.md](read.md) | 固定宽度整数读取与统一错误文本 |
-| [squad.md](squad.md) | 俱乐部 → 第一支球队 → 球员名单 |
+| [squad.md](squad.md) | 俱乐部 → 所有球队 → 球员名单 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
 ## 模块
@@ -27,7 +27,7 @@ mod upstream;
 | `human` | 训练经理 → 人类俱乐部 |
 | `players` | 球员对象 → 姓名、生日、CA、PA |
 | `read` | 读取 2、4、8 字节整数，错误统一为文本 |
-| `squad` | 俱乐部 → 第一支球队 → 球员名单 |
+| `squad` | 俱乐部 → 所有球队 → 球员名单 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 调用关系是单向的：

@@ -1,6 +1,6 @@
 # fm27-team-players
 
-列出 Football Manager 27 中人类经理执教球队的所有球员。
+列出 Football Manager 27 中人类经理执教俱乐部的所有球队里的所有球员。
 
 在仓库根目录运行：
 
@@ -14,7 +14,7 @@ cargo run -p fm27-team-players
 name	uid	age	ca	pa
 ```
 
-- `name`：游戏里的名和姓；姓名字段读不出的球员会被跳过。
+- `name`：游戏里的名和姓；姓名读不出时整次读取报错。
 - `age`：按游戏当前日期算出的整岁年龄；游戏日期读不出时整次读取报错。
 - `ca`、`pa`：当前能力和潜力。`pa` 为负数时表示潜力是一个范围。
 
@@ -28,10 +28,12 @@ name	uid	age	ca	pa
 训练经理（TRAINING_MANAGER）
   → keeper 列表里的俱乐部
   → 俱乐部 + club.teams 的球队列表
-  → 第一支球队（高级队）
+  → 每支球队
   → 球队 + team.players 的球员指针列表
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
+
+同一名球员出现在多支球队时按 UID 只输出一次。
 
 球员对象先按 RTTI 类名确认类型，再选 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`。类名不对或任一字段读不出时报错并返回非零退出码。
 

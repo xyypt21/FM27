@@ -1,5 +1,7 @@
 //! 从俱乐部自己的球队列表和球队名单读取球员。
 
+use std::collections::HashSet;
+
 use fmlibre_core::{FmDate, Session};
 
 use crate::human::{Club, human_clubs};
@@ -23,23 +25,26 @@ pub struct SquadPlayer {
     pub potential_ability: i16,
 }
 
-/// 人类经理执教俱乐部的第一支球队（高级队）里的所有球员。
+/// 人类经理执教俱乐部的所有球队里的所有球员，按 UID 去重。
 ///
-/// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 第一支球队 → 球队名单。
+/// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 每支球队 → 球队名单。
 pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
     let today = session
         .game_date()
         .ok_or_else(|| "could not read the game date".to_owned())?;
     let mut roster = Vec::new();
+    let mut seen = HashSet::new();
     for club in human_clubs(session)? {
-        let teams = club_teams(session, &club)?;
-        let Some(&team) = teams.first() else {
-            continue;
-        };
-        roster.extend(team_players(session, team, today)?);
+        for team in club_teams(session, &club)? {
+            for player in team_players(session, team, today)? {
+                if seen.insert(player.uid) {
+                    roster.push(player);
+                }
+            }
+        }
     }
     if roster.is_empty() {
-        return Err("the human manager's first team has no readable players".to_owned());
+        return Err("the human manager's teams have no readable players".to_owned());
     }
     Ok(roster)
 }
