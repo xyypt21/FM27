@@ -29,6 +29,11 @@ human.rs     训练经理 → 主控俱乐部
 
 `upstream.rs` 的文件头也记录了同样的来源。升级上游时按这里的 commit 对照。
 
+FM27 的字段偏移还有一个可对照的来源：[barak14/fm-editor](https://github.com/barak14/fm-editor)
+（GPL-3.0-or-later）。它的 FM27 偏移与这里一致，上游的 `layout.toml` 也注明 FM27 字段
+先由它映射。所以两边相同可以作为旁证；但 Game Pass 相关的数据既然经上游转手，就不能
+把它当成完全独立的验证。
+
 ## 唯一的改动：公开性
 
 上游把它们标成 `pub(crate)`，`fmlibre-core` 之外看不到。作为下游 crate，无论用什么宏或

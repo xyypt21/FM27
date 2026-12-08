@@ -1,6 +1,16 @@
 # `lib.rs`
 
-根 crate `fm27-read` 的入口。它把游戏连接和对外类型收在一起，`tools/` 下的二进制只依赖它。
+根 crate `fm27-read` 的入口。它把游戏连接和对外类型收在一起，`tools/` 下的二进制只依赖
+这个库。
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
+| [players.md](players.md) | 单个球员对象 → 姓名、生日、CA、PA |
+| [squad.md](squad.md) | 俱乐部 → 第一支球队 → 球员名单 |
+| [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
 ## 模块
 
@@ -18,6 +28,23 @@ mod upstream;
 | `squad` | 俱乐部 → 第一支球队 → 球员名单 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
+调用关系是单向的：
+
+```text
+connect / connect_to
+        │
+        ▼
+human_clubs ──► Club
+        │
+        ▼
+human_team_players
+   ├─ club_teams   ──► PointerList  (upstream)
+   └─ team_players ──► read_player  ──► person_shift (upstream)
+```
+
+`players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream`
+只提供上游代码，不包含本仓库的业务组合。
+
 对外只导出读取结果，不导出内部结构：
 
 ```rust
@@ -30,8 +57,8 @@ pub use squad::{SquadPlayer, human_team_players};
 
 ## `#![cfg(windows)]`
 
-整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；
-在其他平台上这个库没有可做的事，所以直接不编译。
+整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；在其他平台上这个库
+没有可做的事，所以直接不编译。
 
 ## `connect`
 
@@ -50,13 +77,14 @@ pub fn connect() -> Result<Session, String> {
 - 按 layout 和 profile 定位实体数组；
 - 准备后续读取需要的所有位置。
 
-我们没有自己实现这些，因为它们依赖上游维护的 build profile，重复实现只会跟着版本漂移。
+没有自己实现这些，是因为它们依赖上游维护的 build profile，重复实现只会跟着版本漂移。
 
 ## `connect_to`
 
 ```rust
 pub fn connect_to(pid: u32) -> Result<Session, String> {
-    let process = Process::open_read(pid)...;
+    let process = Process::open_read(pid)
+        .map_err(|error| format!("could not open process {pid}: {error}"))?;
     Session::connect(process, ArraySource::ProfileFirst)
         .map_err(|error| format!("could not read the game: {error}"))
 }
@@ -75,7 +103,7 @@ pub fn connect_to(pid: u32) -> Result<Session, String> {
 ## 必要性
 
 - 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，
-  三份代码会逐渐不一致。
+  各工具的代码会逐渐不一致。
 - 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖
   `fmlibre-core` / `fmlibre-mem`。
 - 这里不做扫描、不做写回、不解析命令行。库只负责“连上并读”。

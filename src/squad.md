@@ -71,7 +71,7 @@ if roster.is_empty() {
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
 ```
 
-读俱乐部对象自己的球队列表，并做三项校验：
+读俱乐部对象自己的球队列表，并做四项校验：
 
 ```rust
 if !is_user_pointer(club.address) { ... }
