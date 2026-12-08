@@ -86,9 +86,7 @@ fn team_players(
         .map_err(|error| error.to_string())?;
     let mut players = Vec::new();
     for object in objects {
-        let Some(player) = read_player(session, object)? else {
-            continue;
-        };
+        let player = read_player(session, object)?;
         let name = format!("{} {}", player.first_name, player.last_name);
         let age = today.and_then(|today| player.date_of_birth.age_on(today));
         players.push(SquadPlayer {

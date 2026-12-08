@@ -1,5 +1,5 @@
 //! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
-//! `0xF8`。其他类或类名读不出时报错；字段读不出的对象返回 `Ok(None)`，由调用方跳过。
+//! `0xF8`。类名不对或字段读不出都返回错误，由调用方决定如何终止。
 //!
 //! 上游公开的 `read_players` 要先扫完整球员表，`read_player_details` 又要先有
 //! `PlayerSummary`；这两个工具只需要球队名单里的单个对象，所以字段读取留在这里。
@@ -28,8 +28,8 @@ pub(crate) struct Player {
 
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
-/// 类名不是这两种球员时返回错误；字段读不出时返回 `Ok(None)`。
-pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
+/// 类名不是这两种球员、或任一字段读不出时返回错误。
+pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, String> {
     let (process, p) = (&session.process, &session.layout.player);
     let class = class_of(process, &session.plugin, object)
         .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
@@ -45,24 +45,38 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         ));
     };
     let at = |offset: u64| object + p.at(offset, shift);
-    let read = || -> Option<Player> {
-        let uid = read_u32(process, at(p.uid)).ok()?;
-        let first_name = read_name_entry(process, read_u64(process, at(p.first_name)).ok()?)?;
-        let last_name = read_name_entry(process, read_u64(process, at(p.last_name)).ok()?)?;
-        let date_of_birth = FmDate::from_raw(
-            read_u16(process, at(p.date_of_birth)).ok()?,
-            read_u16(process, at(p.date_of_birth + 2)).ok()?,
-        )?;
-        let current_ability = read_u16(process, at(p.current_ability)).ok()?;
-        let potential_ability = read_u16(process, at(p.potential_ability)).ok()?;
-        Some(Player {
-            uid,
-            first_name,
-            last_name,
-            date_of_birth,
-            current_ability,
-            potential_ability: potential_ability as i16,
-        })
+    let uid = read_u32(process, at(p.uid))
+        .map_err(|error| format!("player object {object:#x}: could not read the UID: {error}"))?;
+    let name = |offset: u64, which: &str| -> Result<String, String> {
+        let pointer = read_u64(process, at(offset)).map_err(|error| {
+            format!("player object {object:#x}: could not read the {which} name: {error}")
+        })?;
+        read_name_entry(process, pointer)
+            .ok_or_else(|| format!("player object {object:#x}: could not read the {which} name"))
     };
-    Ok(read())
+    let first_name = name(p.first_name, "first")?;
+    let last_name = name(p.last_name, "last")?;
+    let date_of_birth = FmDate::from_raw(
+        read_u16(process, at(p.date_of_birth)).map_err(|error| {
+            format!("player object {object:#x}: could not read the date of birth: {error}")
+        })?,
+        read_u16(process, at(p.date_of_birth + 2)).map_err(|error| {
+            format!("player object {object:#x}: could not read the date of birth: {error}")
+        })?,
+    )
+    .ok_or_else(|| format!("player object {object:#x}: the date of birth is empty"))?;
+    let current_ability = read_u16(process, at(p.current_ability)).map_err(|error| {
+        format!("player object {object:#x}: could not read the current ability: {error}")
+    })?;
+    let potential_ability = read_u16(process, at(p.potential_ability)).map_err(|error| {
+        format!("player object {object:#x}: could not read the potential ability: {error}")
+    })?;
+    Ok(Player {
+        uid,
+        first_name,
+        last_name,
+        date_of_birth,
+        current_ability,
+        potential_ability: potential_ability as i16,
+    })
 }

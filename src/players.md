@@ -15,15 +15,15 @@ pub(crate) struct Player {
 }
 ```
 
-只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `None`。
+只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
 ## `read_player`
 
 ```rust
-pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String>
+pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, String>
 ```
 
-返回 `Err` 只表示对象不是这两类球员之一；字段读不出时返回 `Ok(None)`，由调用方跳过。
+类名不对、类名读不出、任一字段读不出，都返回 `Err`；错误文本带球员对象地址和具体字段。
 
 ### 按类名选偏移
 
@@ -48,7 +48,7 @@ let shift = if class == mangled(PLAYER_CLASS) {
 - `db::ACTUAL_PLAYER_AND_NON_PLAYER`：球员兼教练，人员区块前面多一块，`shift` 为 `0xF8`；
 - 其他类：返回 `Err`，错误文本带上对象地址和实际类名。
 
-类名读不出也返回 `Err`。不像字段读不出那样静默跳过，因为“这个对象根本不是球员”属于名单和读取逻辑不匹配，应当让工具报错而不是悄悄少人。
+类名读不出也返回 `Err`。名单里出现非球员对象说明名单和读取逻辑不匹配，应当让工具报错，而不是悄悄少人。
 
 类和 layout 一样绑定当前 build，版本变化时要一起核对。`shift` 来自 layout 的 `person_block_shifts = [0x0, 0xF8]`，不是写死的猜测。
 
@@ -65,32 +65,35 @@ CA 位于人员区块之前，偏移是 `PlayerLayout::current_ability`，所以
 ### 必读字段
 
 ```rust
-let uid = ...;                 // 读不出：放弃
-let first_name = ...;          // 读不出：放弃
-let last_name = ...;           // 读不出：放弃
-let date_of_birth = ...;       // 读不出：放弃
-let current_ability = ...;     // 读不出：放弃
-let potential_ability = ...;   // 读不出：放弃
+let uid = ...;                 // 读不出：报错
+let first_name = ...;          // 读不出：报错
+let last_name = ...;           // 读不出：报错
+let date_of_birth = ...;       // 读不出：报错
+let current_ability = ...;     // 读不出：报错
+let potential_ability = ...;   // 读不出：报错
 ```
 
-这些字段缺失时，这名球员无法可靠地显示，所以 `read_player` 返回 `Ok(None)`；调用方跳过，不中断整份名单。
+这些字段缺失时，这名球员无法可靠地显示，所以 `read_player` 返回 `Err`，整次读取终止。
 
 姓名：
 
 ```rust
-let first_name = read_name_entry(process, read_u64(process, at(p.first_name)).ok()?)?;
-let last_name = read_name_entry(process, read_u64(process, at(p.last_name)).ok()?)?;
+let pointer = read_u64(process, at(offset))
+    .map_err(|error| format!("player object {object:#x}: could not read the {which} name: {error}"))?;
+read_name_entry(process, pointer)
+    .ok_or_else(|| format!("player object {object:#x}: could not read the {which} name"))?;
 ```
 
-姓名指针和姓名条目只要有一层读不出就放弃这名球员，不再退回 `UID <uid>`。
+姓名指针和姓名条目只要有一层读不出就报错，不退回 `UID <uid>`。
 
 生日：
 
 ```rust
-let date_of_birth = FmDate::from_raw(birth_day, birth_year)?;
+let date_of_birth = FmDate::from_raw(birth_day, birth_year)
+    .ok_or_else(|| format!("player object {object:#x}: the date of birth is empty"))?;
 ```
 
-`FmDate::from_raw` 返回 `Option`，游戏没设置日期时为 `None`，同样放弃这名球员。
+`FmDate::from_raw` 返回 `Option`，游戏没设置日期时按错误处理。
 
 PA：
 
@@ -104,4 +107,4 @@ PA 是 2 字节。负数表示“潜力是一个范围”，`as i16` 是按补�
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、解释 PA。类名不是球员时返回 `Err`，字段读不出时返回 `Ok(None)`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、解释 PA。类名不对或字段读不出都返回 `Err`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
