@@ -7,7 +7,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 
-use crate::read::{read_u16, read_u32, read_u64};
+use crate::{read_u16, read_u32, read_u64};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";

@@ -3,7 +3,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
-use crate::read::{read_u32, read_u64};
+use crate::{read_u32, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";

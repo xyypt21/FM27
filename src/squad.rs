@@ -4,7 +4,7 @@ use fmlibre_core::{FmDate, Session};
 
 use crate::human::{Club, human_clubs};
 use crate::players::read_player;
-use crate::read::read_u64;
+use crate::read_u64;
 use crate::upstream::PointerList;
 
 /// 名单里的一名球员，按显示需要整理好的字段。

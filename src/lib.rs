@@ -8,7 +8,6 @@
 
 mod human;
 mod players;
-mod read;
 mod squad;
 mod upstream;
 
@@ -25,4 +24,26 @@ pub fn connect() -> Result<Session, String> {
         .map_err(|error| format!("could not open process {pid}: {error}"))?;
     Session::connect(process, ArraySource::ProfileFirst)
         .map_err(|error| format!("could not read the game: {error}"))
+}
+
+/// 读取 2 字节，按小端拼成 `u16`。
+pub(crate) fn read_u16(process: &Process, at: u64) -> Result<u16, String> {
+    let bytes = process
+        .read_bytes(at, 2)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))?;
+    Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
+}
+
+/// 读取 4 字节。
+pub(crate) fn read_u32(process: &Process, at: u64) -> Result<u32, String> {
+    process
+        .read_u32(at)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))
+}
+
+/// 读取 8 字节。
+pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String> {
+    process
+        .read_u64(at)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))
 }

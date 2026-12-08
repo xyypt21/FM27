@@ -8,7 +8,6 @@
 | --- | --- |
 | [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、生日、CA、PA |
-| [read.md](read.md) | 固定宽度整数读取与统一错误文本 |
 | [squad.md](squad.md) | 俱乐部 → 所有球队 → 球员名单 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
@@ -17,7 +16,6 @@
 ```rust
 mod human;
 mod players;
-mod read;
 mod squad;
 mod upstream;
 ```
@@ -26,7 +24,6 @@ mod upstream;
 | --- | --- |
 | `human` | 训练经理 → 人类俱乐部 |
 | `players` | 球员对象 → 姓名、生日、CA、PA |
-| `read` | 读取 2、4、8 字节整数，错误统一为文本 |
 | `squad` | 俱乐部 → 所有球队 → 球员名单 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
@@ -86,10 +83,29 @@ pub fn connect() -> Result<Session, String> {
 
 失败时统一转成 `String`。工具只关心“有没有读到”和“为什么没读到”，用不上上游的 `SessionError` 分类。
 
+## 读取函数
+
+```rust
+pub(crate) fn read_u16(process: &Process, at: u64) -> Result<u16, String>
+pub(crate) fn read_u32(process: &Process, at: u64) -> Result<u32, String>
+pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String>
+```
+
+`human`、`players`、`squad` 都通过这三个函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
+
+```text
+could not read 0x<地址>: <上游错误>
+```
+
+`read_u16` 多做一步：上游没有 `read_u16`，只提供 `read_bytes`，所以这里读 2 字节后按小端拼成 `u16`。
+
+宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这三个函数。
+
 ## 必要性
 
 - 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
 - 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖 `fmlibre-core` / `fmlibre-mem`。
+- 固定宽度的读取也放在这里，`human`、`players`、`squad` 共用同一套错误文本，不再各写一遍 `map_err`。
 - 这里不做扫描、不做写回、不解析命令行。库只负责“连上并读”。
 
 上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是锁死实现。
