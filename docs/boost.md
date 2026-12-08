@@ -40,18 +40,13 @@ pub fn boost_human_team_abilities(
 1. 会话必须以读写方式打开，否则直接报错；
 2. 校验年龄顺序，并读取当前游戏日期；
 3. 用 `squad::human_team_objects` 拿到全部球员对象；
-4. 逐个读取球员，用出生日期和游戏日期算出年龄（单位十分之一年，截断到一位小数）；超过 `growth_age` 的直接跳过；
+4. 逐个读取球员；出生日期晚于游戏日期时报错；否则算出年龄（单位十分之一年，截断到一位小数）；超过 `growth_age` 的直接跳过；
 5. 按年龄取 PA 的固定比例作为 CA 上限；
 6. 把 CA 增加 `delta`，不超过上限；CA 本来已经高于上限时保持不变；
 7. 有变化才写回，返回实际改动的球员数。
 
 ```rust
-let age = age_in_tenths(player.date_of_birth, today).ok_or_else(|| {
-    format!(
-        "player {}: the date of birth is after the in-game date",
-        player.uid
-    )
-})?;
+let age = age_in_tenths(player.date_of_birth, today);
 let Some(ceiling) = ages.ceiling(age, player.potential_ability) else {
     continue;
 };
@@ -69,10 +64,10 @@ let after = if delta >= 0 {
 ## `age_in_tenths`
 
 ```rust
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Option<u32>
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> u32
 ```
 
-年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。`today` 早于出生日期时返回 `None`。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
+年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。调用前由 `boost_human_team_abilities` 检查出生日期不晚于游戏日期，检查失败时报出球员 UID；因此这里不需要再返回 `Option`。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
 
 ## 必要性
 
