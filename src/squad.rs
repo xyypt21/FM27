@@ -18,8 +18,7 @@ pub struct SquadPlayer {
     /// 出生日期。
     pub date_of_birth: FmDate,
     pub current_ability: u16,
-    /// 负数表示潜力是一个范围，按补码重新解释。
-    pub potential_ability: i16,
+    pub potential_ability: u16,
 }
 
 /// 把读到的球员整理成输出行。
@@ -114,7 +113,7 @@ pub fn boost_player_ability(
         object.ok_or_else(|| format!("player {uid}: not found in the human manager's teams"))?;
 
     let player = read_player(session, object)?;
-    let after = capped_ability(uid, player.current_ability, player.potential_ability, delta)?;
+    let after = capped_ability(player.current_ability, player.potential_ability, delta);
     if after != player.current_ability {
         write_current_ability(session, object, after)?;
     }
@@ -125,20 +124,16 @@ pub fn boost_player_ability(
 }
 
 /// 计算增加后的 CA：正数不超过 PA，负数不低于 0。
-fn capped_ability(uid: u32, before: u16, potential: i16, delta: i16) -> Result<u16, String> {
-    let potential = i32::from(potential);
-    if potential <= 0 {
-        return Err(format!(
-            "player {uid}: potential ability {potential} is a range, so its ceiling is unknown"
-        ));
-    }
+fn capped_ability(before: u16, potential: u16, delta: i16) -> u16 {
     let before = i32::from(before);
     let after = if delta >= 0 {
-        (before + i32::from(delta)).min(potential).max(before)
+        (before + i32::from(delta))
+            .min(i32::from(potential))
+            .max(before)
     } else {
         (before + i32::from(delta)).max(0)
     };
-    Ok(after as u16)
+    after as u16
 }
 
 #[cfg(test)]
@@ -147,22 +142,22 @@ mod tests {
 
     #[test]
     fn increases_without_passing_potential() {
-        assert_eq!(capped_ability(1, 100, 140, 1), Ok(101));
+        assert_eq!(capped_ability(100, 140, 1), 101);
     }
 
     #[test]
     fn stops_at_potential() {
-        assert_eq!(capped_ability(1, 139, 140, 1), Ok(140));
-        assert_eq!(capped_ability(1, 140, 140, 1), Ok(140));
+        assert_eq!(capped_ability(139, 140, 1), 140);
+        assert_eq!(capped_ability(140, 140, 1), 140);
     }
 
     #[test]
     fn never_lowers_a_current_ability_above_potential() {
-        assert_eq!(capped_ability(1, 150, 140, 1), Ok(150));
+        assert_eq!(capped_ability(150, 140, 1), 150);
     }
 
     #[test]
-    fn rejects_a_potential_range() {
-        assert!(capped_ability(1, 100, -5, 1).is_err());
+    fn lowers_on_a_negative_delta() {
+        assert_eq!(capped_ability(1, 140, -1), 0);
     }
 }

@@ -23,7 +23,7 @@ pub(crate) struct Player {
     pub last_name: String,
     pub date_of_birth: FmDate,
     pub current_ability: u16,
-    pub potential_ability: i16,
+    pub potential_ability: u16,
 }
 
 /// 按 RTTI 类名返回人员区块偏移：普通球员 0，球员兼教练 `0xF8`。
@@ -74,7 +74,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
         last_name,
         date_of_birth,
         current_ability,
-        potential_ability: potential_ability as i16,
+        potential_ability,
     })
 }
 

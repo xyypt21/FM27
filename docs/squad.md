@@ -10,13 +10,12 @@ pub struct SquadPlayer {
     pub uid: u32,
     pub date_of_birth: FmDate,
     pub current_ability: u16,
-    pub potential_ability: i16,
+    pub potential_ability: u16,
 }
 ```
 
 - `name`：名和姓用空格连接；两者在读球员时都是必读字段。
 - `date_of_birth`：出生日期；在读球员时是必读字段。
-- `potential_ability` 为负数时表示潜力是一个范围。
 
 这是给工具用的输出类型，不是内存布局，所以字段顺序和命名按显示需要来。
 
@@ -137,22 +136,16 @@ pub fn boost_player_ability(
 5. 值有变化才写回，返回改动后的 `SquadPlayer`。
 
 ```rust
-let potential = i32::from(player.potential_ability);
-if potential <= 0 {
-    return Err(format!(
-        "player {uid}: potential ability {potential} is a range, so its ceiling is unknown"
-    ));
-}
 let after = if delta >= 0 {
-    (before + i32::from(delta)).min(potential).max(before)
+    (before + i32::from(delta))
+        .min(i32::from(potential))
+        .max(before)
 } else {
     (before + i32::from(delta)).max(0)
 } as u16;
 ```
 
-PA 为负数时表示一个范围，具体上限无法从这里确定。这种情况下函数直接报错，不会写内存，避免猜错上限。
-
-上限计算放在 `capped_ability` 里，覆盖“正常增加”“停在 PA”“CA 已高于 PA 时不降低”“PA 为负数时报错”几个单元测试。
+PA 是 `u16`，直接作为上限使用。上限计算放在 `capped_ability` 里，覆盖“正常增加”“停在 PA”“CA 已高于 PA 时不降低”“负数 delta 不低于 0”几个单元测试。
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`。
 

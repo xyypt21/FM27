@@ -11,7 +11,7 @@ pub(crate) struct Player {
     pub last_name: String,
     pub date_of_birth: FmDate,
     pub current_ability: u16,
-    pub potential_ability: i16,
+    pub potential_ability: u16,
 }
 ```
 
@@ -109,10 +109,10 @@ let date_of_birth = FmDate::from_raw(birth_day, birth_year)
 PA：
 
 ```rust
-potential_ability: potential_ability as i16,
+potential_ability,
 ```
 
-PA 是 2 字节。负数表示“潜力是一个范围”，`as i16` 是按补码重新解释，不是数值换算。
+PA 是 2 字节，按 `u16` 原样保存，不做符号转换。
 
 ## `write_current_ability`
 
@@ -137,4 +137,4 @@ write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、解释 PA。类名不对或字段读不出都返回 `Err`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、读取 PA。类名不对或字段读不出都返回 `Err`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
