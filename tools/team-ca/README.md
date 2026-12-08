@@ -34,7 +34,7 @@ updated 76 players
   → 每个球员对象：先读 CA，再把 CA + 1 写回
 ```
 
-- 同一名球员出现在多支球队名单里时只加一次；
+- 同一名球员出现在多支球队名单里时直接报错，不会重复加；
 - 写入前会校验 RTTI 类名，只处理 `db::ACTUAL_PLAYER` 和 `db::ACTUAL_PLAYER_AND_NON_PLAYER`；
 - CA 是 `u16`，加一后超出范围时整次运行报错。
 

@@ -37,9 +37,10 @@ human_clubs ──► Club
    │
    ▼
 human_team_players / boost_human_team_abilities
-   ├─ club_teams    ──► PointerList  (upstream)
-   ├─ team_objects  ──► PointerList  (upstream)
-   └─ team_players  ──► read_player  ──► class_of + PlayerLayout::at
+   └─ human_team_objects   检查重复
+        ├─ club_teams      ──► PointerList  (upstream)
+        └─ team_objects    ──► PointerList  (upstream)
+read_player ──► class_of + PlayerLayout::at
 ```
 
 `players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream` 只提供上游代码，不包含本仓库的业务组合。

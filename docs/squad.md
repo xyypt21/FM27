@@ -33,14 +33,25 @@ human_clubs(session)
   → 每个主控俱乐部
   → club_teams
   → 每支球队
-  → team_players
+  → human_team_objects   收集对象并检查重复
+  → read_player          逐个读字段
 ```
 
 ### 所有球队
 
 上游对俱乐部 `teams` 列表的说明是“从高级队开始”。工具要的是人类经理控制的所有球队，所以遍历全部 `teams`，包括预备队、青年队和关联 B 队。
 
-同一名球员如果同时出现在多支球队的名单里，就会输出多次；不做去重。
+### 不重复
+
+```rust
+if !seen.insert(object) {
+    return Err(format!(
+        "player object {object:#x} appears in more than one team (again in team {team:#x})"
+    ));
+}
+```
+
+同一名球员只应属于一支球队。遍历时按对象地址记录已经出现的球员，第二次出现就报错，不再输出重复行，也不静默去重。检查发生在读字段之前，所以有重复时不会输出半份名单。
 
 ### 人员区块偏移
 
@@ -82,17 +93,6 @@ for &team in &teams {
 
 每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
 
-## `team_players`
-
-```rust
-fn team_players(session: &Session, team: u64) -> Result<Vec<SquadPlayer>, String>
-```
-
-1. 用 `team_objects` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
-2. 每个对象交给 `players::read_player`；
-3. 类名不对或字段读不出时 `read_player` 返回 `Err`，整次读取终止；
-4. 组装 `SquadPlayer`。
-
 ### 姓名
 
 ```rust
@@ -108,6 +108,17 @@ date_of_birth: player.date_of_birth,
 ```
 
 生日在 `players::read_player` 里已经确认能读出，这里原样传给 `SquadPlayer`，不再计算年龄。日期格式化由工具负责，`FmDate` 本身只保存年、月、日。
+
+## `human_team_objects`
+
+```rust
+fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
+```
+
+1. 遍历每个主控俱乐部的每支球队；
+2. 用 `team_objects` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
+3. 按对象地址检查重复，第二次出现即报错；
+4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `SquadPlayer`。
 
 ## `boost_human_team_abilities`
 
@@ -128,7 +139,7 @@ write_current_ability(session, object, ability)?;
 ```
 
 - 会话必须以读写方式打开，否则直接报错；
-- 同一名球员出现在多支球队名单里时按对象地址去重，只加一次；
+- 重复检测在 `human_team_objects` 里完成，遇到同一名球员出现在多支球队名单时直接报错；
 - 读球员、范围检查和写回任何一步失败都会终止，不会跳过；
 - 返回实际改动的球员数，一个都没有时返回错误。
 
@@ -140,7 +151,7 @@ write_current_ability(session, object, ability)?;
 fn team_objects(session: &Session, team: u64) -> Result<Vec<u64>, String>
 ```
 
-`team_players` 和 `boost_human_team_abilities` 共用这个函数读球队名单的指针列表，避免两处各写一遍 `PointerList` 读取和错误处理。
+`human_team_objects` 用这个函数读每支球队名单的指针列表，`human_team_players` 和 `boost_human_team_abilities` 都不再各写一遍 `PointerList` 读取和错误处理。
 
 ## 必要性
 
@@ -158,4 +169,4 @@ read_player       每个球员的字段
 - 输出字段的整理（姓名、出生日期）和 CA 写回只有一份；
 - 以后加“所有球队”“关联 B 队”或 JSON 输出时，不需要改底层读取。
 
-如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 和 `team_players` 的一部分。
+如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 和 `team_objects` 的一部分。
