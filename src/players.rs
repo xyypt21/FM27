@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use fmlibre_core::{FmDate, Session, read_name_entry};
 use fmlibre_mem::is_user_pointer;
 
+use crate::read::{read_u16, read_u32, read_u64};
 use crate::upstream::person_shift;
 
 /// 名单里读出的球员；只包含这个工具需要的字段。
@@ -36,7 +37,7 @@ pub(crate) fn read_player(
         warn(format!("player object {object:#x}: not a user pointer"));
         return None;
     }
-    let class = match process.read_u64(object) {
+    let class = match read_u64(process, object) {
         Ok(class) => class,
         Err(error) => {
             warn(format!(
@@ -50,7 +51,7 @@ pub(crate) fn read_player(
         .entry(class)
         .or_insert_with(|| person_shift(process, p, object));
     let at = |offset: u64| object + p.at(offset, shift);
-    let uid = match process.read_u32(at(p.uid)) {
+    let uid = match read_u32(process, at(p.uid)) {
         Ok(uid) if uid != 0 => uid,
         Ok(_) => {
             warn(format!("player object {object:#x}: UID is zero"));
@@ -63,13 +64,8 @@ pub(crate) fn read_player(
             return None;
         }
     };
-    let u16_at = |offset: u64| {
-        process
-            .read_bytes(at(offset), 2)
-            .ok()
-            .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
-    };
-    let u64_at = |offset: u64| process.read_u64(at(offset)).unwrap_or(0);
+    let u16_at = |offset: u64| read_u16(process, at(offset)).ok();
+    let u64_at = |offset: u64| read_u64(process, at(offset)).unwrap_or(0);
     let (Some(birth_day), Some(birth_year)) =
         (u16_at(p.date_of_birth), u16_at(p.date_of_birth + 2))
     else {

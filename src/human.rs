@@ -3,6 +3,8 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
+use crate::read::{read_u32, read_u64};
+
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
 
@@ -25,24 +27,17 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
         .manager_place(Manager::Training)
         .ok_or("the training manager was not found")?;
     let process = &session.process;
-    let read = |at: u64| {
-        process
-            .read_u64(at)
-            .map_err(|error| format!("could not read {at:#x}: {error}"))
-    };
 
-    let manager = read(session.plugin.base + place.rva)?;
-    let begin = read(manager + familiarity.managers)?;
+    let manager = read_u64(process, session.plugin.base + place.rva)?;
+    let begin = read_u64(process, manager + familiarity.managers)?;
 
-    let keeper = read(begin)?;
-    let address = read(keeper + familiarity.club)?;
+    let keeper = read_u64(process, begin)?;
+    let address = read_u64(process, keeper + familiarity.club)?;
     let club_class = mangled(CLUB_CLASS);
     if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
         return Err(format!("the club at {address:#x} is not a club"));
     }
-    let uid = process
-        .read_u32(address + session.layout.club.uid)
-        .map_err(|error| format!("could not read the club UID at {address:#x}: {error}"))?;
+    let uid = read_u32(process, address + session.layout.club.uid)?;
 
     Ok(vec![Club { uid, address }])
 }

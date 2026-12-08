@@ -8,6 +8,7 @@
 
 mod human;
 mod players;
+mod read;
 mod squad;
 mod upstream;
 

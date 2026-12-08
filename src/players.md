@@ -31,7 +31,7 @@ pub(crate) fn read_player(
 ### 偏移缓存
 
 ```rust
-let class = process.read_u64(object)?;
+let class = read_u64(process, object)?;
 let shift = *shifts.entry(class).or_insert_with(|| person_shift(process, p, object));
 ```
 
@@ -81,7 +81,7 @@ PA 是 2 字节。负数表示“潜力是一个范围”，`as i16` 是按补�
 ### 可选字段
 
 ```rust
-let u64_at = |offset: u64| process.read_u64(at(offset)).unwrap_or(0);
+let u64_at = |offset: u64| read_u64(process, at(offset)).unwrap_or(0);
 first_name: read_name_entry(process, u64_at(p.first_name)),
 last_name: read_name_entry(process, u64_at(p.last_name)),
 ```

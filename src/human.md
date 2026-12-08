@@ -79,7 +79,7 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 ### UID
 
 ```rust
-let uid = process.read_u32(address + session.layout.club.uid)?;
+let uid = read_u32(process, address + session.layout.club.uid)?;
 Ok(vec![Club { uid, address }])
 ```
 

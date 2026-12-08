@@ -7,6 +7,7 @@ use fmlibre_mem::is_user_pointer;
 
 use crate::human::{Club, human_clubs};
 use crate::players::read_player;
+use crate::read::{read_u32, read_u64};
 use crate::upstream::PointerList;
 
 /// 一个俱乐部最多允许的球队数；俱乐部通常只有几支。
@@ -53,9 +54,7 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     if !is_user_pointer(club.address) {
         return Err(format!("club {} is not at a user pointer", club.uid));
     }
-    let uid = process
-        .read_u32(club.address + c.uid)
-        .map_err(|error| format!("could not read the club UID: {error}"))?;
+    let uid = read_u32(process, club.address + c.uid)?;
     if uid != club.uid {
         return Err(format!("club {} moved (read {uid})", club.uid));
     }
@@ -75,9 +74,7 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
                 club.uid
             ));
         }
-        let owner = process
-            .read_u64(team + t.club)
-            .map_err(|error| format!("could not read the team's club: {error}"))?;
+        let owner = read_u64(process, team + t.club)?;
         if owner != club.address {
             return Err(format!(
                 "club {}: team {team:#x} belongs to another club",
