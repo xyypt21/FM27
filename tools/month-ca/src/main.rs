@@ -55,10 +55,10 @@ impl Month {
 enum Step {
     /// 游戏读了一个存档，按读档处理。
     SaveLoaded,
-    /// 月份没有向前推进。
+    /// 月份没变。
     SameMonth,
-    /// 月份向前推进了这么多。
-    Boost { months: i64 },
+    /// 月份向前推进了一个月。
+    Boost,
 }
 
 fn watch(config: Config) -> Result<(), String> {
@@ -72,26 +72,25 @@ fn watch(config: Config) -> Result<(), String> {
                     baseline = Some(now);
                 }
                 Some(previous) => match step(&previous, &now) {
-                    Step::SaveLoaded => {
+                    Ok(Step::SaveLoaded) => {
                         println!("save loaded; baseline reset to {}", now.month.label());
                         baseline = Some(now);
                     }
-                    Step::SameMonth => {
+                    Ok(Step::SameMonth) => {
                         baseline = Some(now);
                     }
-                    Step::Boost { months } => {
-                        let delta = total_delta(months, config.delta);
-                        match boost(delta, config.ages) {
-                            Ok(changed) => {
-                                println!(
-                                    "{}: month advanced by {months}; added up to {delta} CA to {changed} players",
-                                    now.month.label()
-                                );
-                                baseline = Some(now);
-                            }
-                            Err(error) => eprintln!("{}: {error}", now.month.label()),
+                    Ok(Step::Boost) => match boost(config.delta, config.ages) {
+                        Ok(changed) => {
+                            println!(
+                                "{}: month advanced; added up to {} CA to {changed} players",
+                                now.month.label(),
+                                config.delta
+                            );
+                            baseline = Some(now);
                         }
-                    }
+                        Err(error) => eprintln!("{}: {error}", now.month.label()),
+                    },
+                    Err(error) => return Err(error),
                 },
             },
             Err(error) => eprintln!("{error}"),
@@ -118,27 +117,30 @@ fn boost(months: u16, ages: AbilityAges) -> Result<usize, String> {
     boost_human_team_abilities(&session, months, ages)
 }
 
-fn step(previous: &Observation, current: &Observation) -> Step {
+/// 比较两次观察；日期倒退或一次前进超过一个月都返回错误。
+fn step(previous: &Observation, current: &Observation) -> Result<Step, String> {
     if save_loaded(previous.loads, current.loads) {
-        return Step::SaveLoaded;
+        return Ok(Step::SaveLoaded);
     }
-    if current.month.0 > previous.month.0 {
-        Step::Boost {
-            months: current.month.0 - previous.month.0,
-        }
-    } else {
-        Step::SameMonth
+    match current.month.0 - previous.month.0 {
+        0 => Ok(Step::SameMonth),
+        1 => Ok(Step::Boost),
+        months if months > 1 => Err(format!(
+            "month jumped from {} to {}; expected one month at a time",
+            previous.month.label(),
+            current.month.label()
+        )),
+        _ => Err(format!(
+            "date moved back from {} to {}",
+            previous.month.label(),
+            current.month.label()
+        )),
     }
 }
 
 /// 存档计数变化说明游戏读了存档或重启后计数重新开始；读不到计数时无法判断。
 fn save_loaded(previous: Option<u64>, current: Option<u64>) -> bool {
     matches!((previous, current), (Some(before), Some(now)) if now != before)
-}
-
-fn total_delta(months: i64, per_month: u16) -> u16 {
-    let months = u16::try_from(months).unwrap_or(u16::MAX);
-    u16::try_from(u32::from(months) * u32::from(per_month)).unwrap_or(u16::MAX)
 }
 
 struct Config {
@@ -211,7 +213,7 @@ fn usage() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Month, Observation, Step, parse_delta, step, total_delta};
+    use super::{Month, Observation, Step, parse_delta, step};
 
     fn observation(year: u16, month: u8, loads: Option<u64>) -> Observation {
         Observation {
@@ -227,45 +229,45 @@ mod tests {
     }
 
     #[test]
-    fn advances_by_the_number_of_months() {
+    fn advances_by_one_month() {
         let previous = observation(2026, 7, Some(3));
-        let current = observation(2026, 9, Some(3));
-        assert_eq!(step(&previous, &current), Step::Boost { months: 2 });
+        let current = observation(2026, 8, Some(3));
+        assert_eq!(step(&previous, &current), Ok(Step::Boost));
     }
 
     #[test]
     fn a_save_load_resets_before_the_month_comparison() {
         let previous = observation(2026, 7, Some(3));
         let current = observation(2026, 9, Some(4));
-        assert_eq!(step(&previous, &current), Step::SaveLoaded);
+        assert_eq!(step(&previous, &current), Ok(Step::SaveLoaded));
     }
 
     #[test]
     fn a_reset_save_counter_also_counts_as_a_load() {
         let previous = observation(2026, 7, Some(7));
         let current = observation(2026, 9, Some(1));
-        assert_eq!(step(&previous, &current), Step::SaveLoaded);
+        assert_eq!(step(&previous, &current), Ok(Step::SaveLoaded));
     }
 
     #[test]
-    fn a_backwards_date_waits_for_the_next_month() {
+    fn a_month_jump_is_an_error() {
+        let previous = observation(2026, 7, Some(3));
+        let current = observation(2026, 9, Some(3));
+        assert!(step(&previous, &current).is_err());
+    }
+
+    #[test]
+    fn a_backwards_date_is_an_error() {
         let previous = observation(2026, 9, Some(3));
         let current = observation(2026, 7, Some(3));
-        assert_eq!(step(&previous, &current), Step::SameMonth);
+        assert!(step(&previous, &current).is_err());
     }
 
     #[test]
     fn an_unchanged_month_does_nothing() {
         let previous = observation(2026, 7, Some(3));
         let current = observation(2026, 7, Some(3));
-        assert_eq!(step(&previous, &current), Step::SameMonth);
-    }
-
-    #[test]
-    fn the_delta_scales_with_the_month_gap() {
-        assert_eq!(total_delta(1, 2), 2);
-        assert_eq!(total_delta(3, 5), 15);
-        assert_eq!(total_delta(i64::MAX, u16::MAX), u16::MAX);
+        assert_eq!(step(&previous, &current), Ok(Step::SameMonth));
     }
 
     #[test]
