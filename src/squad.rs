@@ -13,8 +13,8 @@ pub struct SquadPlayer {
     /// 名和姓，读取时已确认都能读出。
     pub name: String,
     pub uid: u32,
-    /// 按游戏当前日期算出的整岁年龄。
-    pub age: u16,
+    /// 出生日期。
+    pub date_of_birth: FmDate,
     pub current_ability: u16,
     /// 负数表示潜力是一个范围，按补码重新解释。
     pub potential_ability: i16,
@@ -24,13 +24,10 @@ pub struct SquadPlayer {
 ///
 /// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 每支球队 → 球队名单。
 pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
-    let today = session
-        .game_date()
-        .ok_or_else(|| "could not read the game date".to_owned())?;
     let mut roster = Vec::new();
     for club in human_clubs(session)? {
         for team in club_teams(session, &club)? {
-            roster.extend(team_players(session, team, today)?);
+            roster.extend(team_players(session, team)?);
         }
     }
     if roster.is_empty() {
@@ -59,7 +56,7 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
 }
 
 /// 读取一支球队名单里的球员，从球员对象直接读取，不经过球员总表。
-fn team_players(session: &Session, team: u64, today: FmDate) -> Result<Vec<SquadPlayer>, String> {
+fn team_players(session: &Session, team: u64) -> Result<Vec<SquadPlayer>, String> {
     let list = PointerList::read(&session.process, team + session.layout.team.players)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| format!("team {team:#x}: its players list is not a valid list"))?;
@@ -70,16 +67,10 @@ fn team_players(session: &Session, team: u64, today: FmDate) -> Result<Vec<Squad
     for object in objects {
         let player = read_player(session, object)?;
         let name = format!("{} {}", player.first_name, player.last_name);
-        let age = player.date_of_birth.age_on(today).ok_or_else(|| {
-            format!(
-                "player {}: the date of birth is after the game date",
-                player.uid
-            )
-        })?;
         players.push(SquadPlayer {
             name,
             uid: player.uid,
-            age,
+            date_of_birth: player.date_of_birth,
             current_ability: player.current_ability,
             potential_ability: player.potential_ability,
         });

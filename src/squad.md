@@ -8,14 +8,14 @@
 pub struct SquadPlayer {
     pub name: String,
     pub uid: u32,
-    pub age: u16,
+    pub date_of_birth: FmDate,
     pub current_ability: u16,
     pub potential_ability: i16,
 }
 ```
 
 - `name`：名和姓用空格连接；两者在读球员时都是必读字段。
-- `age`：按游戏当前日期算出的整岁；游戏日期读不出时整次读取报错。生日在读球员时是必读字段。
+- `date_of_birth`：出生日期；在读球员时是必读字段。
 - `potential_ability` 为负数时表示潜力是一个范围。
 
 这是给工具用的输出类型，不是内存布局，所以字段顺序和命名按显示需要来。
@@ -85,11 +85,7 @@ for &team in &teams {
 ## `team_players`
 
 ```rust
-fn team_players(
-    session: &Session,
-    team: u64,
-    today: FmDate,
-) -> Result<Vec<SquadPlayer>, String>
+fn team_players(session: &Session, team: u64) -> Result<Vec<SquadPlayer>, String>
 ```
 
 1. 用 `PointerList` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
@@ -105,15 +101,13 @@ let name = format!("{} {}", player.first_name, player.last_name);
 
 姓名在 `players::read_player` 里已经确认能读出，这里只负责拼接。
 
-### 年龄
+### 出生日期
 
 ```rust
-let age = player.date_of_birth.age_on(today).ok_or_else(|| {
-    format!("player {}: the date of birth is after the game date", player.uid)
-})?;
+date_of_birth: player.date_of_birth,
 ```
 
-`FmDate::age_on` 由上游实现，按“生日是否已过”计算整岁，不是简单减年份；生日晚于游戏日期时返回 `None`，这里当作错误。游戏日期在 `human_team_players` 开头读取，读不出时整次读取直接失败。
+生日在 `players::read_player` 里已经确认能读出，这里原样传给 `SquadPlayer`，不再计算年龄。日期格式化由工具负责，`FmDate` 本身只保存年、月、日。
 
 ## 必要性
 
@@ -128,7 +122,7 @@ read_player       每个球员的字段
 它自己不定义偏移，不自己探测人员区块，也不扫描总表。保留这一层的理由是：
 
 - “俱乐部 → 球队 → 球员”的顺序和校验集中在一个地方；
-- 输出字段的整理（姓名、年龄）只有一份；
+- 输出字段的整理（姓名、出生日期）只有一份；
 - 以后加“所有球队”“关联 B 队”或 JSON 输出时，不需要改底层读取。
 
 如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 和 `team_players` 的一部分。

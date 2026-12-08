@@ -11,11 +11,11 @@ cargo run -p fm27-team-players
 输出制表符分隔的表格，第一行是表头：
 
 ```text
-name	uid	age	ca	pa
+name	uid	born	ca	pa
 ```
 
 - `name`：游戏里的名和姓；姓名读不出时整次读取报错。
-- `age`：按游戏当前日期算出的整岁年龄；游戏日期读不出时整次读取报错。
+- `born`：出生日期，格式为 `YYYY-MM-DD`。
 - `ca`、`pa`：当前能力和潜力。`pa` 为负数时表示潜力是一个范围。
 
 读不到时在 stderr 打出原因并返回非零退出码。
