@@ -75,16 +75,13 @@ let potential_ability = read_u16(process, at(p.potential_ability))?;
 姓名：
 
 ```rust
-let name = |offset: u64| {
-    read_name_entry(process, read_u64(process, at(offset))?).ok_or_else(|| {
-        format!("player object {object:#x}: could not read the name at {offset:#x}")
-    })
-};
-let first_name = name(p.first_name)?;
-let last_name = name(p.last_name)?;
+let first_name = read_name_entry(process, read_u64(process, at(p.first_name))?)
+    .ok_or_else(|| format!("player object {object:#x}: could not read the first name"))?;
+let last_name = read_name_entry(process, read_u64(process, at(p.last_name))?)
+    .ok_or_else(|| format!("player object {object:#x}: could not read the last name"))?;
 ```
 
-指针读取失败时直接沿用 `read_u64` 的地址错误；`read_name_entry` 返回 `None` 才补一条“读不出这个名字”的错误。
+指针读取失败时直接沿用 `read_u64` 的地址错误；`read_name_entry` 返回 `None` 才补一条读不出名字的错误。
 
 生日：
 
