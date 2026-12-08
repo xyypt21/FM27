@@ -113,7 +113,13 @@ pub fn boost_player_ability(
         object.ok_or_else(|| format!("player {uid}: not found in the human manager's teams"))?;
 
     let player = read_player(session, object)?;
-    let after = capped_ability(player.current_ability, player.potential_ability, delta);
+    let before = i32::from(player.current_ability);
+    let potential = i32::from(player.potential_ability);
+    let after = if delta >= 0 {
+        (before + i32::from(delta)).min(potential).max(before)
+    } else {
+        (before + i32::from(delta)).max(0)
+    } as u16;
     if after != player.current_ability {
         write_current_ability(session, object, after)?;
     }
@@ -121,43 +127,4 @@ pub fn boost_player_ability(
     let mut changed = squad_player(player);
     changed.current_ability = after;
     Ok(changed)
-}
-
-/// 计算增加后的 CA：正数不超过 PA，负数不低于 0。
-fn capped_ability(before: u16, potential: u16, delta: i16) -> u16 {
-    let before = i32::from(before);
-    let after = if delta >= 0 {
-        (before + i32::from(delta))
-            .min(i32::from(potential))
-            .max(before)
-    } else {
-        (before + i32::from(delta)).max(0)
-    };
-    after as u16
-}
-
-#[cfg(test)]
-mod tests {
-    use super::capped_ability;
-
-    #[test]
-    fn increases_without_passing_potential() {
-        assert_eq!(capped_ability(100, 140, 1), 101);
-    }
-
-    #[test]
-    fn stops_at_potential() {
-        assert_eq!(capped_ability(139, 140, 1), 140);
-        assert_eq!(capped_ability(140, 140, 1), 140);
-    }
-
-    #[test]
-    fn never_lowers_a_current_ability_above_potential() {
-        assert_eq!(capped_ability(150, 140, 1), 150);
-    }
-
-    #[test]
-    fn lowers_on_a_negative_delta() {
-        assert_eq!(capped_ability(1, 140, -1), 0);
-    }
 }

@@ -145,7 +145,7 @@ let after = if delta >= 0 {
 } as u16;
 ```
 
-PA 是 `u16`，直接作为上限使用。上限计算放在 `capped_ability` 里，覆盖“正常增加”“停在 PA”“CA 已高于 PA 时不降低”“负数 delta 不低于 0”几个单元测试。
+PA 是 `u16`，直接作为上限使用。正数 delta 不会把 CA 增加到 PA 以上；CA 本来已经高于 PA 时保持原值；负数 delta 时 CA 不低于 0。
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`。
 
