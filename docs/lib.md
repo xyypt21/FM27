@@ -37,9 +37,8 @@ human_clubs ──► Club
    │
    ▼
 human_team_players / boost_human_team_abilities
-   └─ human_team_objects   检查重复
-        ├─ club_teams      ──► PointerList  (upstream)
-        └─ team_objects    ──► PointerList  (upstream)
+   └─ human_team_objects   检查重复，读球队名单
+        └─ club_teams      ──► PointerList  (upstream)
 read_player ──► class_of + PlayerLayout::at
 ```
 

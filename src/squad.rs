@@ -50,7 +50,13 @@ fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> {
     let mut objects = Vec::new();
     for club in human_clubs(session)? {
         for team in club_teams(session, &club)? {
-            for object in team_objects(session, team)? {
+            let list = PointerList::read(&session.process, team + session.layout.team.players)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| format!("team {team:#x}: its players list is not a valid list"))?;
+            for object in list
+                .elements(&session.process)
+                .map_err(|error| error.to_string())?
+            {
                 if !seen.insert(object) {
                     return Err(format!(
                         "player object {object:#x} appears in more than one team (again in team {team:#x})"
@@ -80,15 +86,6 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
         }
     }
     Ok(teams)
-}
-
-/// 读出一支球队名单里的球员对象地址。
-fn team_objects(session: &Session, team: u64) -> Result<Vec<u64>, String> {
-    let list = PointerList::read(&session.process, team + session.layout.team.players)
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| format!("team {team:#x}: its players list is not a valid list"))?;
-    list.elements(&session.process)
-        .map_err(|error| error.to_string())
 }
 
 /// 把人类经理执教的所有球队球员的 CA 增加 `delta`，返回改动的球员数。

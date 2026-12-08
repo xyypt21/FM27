@@ -116,7 +116,7 @@ fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 ```
 
 1. 遍历每个主控俱乐部的每支球队；
-2. 用 `team_objects` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
+2. 直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
 3. 按对象地址检查重复，第二次出现即报错；
 4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `SquadPlayer`。
 
@@ -145,14 +145,6 @@ write_current_ability(session, object, ability)?;
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`。
 
-## `team_objects`
-
-```rust
-fn team_objects(session: &Session, team: u64) -> Result<Vec<u64>, String>
-```
-
-`human_team_objects` 用这个函数读每支球队名单的指针列表，`human_team_players` 和 `boost_human_team_abilities` 都不再各写一遍 `PointerList` 读取和错误处理。
-
 ## 必要性
 
 这一层把三个上游能力拼成工具要的结果：
@@ -169,4 +161,4 @@ read_player       每个球员的字段
 - 输出字段的整理（姓名、出生日期）和 CA 写回只有一份；
 - 以后加“所有球队”“关联 B 队”或 JSON 输出时，不需要改底层读取。
 
-如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 和 `team_objects` 的一部分。
+如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 的一部分。
