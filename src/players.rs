@@ -7,7 +7,6 @@
 //! `PlayerSummary`；这两个工具只需要球队名单里的单个对象，所以字段读取留在这里。
 
 use fmlibre_core::{FmDate, Session, read_name_entry};
-use fmlibre_mem::is_user_pointer;
 
 use crate::read::{read_u16, read_u32, read_u64};
 
@@ -29,10 +28,6 @@ pub(crate) fn read_player(
     warn: &mut dyn FnMut(String),
 ) -> Option<Player> {
     let (process, p) = (&session.process, &session.layout.player);
-    if !is_user_pointer(object) {
-        warn(format!("player object {object:#x}: not a user pointer"));
-        return None;
-    }
     let at = |offset: u64| object + p.at(offset, 0);
     let uid = match read_u32(process, at(p.uid)) {
         Ok(uid) if uid != 0 => uid,

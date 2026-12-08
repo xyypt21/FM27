@@ -1,7 +1,6 @@
 //! 从俱乐部自己的球队列表和球队名单读取球员。
 
 use fmlibre_core::{FmDate, Session};
-use fmlibre_mem::is_user_pointer;
 
 use crate::human::{Club, human_clubs};
 use crate::players::read_player;
@@ -48,9 +47,6 @@ pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String>
 /// 读取位于 `club` 的俱乐部的球队；每支球队都必须指回该俱乐部。
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
-    if !is_user_pointer(club.address) {
-        return Err(format!("club {} is not at a user pointer", club.uid));
-    }
     let uid = read_u32(process, club.address + c.uid)?;
     if uid != club.uid {
         return Err(format!("club {} moved (read {uid})", club.uid));
@@ -65,12 +61,6 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     }
     let teams = list.elements(process).map_err(|error| error.to_string())?;
     for &team in &teams {
-        if !is_user_pointer(team) {
-            return Err(format!(
-                "club {}: team {team:#x} is not a user pointer",
-                club.uid
-            ));
-        }
         let owner = read_u64(process, team + t.club)?;
         if owner != club.address {
             return Err(format!(

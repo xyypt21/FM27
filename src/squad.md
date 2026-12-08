@@ -62,14 +62,12 @@ if roster.is_empty() {
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
 ```
 
-读俱乐部对象自己的球队列表，并做四项校验：
+读俱乐部对象自己的球队列表，并做三项校验：
 
 ```rust
-if !is_user_pointer(club.address) { ... }
-if read_u32(club.address + c.uid) != club.uid { ... }
+if read_u32(process, club.address + c.uid)? != club.uid { ... }
 ```
 
-- 地址必须是用户态指针；
 - 地址处的 UID 必须仍是 `human.rs` 读到的 UID。游戏重载或地址失效后，这里会立刻发现，而不是把别的对象当成俱乐部。
 
 ```rust
@@ -80,8 +78,7 @@ if list.len() > MOST_TEAMS { ... }
 
 ```rust
 for &team in &teams {
-    if !is_user_pointer(team) { ... }
-    if read_u64(team + t.club) != club.address { ... }
+    if read_u64(process, team + t.club)? != club.address { ... }
 }
 ```
 
