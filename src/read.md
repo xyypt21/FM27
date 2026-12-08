@@ -30,7 +30,7 @@ could not read 0x<地址>: <上游错误>
 
 ```text
 human.rs    俱乐部 UID、训练经理和地址链
-players.rs  vtable、UID、生日、CA/PA、姓名指针
+players.rs  UID、生日、CA/PA、姓名指针
 squad.rs    俱乐部 UID 回读、球队的 club 指针
 ```
 

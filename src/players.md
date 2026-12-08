@@ -23,33 +23,25 @@ pub(crate) struct Player {
 pub(crate) fn read_player(
     session: &Session,
     object: u64,
-    shifts: &mut HashMap<u64, u64>,
     warn: &mut dyn FnMut(String),
 ) -> Option<Player>
 ```
 
-### 偏移缓存
+### 固定偏移
 
 ```rust
-let class = read_u64(process, object)?;
-let shift = *shifts.entry(class).or_insert_with(|| person_shift(process, p, object));
+let at = |offset: u64| object + p.at(offset, 0);
 ```
 
-对象开头是 vtable 地址，用它当缓存键。人员区块偏移是对象类的属性，所以：
-
-- 第一次遇到某个类，用 `upstream::person_shift` 探测一次；
-- 之后同类球员直接命中；
-- 缓存每次读取名单新建，不跨存档保存。
-
-`person_shift` 和上游一样，在 `person_block_shifts` 的候选里挑姓名解码得分最高的一个。这里不写死偏移，也不维护自己的“类名 → 类型”表。
+球队名单里的都是普通球员，人员区块使用 layout 的基础偏移。上游的 `person_block_shifts` 还包含 `0xF8`，那是球员兼教练的对象；这个工具不读取那类对象，所以不做探测，也不按 vtable 缓存。
 
 ### `at`
 
 ```rust
-let at = |offset: u64| object + p.at(offset, shift);
+let at = |offset: u64| object + p.at(offset, 0);
 ```
 
-`PlayerLayout::at` 由上游提供，规则是：只有人员区块及之后的字段才加 `shift`，之前的字段不动。统一加偏移会读错 CA/PA 这类位于区块前部的字段。
+`PlayerLayout::at` 由上游提供，规则是：只有人员区块及之后的字段才加 `shift`，之前的字段不动。统一加偏移会读错 CA/PA 这类位于区块前部的字段。这里 `shift` 固定为 0，等价于直接用 layout 的原始偏移。
 
 ### 必读字段
 
@@ -93,7 +85,7 @@ last_name: read_name_entry(process, u64_at(p.last_name)),
 读取层不打印。每个跳过的对象和字段都把原因交给调用方传入的 `warn`：
 
 ```text
-非用户指针、vtable 读不出          → 放弃对象
+非用户指针                         → 放弃对象
 UID 为 0 或读不出、生日/CA/PA 读不出 → 放弃对象
 ```
 
@@ -101,6 +93,6 @@ UID 为 0 或读不出、生日/CA/PA 读不出 → 放弃对象
 
 ## 必要性
 
-上游公开了 `PlayerLayout::at`、`PlayerLayout::person_block_shifts`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
+上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-私有的人员区块探测在 `upstream.rs` 里逐字复制。这里只做上游没有提供的部分：从单个对象定位字段、解释 PA、把异常交给调用方。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：从单个对象按固定偏移定位字段、解释 PA、把异常交给调用方。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。

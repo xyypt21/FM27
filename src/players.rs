@@ -1,18 +1,15 @@
 //! 从一个球员对象地址读取工具需要的字段。
 //!
-//! 人员区块的偏移交给 `upstream::person_shift`：和上游一样，按姓名解码得分在
-//! `person_block_shifts` 里挑一个。这里只负责定位字段、解释 PA、把异常交给调用方。
+//! 人员区块按 layout 的固定偏移读取（shift 为 0）：球队名单里是普通球员，不使用
+//! 为球员兼教练准备的 `0xF8` 偏移。这里只负责定位字段、解释 PA、把异常交给调用方。
 //!
 //! 上游公开的 `read_players` 要先扫完整球员表，`read_player_details` 又要先有
 //! `PlayerSummary`；这两个工具只需要球队名单里的单个对象，所以字段读取留在这里。
-
-use std::collections::HashMap;
 
 use fmlibre_core::{FmDate, Session, read_name_entry};
 use fmlibre_mem::is_user_pointer;
 
 use crate::read::{read_u16, read_u32, read_u64};
-use crate::upstream::person_shift;
 
 /// 名单里读出的球员；只包含这个工具需要的字段。
 #[derive(Debug, Clone)]
@@ -25,11 +22,10 @@ pub(crate) struct Player {
     pub potential_ability: i16,
 }
 
-/// 把 `object` 当作球员读取，并按对象 vtable 缓存人员区块偏移。
+/// 把 `object` 当作球员读取，人员区块按固定偏移读取。
 pub(crate) fn read_player(
     session: &Session,
     object: u64,
-    shifts: &mut HashMap<u64, u64>,
     warn: &mut dyn FnMut(String),
 ) -> Option<Player> {
     let (process, p) = (&session.process, &session.layout.player);
@@ -37,20 +33,7 @@ pub(crate) fn read_player(
         warn(format!("player object {object:#x}: not a user pointer"));
         return None;
     }
-    let class = match read_u64(process, object) {
-        Ok(class) => class,
-        Err(error) => {
-            warn(format!(
-                "player object {object:#x}: could not read the vtable: {error}"
-            ));
-            return None;
-        }
-    };
-    // 人员区块偏移是对象类的属性，所以每个 vtable 只探测一次。
-    let shift = *shifts
-        .entry(class)
-        .or_insert_with(|| person_shift(process, p, object));
-    let at = |offset: u64| object + p.at(offset, shift);
+    let at = |offset: u64| object + p.at(offset, 0);
     let uid = match read_u32(process, at(p.uid)) {
         Ok(uid) if uid != 0 => uid,
         Ok(_) => {

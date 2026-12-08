@@ -41,7 +41,7 @@ human_clubs ──► Club
    ▼
 human_team_players
    ├─ club_teams   ──► PointerList  (upstream)
-   └─ team_players ──► read_player  ──► person_shift (upstream)
+   └─ team_players ──► read_player  ──► PlayerLayout::at
 ```
 
 `players` 和 `squad` 使用 `human` 读到的俱乐部，但 `human` 不反向依赖它们；`upstream` 只提供上游代码，不包含本仓库的业务组合。

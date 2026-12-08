@@ -13,7 +13,7 @@ src/upstream.rs
 本仓库自己的读取逻辑不放在这里：
 
 ```text
-players.rs   单个球员对象 → 字段（调用 person_shift）
+players.rs   单个球员对象 → 字段（固定人员区块偏移）
 squad.rs     俱乐部 → 球队 → 名单（调用 PointerList）
 human.rs     训练经理 → 主控俱乐部
 ```
@@ -94,7 +94,7 @@ impl PointerList {
 
 来自上游 `crates/fmlibre-core/src/players.rs`。`person_shift` 在 `person_block_shifts` 的候选偏移里挑“姓名解码得分最高”的一个；`name_score` 数三个姓名片段里能解码的个数，并用 UID 是否为 0 先做排除。两个函数原样保留。
 
-上游的 `read_players` 也使用同样的缓存方式：人员区块偏移是对象类的属性，所以按 vtable 只探测一次。`players.rs` 沿用这一点。
+上游的 `read_players` 按对象 vtable 缓存探测结果；`players.rs` 现在固定使用 shift 0，不调用这两个函数。副本保留是为了和上游逐字对照，以后需要处理球员兼教练时可以重新接上。
 
 ## 为什么不直接依赖上游
 

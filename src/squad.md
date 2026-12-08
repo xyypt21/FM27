@@ -42,13 +42,9 @@ human_clubs(session)
 
 预备队、青年队和关联 B 队不在这个函数里。它们也在俱乐部下面，但属于另外的球队列表项；如果以后要把它们一起列出，改这里遍历全部 `teams`，再按 UID 去重即可。
 
-### 偏移缓存跨球队共享
+### 人员区块偏移
 
-```rust
-let mut shifts: HashMap<u64, u64> = HashMap::new();
-```
-
-同一支球队里大部分球员属于同一个类，而人员区块偏移是对象类的属性。缓存按 vtable 复用，`players::read_player` 每个类只调用一次 `person_shift`。缓存只在本次名单读取内使用，键是进程内唯一的 vtable 地址。
+球员对象按 layout 的固定人员区块偏移读取（shift 为 0），不再按对象 vtable 缓存 `person_shift` 的结果。球队名单里是普通球员，不使用球员兼教练的 `0xF8` 偏移。
 
 ### 空结果
 
@@ -98,7 +94,6 @@ fn team_players(
     session: &Session,
     team: u64,
     today: Option<FmDate>,
-    shifts: &mut HashMap<u64, u64>,
     warn: &mut dyn FnMut(String),
 ) -> Result<Vec<SquadPlayer>, String>
 ```
