@@ -1,11 +1,13 @@
 # `upstream.rs`
 
-上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，复制到这里。只保留本仓库实际调用的部分，未用到的代码不复制。
+上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改逻辑：函数体、字段、注释都保持上游的样子。
 
 ```text
 src/upstream.rs
   LONGEST_LIST          上游读取指针列表的上限
   PointerList           上游 transfer.rs 里的 pub(crate) PointerList
+  person_shift          上游 players.rs 里的 pub(crate) person_shift
+  name_score            上游 players.rs 里的 pub(crate) name_score
 ```
 
 本仓库自己的读取逻辑不放在这里：
@@ -28,9 +30,9 @@ human.rs     训练经理 → 主控俱乐部
 
 FM27 的字段偏移还有一个可对照的来源：[barak14/fm-editor](https://github.com/barak14/fm-editor)（GPL-3.0-or-later）。它的 FM27 偏移与这里一致，上游的 `layout.toml` 也注明 FM27 字段先由它映射。所以两边相同可以作为旁证；但 Game Pass 相关的数据既然经上游转手，就不能把它当成完全独立的验证。
 
-## 改动：公开性与裁剪
+## 唯一的改动：公开性
 
-上游把它们标成 `pub(crate)`，`fmlibre-core` 之外看不到。作为下游 crate，无论用什么宏或 `unsafe` 都绕不过去。所以复制时把：
+上游把它们标成 `pub(crate)`，`fmlibre-core` 之外看不到。作为下游 crate，无论用什么宏或 `unsafe` 都绕不过去。所以复制时只把：
 
 ```rust
 pub(crate) fn ...
@@ -46,16 +48,10 @@ pub struct ...
 
 `upstream` 模块本身仍是 crate 私有，公开性只到本 crate 为止，不会暴露给 `tools/`。
 
-副本只保留调用到的代码：
+另外有两个不属于逻辑的调整：
 
-- 保留 `PointerList::read`、`read_up_to`、`len`、`elements`；
-- 删除未调用的 `read_or_empty`、`begin_address`、`header`、`words`；
-- 结构体只留 `begin`、`end` 两个字段，不再保存 `header` 和 `capacity`，所以构造处与上游写法不同；
-- 不再复制 `person_shift` / `name_score`。
-
-上游以后需要某个被删掉的方法时，从同一个 commit 重新复制。
-
-另外 `cargo fmt` 按本仓库默认规则重新折行。上游的 `rustfmt.toml` 宽度不同，所以空白和换行可能与上游 checkout 不完全一致；语义没有变化。
+- 模块顶部加了 `#![allow(dead_code)]`：逐字副本里有些方法本仓库用不到（`read_or_empty`、`begin_address` 等），保留它们是为了让副本完整，不必为了消除警告删掉上游代码。
+- `cargo fmt` 按本仓库默认规则重新折行。上游的 `rustfmt.toml` 宽度不同，所以空白和换行可能与上游 checkout 不完全一致；语义没有变化。
 
 ## 复制了哪些
 
@@ -67,14 +63,20 @@ pub struct ...
 const LONGEST_LIST: u64 = 2_000;
 
 pub struct PointerList {
+    header: u64,
     begin: u64,
     end: u64,
+    capacity: u64,
 }
 
 impl PointerList {
     pub fn read(...)
+    pub fn read_or_empty(...)
     pub fn read_up_to(...)
     pub fn len(...)
+    pub fn begin_address(...)
+    pub fn header(...)
+    pub fn words(...)
     pub fn elements(...)
 }
 ```
@@ -87,6 +89,12 @@ impl PointerList {
 | `removal_patches` / `Patches` / `Patch` | 写回用，只读工具不需要 |
 
 这些都不在读取路径上，少了它们不影响 `read` / `elements`。
+
+### `person_shift` / `name_score`
+
+来自上游 `crates/fmlibre-core/src/players.rs`。`person_shift` 在 `person_block_shifts` 的候选偏移里挑“姓名解码得分最高”的一个；`name_score` 数三个姓名片段里能解码的个数，并用 UID 是否为 0 先做排除。两个函数原样保留。
+
+上游的 `read_players` 按对象 vtable 缓存探测结果；`players.rs` 现在固定使用 shift 0，不调用这两个函数。副本保留是为了和上游逐字对照，以后需要处理球员兼教练时可以重新接上。
 
 ## 为什么不直接依赖上游
 
@@ -114,6 +122,7 @@ cargo tree -p fm27-human-club | Select-String 'fmlibre-core'
 # 3. 在 cargo 的 checkout 里对比
 $checkout = '<checkout>\crates\fmlibre-core\src'
 rg -n "pub\(crate\) struct PointerList" "$checkout\transfer.rs"
+rg -n "pub\(crate\) fn (person_shift|name_score)" "$checkout\players.rs"
 ```
 
 `<checkout>` 一般是：
@@ -129,7 +138,8 @@ rg -n "pub\(crate\) struct PointerList" "$checkout\transfer.rs"
 | 上游变化 | 处理 |
 | --- | --- |
 | `PointerList` 出现在 `pub use transfer` | 删除本文件里的副本，改调上游 |
-| 函数签名或内部逻辑变化 | 按新 commit 重新复制用到的部分，不要手动改逻辑 |
+| `person_shift` / `name_score` 变成公开 | 删除本文件里的副本，改调上游 |
+| 函数签名或内部逻辑变化 | 按新 commit 重新逐字复制，不要手动改副本 |
 | 新增了只读需要的字段/方法 | 同样逐字复制，不在这里写“改进版” |
 
 判断副本是否过期时，先看 `Cargo.lock` 的 commit，再和文件头记录对比。版本没变就不用动。
