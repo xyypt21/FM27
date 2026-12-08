@@ -70,21 +70,8 @@ pub fn boost_human_team_abilities(
     let mut changed = 0;
     for object in human_team_objects(session)? {
         let player = read_player(session, object)?;
-        if player.date_of_birth > today {
-            return Err(format!(
-                "player {}: the date of birth is after the in-game date",
-                player.uid
-            ));
-        }
-        let age = age_in_tenths(player.date_of_birth, today);
-        if !(100..=1000).contains(&age) {
-            return Err(format!(
-                "player {}: age {}.{} is outside 10.0..=100.0",
-                player.uid,
-                age / 10,
-                age % 10
-            ));
-        }
+        let age = age_in_tenths(player.date_of_birth, today)
+            .map_err(|error| format!("player {}: {error}", player.uid))?;
         let Some(ceiling) = ages.ceiling(age, player.potential_ability) else {
             continue;
         };
@@ -107,16 +94,16 @@ pub fn boost_human_team_abilities(
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
-/// 调用方需先确认 `today` 不早于出生日期。
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> u32 {
+/// 年龄必须在 10.0 到 100.0 之间，否则返回错误。
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String> {
     let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
-    let years = u32::from(today.year - date_of_birth.year - u16::from(!birthday_passed));
+    let years = i64::from(today.year) - i64::from(date_of_birth.year) - i64::from(!birthday_passed);
     let birthday = FmDate {
         year: today.year,
         month: date_of_birth.month,
         day: date_of_birth.day,
     };
-    let year_days = i32::from(
+    let year_days = i64::from(
         FmDate {
             year: today.year,
             month: 12,
@@ -124,9 +111,19 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> u32 {
         }
         .day_of_year(),
     );
-    let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
+    let days = i64::from(today.day_of_year()) - i64::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + year_days } else { days };
-    years * 10 + elapsed as u32 * 10 / year_days as u32
+    let age = years * 10 + elapsed * 10 / year_days;
+    if (100..=1000).contains(&age) {
+        Ok(age as u32)
+    } else {
+        let sign = if age < 0 { "-" } else { "" };
+        Err(format!(
+            "age {sign}{}.{} is outside 10.0..=100.0",
+            age.abs() / 10,
+            age.abs() % 10
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -141,27 +138,35 @@ mod tests {
     #[test]
     fn counts_fractional_years_to_one_decimal() {
         let today = date(2026, 7, 13);
-        assert_eq!(age_in_tenths(date(2003, 7, 13), today), 230);
-        assert_eq!(age_in_tenths(date(2003, 1, 13), today), 234);
+        assert_eq!(age_in_tenths(date(2003, 7, 13), today), Ok(230));
+        assert_eq!(age_in_tenths(date(2003, 1, 13), today), Ok(234));
         // 差一天满 23 岁：364/365 截断后是 .9，不是 .0。
-        assert_eq!(age_in_tenths(date(2003, 7, 14), today), 229);
+        assert_eq!(age_in_tenths(date(2003, 7, 14), today), Ok(229));
     }
 
     #[test]
     fn truncates_to_one_decimal() {
         let today = date(2026, 1, 2);
         // 一天是 1/365 年，约 0.003 年，保留一位后仍是 .0。
-        assert_eq!(age_in_tenths(date(2000, 1, 1), today), 260);
+        assert_eq!(age_in_tenths(date(2000, 1, 1), today), Ok(260));
         // 36 天约 0.098 年，仍是 .0。
-        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 6)), 260);
+        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 6)), Ok(260));
         // 37 天约 0.101 年，截断后是 .1。
-        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 7)), 261);
+        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2026, 2, 7)), Ok(261));
     }
 
     #[test]
     fn uses_the_leap_year_length() {
         // 闰年年末：365/366 年，截断后是 .9。
-        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2028, 12, 31)), 289);
+        assert_eq!(age_in_tenths(date(2000, 1, 1), date(2028, 12, 31)), Ok(289));
+    }
+
+    #[test]
+    fn rejects_ages_outside_ten_to_one_hundred() {
+        let today = date(2026, 7, 13);
+        assert!(age_in_tenths(date(2016, 7, 14), today).is_err()); // 9.9
+        assert!(age_in_tenths(date(1925, 7, 12), today).is_err()); // 101.0
+        assert!(age_in_tenths(date(2027, 1, 1), today).is_err()); // future
     }
 
     #[test]
