@@ -33,7 +33,7 @@ name	uid	age	ca	pa
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
 
-同一名球员出现在多支球队时按 UID 只输出一次。
+同一名球员如果同时出现在多支球队的名单里，就会输出多次。
 
 球员对象先按 RTTI 类名确认类型，再选 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`。类名不对或任一字段读不出时报错并返回非零退出码。
 
