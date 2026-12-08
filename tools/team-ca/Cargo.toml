@@ -1,0 +1,11 @@
+[package]
+name = "fm27-team-ca"
+description = "Raise the current ability of every player in the human manager's teams by one"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fm27-read = { path = "../.." }

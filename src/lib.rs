@@ -1,4 +1,4 @@
-//! 工具共用的 FM27 定向读取。
+//! 工具共用的 FM27 定向读取与少量写入。
 //!
 //! 实现放在这里的 `src/`；`tools/` 下只保留参数与输出，业务读取都在这个库里。
 //! 只使用上游维护的 layout 与 profile，从游戏自己的指针开始读取，不扫描俱乐部总表、
@@ -15,13 +15,28 @@ use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
 pub use human::{Club, human_clubs};
-pub use squad::{SquadPlayer, human_team_players};
+pub use squad::{SquadPlayer, boost_human_team_abilities, human_team_players};
 
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。
 pub fn connect() -> Result<Session, String> {
+    connect_with(false)
+}
+
+/// 找到正在运行的 FM27，以读写方式打开并建立会话。
+///
+/// 只有需要改游戏内存的工具才用它；其余工具继续用只读的 [`connect`]。
+pub fn connect_writable() -> Result<Session, String> {
+    connect_with(true)
+}
+
+fn connect_with(writable: bool) -> Result<Session, String> {
     let pid = find_game(None).map_err(|error| error.to_string())?;
-    let process = Process::open_read(pid)
-        .map_err(|error| format!("could not open process {pid}: {error}"))?;
+    let process = if writable {
+        Process::open_read_write(pid)
+    } else {
+        Process::open_read(pid)
+    }
+    .map_err(|error| format!("could not open process {pid}: {error}"))?;
     Session::connect(process, ArraySource::ProfileFirst)
         .map_err(|error| format!("could not read the game: {error}"))
 }
@@ -46,4 +61,11 @@ pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String> {
     process
         .read_u64(at)
         .map_err(|error| format!("could not read {at:#x}: {error}"))
+}
+
+/// 写入 2 字节，按小端拆开。
+pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), String> {
+    process
+        .write_bytes(at, &value.to_le_bytes())
+        .map_err(|error| format!("could not write {at:#x}: {error}"))
 }

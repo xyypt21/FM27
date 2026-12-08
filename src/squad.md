@@ -1,6 +1,6 @@
 # `squad.rs`
 
-从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行。
+从人类经理执教的俱乐部出发，读出其所有球队的球员，整理成可以直接显示的行；也提供把这些球员的 CA 统一加一。
 
 ## `SquadPlayer`
 
@@ -88,7 +88,7 @@ for &team in &teams {
 fn team_players(session: &Session, team: u64) -> Result<Vec<SquadPlayer>, String>
 ```
 
-1. 用 `PointerList` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
+1. 用 `team_objects` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
 2. 每个对象交给 `players::read_player`；
 3. 类名不对或字段读不出时 `read_player` 返回 `Err`，整次读取终止；
 4. 组装 `SquadPlayer`。
@@ -109,6 +109,39 @@ date_of_birth: player.date_of_birth,
 
 生日在 `players::read_player` 里已经确认能读出，这里原样传给 `SquadPlayer`，不再计算年龄。日期格式化由工具负责，`FmDate` 本身只保存年、月、日。
 
+## `boost_human_team_abilities`
+
+```rust
+pub fn boost_human_team_abilities(session: &Session, delta: i16) -> Result<usize, String>
+```
+
+遍历路径和 `human_team_players` 相同，但每个对象多一步写回：
+
+```rust
+if !session.process.can_write() {
+    return Err("the game was opened read-only".to_owned());
+}
+let player = read_player(session, object)?;
+let ability = i32::from(player.current_ability) + i32::from(delta);
+let ability = u16::try_from(ability)?;
+write_current_ability(session, object, ability)?;
+```
+
+- 会话必须以读写方式打开，否则直接报错；
+- 同一名球员出现在多支球队名单里时按对象地址去重，只加一次；
+- 读球员、范围检查和写回任何一步失败都会终止，不会跳过；
+- 返回实际改动的球员数，一个都没有时返回错误。
+
+`fm27-team-ca` 调用它时 `delta` 是 `1`。
+
+## `team_objects`
+
+```rust
+fn team_objects(session: &Session, team: u64) -> Result<Vec<u64>, String>
+```
+
+`team_players` 和 `boost_human_team_abilities` 共用这个函数读球队名单的指针列表，避免两处各写一遍 `PointerList` 读取和错误处理。
+
 ## 必要性
 
 这一层把三个上游能力拼成工具要的结果：
@@ -122,7 +155,7 @@ read_player       每个球员的字段
 它自己不定义偏移，不自己探测人员区块，也不扫描总表。保留这一层的理由是：
 
 - “俱乐部 → 球队 → 球员”的顺序和校验集中在一个地方；
-- 输出字段的整理（姓名、出生日期）只有一份；
+- 输出字段的整理（姓名、出生日期）和 CA 写回只有一份；
 - 以后加“所有球队”“关联 B 队”或 JSON 输出时，不需要改底层读取。
 
 如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 和 `team_players` 的一部分。

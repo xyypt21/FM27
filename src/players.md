@@ -31,15 +31,21 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
 const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 
+fn shift_of(session: &Session, object: u64) -> Result<u64, String>
+```
+
+`read_player` 和 `write_current_ability` 都先调用 `shift_of`：
+
+```rust
 let class = class_of(process, &session.plugin, object)
     .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
-let shift = if class == mangled(PLAYER_CLASS) {
-    0
-} else if class == mangled(PLAYER_COACH_CLASS) {
-    0xF8
-} else {
-    return Err(format!("player object {object:#x} has an unexpected class {class}"));
-};
+if class == mangled(PLAYER_CLASS) {
+    return Ok(0);
+}
+if class == mangled(PLAYER_COACH_CLASS) {
+    return Ok(0xF8);
+}
+Err(format!("player object {object:#x} has an unexpected class {class}"))
 ```
 
 先用 RTTI 读对象的类名，再按类决定人员区块偏移：
@@ -99,6 +105,25 @@ potential_ability: potential_ability as i16,
 ```
 
 PA 是 2 字节。负数表示“潜力是一个范围”，`as i16` 是按补码重新解释，不是数值换算。
+
+## `write_current_ability`
+
+```rust
+pub(crate) fn write_current_ability(
+    session: &Session,
+    object: u64,
+    ability: u16,
+) -> Result<(), String>
+```
+
+```rust
+let shift = shift_of(session, object)?;
+write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
+```
+
+先做和读取一样的类名校验，再把 2 字节的 CA 写回原位置。CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。
+
+写入要求 `session` 由 `connect_writable` 打开；只读会话会在 `write_u16` 里被上游拒绝。
 
 ## 必要性
 

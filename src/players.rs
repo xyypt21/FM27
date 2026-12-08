@@ -7,7 +7,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 
-use crate::{read_u16, read_u32, read_u64};
+use crate::{read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -26,24 +26,28 @@ pub(crate) struct Player {
     pub potential_ability: i16,
 }
 
+/// 按 RTTI 类名返回人员区块偏移：普通球员 0，球员兼教练 `0xF8`。
+fn shift_of(session: &Session, object: u64) -> Result<u64, String> {
+    let process = &session.process;
+    let class = class_of(process, &session.plugin, object)
+        .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
+    if class == mangled(PLAYER_CLASS) {
+        return Ok(0);
+    }
+    if class == mangled(PLAYER_COACH_CLASS) {
+        return Ok(0xF8);
+    }
+    Err(format!(
+        "player object {object:#x} has an unexpected class {class}"
+    ))
+}
+
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
 /// 类名不是这两种球员、或任一字段读不出时返回错误。
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, String> {
     let (process, p) = (&session.process, &session.layout.player);
-    let class = class_of(process, &session.plugin, object)
-        .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
-    let player_class = mangled(PLAYER_CLASS);
-    let coach_class = mangled(PLAYER_COACH_CLASS);
-    let shift = if class == player_class {
-        0
-    } else if class == coach_class {
-        0xF8
-    } else {
-        return Err(format!(
-            "player object {object:#x} has an unexpected class {class}"
-        ));
-    };
+    let shift = shift_of(session, object)?;
     let at = |offset: u64| object + p.at(offset, shift);
     let uid = read_u32(process, at(p.uid))?;
     let first_name = read_name_entry(process, read_u64(process, at(p.first_name))?)
@@ -65,4 +69,20 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
         current_ability,
         potential_ability: potential_ability as i16,
     })
+}
+
+/// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，
+/// 但仍先校验对象确实是球员。
+pub(crate) fn write_current_ability(
+    session: &Session,
+    object: u64,
+    ability: u16,
+) -> Result<(), String> {
+    let p = &session.layout.player;
+    let shift = shift_of(session, object)?;
+    write_u16(
+        &session.process,
+        object + p.at(p.current_ability, shift),
+        ability,
+    )
 }

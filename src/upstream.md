@@ -84,7 +84,7 @@ impl PointerList {
 | 上游项 | 没复制的原因 |
 | --- | --- |
 | `room` | 需要 `HeapLayout`，上游没有从 `fmlibre_core` 导出它，下游拿不到 |
-| `removal_patches` / `Patches` / `Patch` | 写回用，只读工具不需要 |
+| `removal_patches` / `Patches` / `Patch` | 上游的写回补丁，改 CA 用不到 |
 
 这些都不在读取路径上，少了它们不影响 `read` / `elements`。
 
