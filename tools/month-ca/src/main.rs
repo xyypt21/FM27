@@ -128,9 +128,9 @@ fn step(previous: &Observation, current: &Observation) -> Step {
     }
 }
 
-/// 存档计数变大说明游戏读了一个存档；读不到计数时无法判断。
+/// 存档计数变化说明游戏读了存档或重启后计数重新开始；读不到计数时无法判断。
 fn save_loaded(previous: Option<u64>, current: Option<u64>) -> bool {
-    matches!((previous, current), (Some(before), Some(now)) if now > before)
+    matches!((previous, current), (Some(before), Some(now)) if now != before)
 }
 
 fn delta(months: i64) -> u16 {
@@ -202,6 +202,13 @@ mod tests {
     fn a_save_load_resets_before_the_month_comparison() {
         let previous = observation(2026, 7, Some(3));
         let current = observation(2026, 9, Some(4));
+        assert_eq!(step(&previous, &current), Step::SaveLoaded);
+    }
+
+    #[test]
+    fn a_reset_save_counter_also_counts_as_a_load() {
+        let previous = observation(2026, 7, Some(7));
+        let current = observation(2026, 9, Some(1));
         assert_eq!(step(&previous, &current), Step::SaveLoaded);
     }
 
