@@ -36,13 +36,9 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
 
     let keeper = read(begin)?;
     let address = read(keeper + familiarity.club)?;
-    let Some(class) = class_of(process, &session.plugin, address) else {
-        return Err(format!("the club at {address:#x} is not a game object"));
-    };
-    if class != mangled(CLUB_CLASS) {
-        return Err(format!(
-            "the club at {address:#x} is {class}, not {CLUB_CLASS}"
-        ));
+    let club_class = mangled(CLUB_CLASS);
+    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
+        return Err(format!("the club at {address:#x} is not a club"));
     }
     let uid = process
         .read_u32(address + session.layout.club.uid)

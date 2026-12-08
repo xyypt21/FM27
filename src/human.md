@@ -69,13 +69,12 @@ let address = read(keeper + familiarity.club)?;
 ### 俱乐部类名
 
 ```rust
-let Some(class) = class_of(process, &session.plugin, address) else {
+if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::CLUB").as_str()) {
     return Err(...);
-};
-if class != mangled("db::CLUB") { return Err(...); }
+}
 ```
 
-`class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
+`class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
 ### UID
 
