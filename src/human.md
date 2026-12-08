@@ -76,15 +76,25 @@ let address = read(keeper + familiarity.club)?;
 
 列表通过整体校验后，正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让结果少一个俱乐部却仍然返回成功，调用方无法区分“只有一个主控”和“另一个主控读失败”。严格报错至少能暴露数据与预期不一致。
 
+### 俱乐部类名
+
+```rust
+let Some(class) = class_of(process, &session.plugin, address) else {
+    return Err(...);
+};
+if class != mangled("db::CLUB") { return Err(...); }
+```
+
+`class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
+
 ### UID 与去重
 
 ```rust
 let uid = process.read_u32(address + session.layout.club.uid)?;
-if uid == 0 { return Err(...); }
 if !clubs.iter().any(|club| club.uid == uid) { ... }
 ```
 
-UID 为 0 不能作为俱乐部身份，直接报错。同一个俱乐部可能被多个 keeper 指向，按 UID 去重。
+UID 用于标识和去重。同一个俱乐部可能被多个 keeper 指向，按 UID 去重。
 
 ### 空结果的语义
 
@@ -104,6 +114,6 @@ if clubs.is_empty() {
 静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → UID
 ```
 
-`MOST_MANAGERS` 上限和 UID 去重是这个项目自己的约束，不是上游 API 的一部分。
+`MOST_MANAGERS` 上限、俱乐部类名校验和 UID 去重是这个项目自己的约束，不是上游 API 的一部分。
 
 如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。

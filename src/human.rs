@@ -1,9 +1,13 @@
 //! 从训练经理的列表读取人类经理执教的俱乐部。
 
+use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
 /// 训练经理最多为多少名人类经理保存记录；超出的列表按异常处理。
 const MOST_MANAGERS: u64 = 64;
+
+/// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
+const CLUB_CLASS: &str = "db::CLUB";
 
 /// 人类经理执教的俱乐部：UID 和对象地址。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,16 +43,22 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
         ));
     }
 
+    let club_class = mangled(CLUB_CLASS);
     let mut clubs: Vec<Club> = Vec::new();
     for at in (begin..end).step_by(8) {
         let keeper = read(at)?;
         let address = read(keeper + familiarity.club)?;
+        let Some(class) = class_of(process, &session.plugin, address) else {
+            return Err(format!("the club at {address:#x} is not a game object"));
+        };
+        if class != club_class {
+            return Err(format!(
+                "the club at {address:#x} is {class}, not {CLUB_CLASS}"
+            ));
+        }
         let uid = process
             .read_u32(address + session.layout.club.uid)
             .map_err(|error| format!("could not read the club UID at {address:#x}: {error}"))?;
-        if uid == 0 {
-            return Err(format!("the club at {address:#x} has UID zero"));
-        }
         if !clubs.iter().any(|club| club.uid == uid) {
             clubs.push(Club { uid, address });
         }
