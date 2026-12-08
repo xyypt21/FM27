@@ -42,7 +42,12 @@ fn run() -> Result<(), String> {
 fn ability_ages() -> Result<AbilityAges, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        return Ok(AbilityAges::default());
+        return Ok(AbilityAges {
+            growth_age: 23,
+            ninety_age: 21,
+            eighty_age: 19,
+            seventy_age: 17,
+        });
     }
     if args.len() != 4 {
         return Err(usage());

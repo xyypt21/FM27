@@ -18,17 +18,6 @@ pub struct AbilityAges {
     pub seventy_age: u16,
 }
 
-impl Default for AbilityAges {
-    fn default() -> Self {
-        Self {
-            growth_age: 23,
-            ninety_age: 21,
-            eighty_age: 19,
-            seventy_age: 17,
-        }
-    }
-}
-
 impl AbilityAges {
     /// 返回这个年龄的 CA 上限；`age` 是十分之一年，超过 `growth_age` 返回 `None`。
     fn ceiling(self, age: u32, potential: u16) -> Option<u16> {
@@ -169,7 +158,12 @@ mod tests {
 
     #[test]
     fn uses_age_tiers_on_the_decimal_age() {
-        let ages = AbilityAges::default();
+        let ages = AbilityAges {
+            growth_age: 23,
+            ninety_age: 21,
+            eighty_age: 19,
+            seventy_age: 17,
+        };
         assert_eq!(ages.ceiling(170, 100), Some(70));
         assert_eq!(ages.ceiling(171, 100), Some(80));
         assert_eq!(ages.ceiling(190, 100), Some(80));
