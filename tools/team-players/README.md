@@ -33,7 +33,7 @@ name	uid	age	ca	pa
   → 每个球员对象：UID、姓名片段、生日、CA、PA
 ```
 
-球员的人员区块偏移由 `players::read_player` 固定使用 layout 的基础偏移（shift 为 0），不再按 vtable 探测或缓存。球队名单里是普通球员，不使用球员兼教练的 `0xF8` 偏移。
+球员对象先按 RTTI 类名确认是 `db::ACTUAL_PLAYER`，再按 layout 的固定人员区块偏移读取（shift 为 0）。类名不符或字段读不出时跳过；球队名单里是普通球员，不使用球员兼教练的 `0xF8` 偏移。
 
 ## 限制
 

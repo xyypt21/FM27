@@ -23,13 +23,27 @@ pub(crate) struct Player {
 pub(crate) fn read_player(session: &Session, object: u64) -> Option<Player>
 ```
 
+### 类名校验
+
+```rust
+const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
+
+if class_of(process, &session.plugin, object).as_deref() != Some(mangled(PLAYER_CLASS).as_str()) {
+    return None;
+}
+```
+
+先用 RTTI 确认对象是普通球员 `db::ACTUAL_PLAYER`。球队名单里正常都是这个类；指针指到别的对象、或对象不可读时，`class_of` 返回 `None`，直接跳过。类和 layout 一样绑定当前 build，版本变化时要一起核对。
+
+CA 位于人员区块之前，偏移是 `PlayerLayout::current_ability`，不随类或偏移变化；类名校验只是保证这个对象确实可以按球员 layout 读取。UID、姓名、生日等字段也各用 layout 里的固定偏移。
+
 ### 固定偏移
 
 ```rust
 let at = |offset: u64| object + p.at(offset, 0);
 ```
 
-球队名单里的都是普通球员，人员区块使用 layout 的基础偏移。上游的 `person_block_shifts` 还包含 `0xF8`，那是球员兼教练的对象；这个工具不读取那类对象，所以不做探测，也不按 vtable 缓存。
+普通球员的人员区块使用 layout 的基础偏移。上游的 `person_block_shifts` 还包含 `0xF8`，那是球员兼教练的对象；这个工具只接受 `db::ACTUAL_PLAYER`，不支持那类对象，所以不做探测，也不按 vtable 缓存。
 
 ### `at`
 
@@ -80,4 +94,4 @@ last_name: read_name_entry(process, u64_at(p.last_name)),
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：从单个对象按固定偏移定位字段、解释 PA，读不出的对象返回 `None`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：用 RTTI 类名确认对象是球员，再按固定偏移定位字段、解释 PA，读不出的对象返回 `None`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
