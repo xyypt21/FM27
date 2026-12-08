@@ -21,11 +21,6 @@ pub use squad::{SquadPlayer, human_team_players};
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。
 pub fn connect() -> Result<Session, String> {
     let pid = find_game(None).map_err(|error| error.to_string())?;
-    connect_to(pid)
-}
-
-/// [`connect`]，但读取指定的进程。
-pub fn connect_to(pid: u32) -> Result<Session, String> {
     let process = Process::open_read(pid)
         .map_err(|error| format!("could not open process {pid}: {error}"))?;
     Session::connect(process, ArraySource::ProfileFirst)

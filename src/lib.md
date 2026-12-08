@@ -8,6 +8,7 @@
 | --- | --- |
 | [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、生日、CA、PA |
+| [read.md](read.md) | 固定宽度整数读取与统一错误文本 |
 | [squad.md](squad.md) | 俱乐部 → 第一支球队 → 球员名单 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
@@ -16,6 +17,7 @@
 ```rust
 mod human;
 mod players;
+mod read;
 mod squad;
 mod upstream;
 ```
@@ -24,18 +26,19 @@ mod upstream;
 | --- | --- |
 | `human` | 训练经理 → 人类俱乐部 |
 | `players` | 球员对象 → 姓名、生日、CA、PA |
+| `read` | 读取 2、4、8 字节整数，错误统一为文本 |
 | `squad` | 俱乐部 → 第一支球队 → 球员名单 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 调用关系是单向的：
 
 ```text
-connect / connect_to
-        │
-        ▼
+connect
+   │
+   ▼
 human_clubs ──► Club
-        │
-        ▼
+   │
+   ▼
 human_team_players
    ├─ club_teams   ──► PointerList  (upstream)
    └─ team_players ──► read_player  ──► person_shift (upstream)
@@ -61,11 +64,12 @@ pub use squad::{SquadPlayer, human_team_players};
 ```rust
 pub fn connect() -> Result<Session, String> {
     let pid = find_game(None).map_err(|error| error.to_string())?;
-    connect_to(pid)
+    let process = Process::open_read(pid)?;
+    Session::connect(process, ArraySource::ProfileFirst)
 }
 ```
 
-`find_game(None)` 让上游自己找正在运行的 FM27 进程。找到后交给 `connect_to`。
+`find_game(None)` 让上游自己找正在运行的 FM27 进程。找到后以只读方式打开进程，再交给 `Session::connect`。
 
 `Session::connect` 由上游完成的主要工作：
 
@@ -74,17 +78,6 @@ pub fn connect() -> Result<Session, String> {
 - 准备后续读取需要的所有位置。
 
 没有自己实现这些，是因为它们依赖上游维护的 build profile，重复实现只会跟着版本漂移。
-
-## `connect_to`
-
-```rust
-pub fn connect_to(pid: u32) -> Result<Session, String> {
-    let process = Process::open_read(pid)
-        .map_err(|error| format!("could not open process {pid}: {error}"))?;
-    Session::connect(process, ArraySource::ProfileFirst)
-        .map_err(|error| format!("could not read the game: {error}"))
-}
-```
 
 两个选择：
 
