@@ -131,7 +131,7 @@ pub fn boost_player_ability(
 
 1. 会话必须以读写方式打开，否则直接报错；
 2. 用 `human_team_objects` 拿到全部球员对象，逐个用 `read_player_uid` 找到 UID 匹配的对象；找不到时报错；
-3. 读取这名球员的 CA 和 PA；
+3. 读取这名球员的 CA 和 PA，两者都必须在 1 到 200 之间；
 4. 把 CA 增加 `delta`，增加后不超过 PA；如果 CA 本来就已经达到或超过 PA，就保持不变；
 5. 值有变化才写回，返回改动后的 `SquadPlayer`。
 

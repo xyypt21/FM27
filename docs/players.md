@@ -84,7 +84,24 @@ let current_ability = read_u16(process, at(p.current_ability))?;
 let potential_ability = read_u16(process, at(p.potential_ability))?;
 ```
 
-这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。
+这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA 和 PA 读出来后还会检查是否在 1 到 200 之间。
+
+### 取值范围
+
+```rust
+if !(1..=200).contains(&current_ability) {
+    return Err(format!(
+        "player object {object:#x}: current ability {current_ability} is outside 1..=200"
+    ));
+}
+if !(1..=200).contains(&potential_ability) {
+    return Err(format!(
+        "player object {object:#x}: potential ability {potential_ability} is outside 1..=200"
+    ));
+}
+```
+
+CA 和 PA 都只接受 1 到 200。超出这个范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
 
 姓名：
 

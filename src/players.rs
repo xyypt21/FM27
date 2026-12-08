@@ -68,6 +68,16 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
     .ok_or_else(|| format!("player object {object:#x}: the date of birth is empty"))?;
     let current_ability = read_u16(process, at(p.current_ability))?;
     let potential_ability = read_u16(process, at(p.potential_ability))?;
+    if !(1..=200).contains(&current_ability) {
+        return Err(format!(
+            "player object {object:#x}: current ability {current_ability} is outside 1..=200"
+        ));
+    }
+    if !(1..=200).contains(&potential_ability) {
+        return Err(format!(
+            "player object {object:#x}: potential ability {potential_ability} is outside 1..=200"
+        ));
+    }
     Ok(Player {
         uid,
         first_name,

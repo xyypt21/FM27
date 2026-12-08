@@ -40,6 +40,7 @@ Alex McCarthy	8601160	1989-12-03	119	140
 - 只在人类经理执教的球队里找 UID，找不到时报错；
 - 同一名球员出现在多支球队名单里时直接报错；
 - 写入前会校验 RTTI 类名，只处理 `db::ACTUAL_PLAYER` 和 `db::ACTUAL_PLAYER_AND_NON_PLAYER`；
+- 读取 CA 和 PA 时检查是否在 1 到 200 之间，超出时报错，不写内存；
 - CA 不会超过 PA。
 
 ## 限制
