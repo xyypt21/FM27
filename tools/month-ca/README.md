@@ -8,7 +8,7 @@
 cargo run -p fm27-month-ca
 ```
 
-默认每 10 秒检查一次：
+默认写死每 10 秒检查一次：
 
 ```text
 watching from 2026-07
@@ -19,16 +19,16 @@ save loaded; baseline reset to 2026-06
 ## 参数
 
 ```text
-fm27-month-ca [--interval seconds] [growth_age ninety_age eighty_age seventy_age]
+fm27-month-ca [growth_age ninety_age eighty_age seventy_age]
 ```
 
-- `--interval`：轮询间隔，默认 10 秒，最少 1 秒；
+- 轮询间隔固定为 10 秒，不能改；
 - 四个年龄：默认 `23 21 19 17`，含义和 `fm27-team-ca` 相同。
 
 示例：
 
 ```text
-cargo run -p fm27-month-ca -- --interval 5 24 22 20 18
+cargo run -p fm27-month-ca -- 24 22 20 18
 ```
 
 ## 月份规则

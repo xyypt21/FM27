@@ -11,15 +11,15 @@ use std::time::Duration;
 
 use fm27_read::{AbilityAges, boost_human_team_abilities, connect, connect_writable};
 
-/// 默认轮询间隔，单位秒。
-const DEFAULT_INTERVAL: u64 = 10;
+/// 轮询间隔写死为 10 秒。
+const POLL_INTERVAL: Duration = Duration::from_secs(10);
 
 fn main() -> ExitCode {
     if std::env::args().any(|arg| arg == "--help" || arg == "-h") {
         println!("{}", usage());
         return ExitCode::SUCCESS;
     }
-    match config().and_then(|config| watch(&config)) {
+    match config().and_then(watch) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
@@ -66,7 +66,7 @@ enum Step {
     Boost { months: i64 },
 }
 
-fn watch(config: &Config) -> Result<(), String> {
+fn watch(ages: AbilityAges) -> Result<(), String> {
     let mut baseline: Option<Observation> = None;
 
     loop {
@@ -92,7 +92,7 @@ fn watch(config: &Config) -> Result<(), String> {
                     Step::SameMonth => {
                         baseline = Some(now);
                     }
-                    Step::Boost { months } => match boost(delta(months), config.ages) {
+                    Step::Boost { months } => match boost(delta(months), ages) {
                         Ok(changed) => {
                             println!(
                                 "{}: month advanced by {months}; updated {changed} players",
@@ -106,7 +106,7 @@ fn watch(config: &Config) -> Result<(), String> {
             },
             Err(error) => eprintln!("{error}"),
         }
-        sleep(config.interval);
+        sleep(POLL_INTERVAL);
     }
 }
 
@@ -156,40 +156,9 @@ fn delta(months: i64) -> u16 {
     u16::try_from(months).unwrap_or(u16::MAX)
 }
 
-struct Config {
-    interval: Duration,
-    ages: AbilityAges,
-}
-
-fn config() -> Result<Config, String> {
-    let mut interval = DEFAULT_INTERVAL;
-    let mut ages = Vec::new();
-    let mut args = std::env::args().skip(1);
-
-    while let Some(arg) = args.next() {
-        if let Some(value) = arg.strip_prefix("--interval=") {
-            interval = parse_interval(value)?;
-        } else if arg == "--interval" {
-            let value = args.next().ok_or("--interval needs a number of seconds")?;
-            interval = parse_interval(&value)?;
-        } else {
-            ages.push(arg);
-        }
-    }
-
-    if interval == 0 {
-        return Err("interval must be at least 1 second".to_owned());
-    }
-    Ok(Config {
-        interval: Duration::from_secs(interval),
-        ages: ability_ages(&ages)?,
-    })
-}
-
-fn parse_interval(value: &str) -> Result<u64, String> {
-    value
-        .parse()
-        .map_err(|_| format!("{value}: interval must be a non-negative integer"))
+fn config() -> Result<AbilityAges, String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    ability_ages(&args)
 }
 
 fn ability_ages(args: &[String]) -> Result<AbilityAges, String> {
@@ -219,8 +188,8 @@ fn ability_ages(args: &[String]) -> Result<AbilityAges, String> {
 }
 
 fn usage() -> String {
-    "usage: fm27-month-ca [--interval seconds] [growth_age ninety_age eighty_age seventy_age]\n\
-     defaults: interval 10 seconds, ages 23 21 19 17"
+    "usage: fm27-month-ca [growth_age ninety_age eighty_age seventy_age]\n\
+     defaults: ages 23 21 19 17; the game is checked every 10 seconds"
         .to_owned()
 }
 
