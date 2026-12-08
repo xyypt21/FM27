@@ -54,7 +54,7 @@ if roster.is_empty() {
 }
 ```
 
-俱乐部没有球队时跳过；所有俱乐部、所有球队都没有读到球员才返回错误。这样“某个俱乐部数据异常”和“完全没有可读名单”能区分开。
+所有俱乐部、所有球队都没有读到球员才返回错误。这表示整份名单为空，而不是某个俱乐部的数据异常。
 
 ## `club_teams`
 
@@ -62,7 +62,17 @@ if roster.is_empty() {
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
 ```
 
-读俱乐部对象自己的球队列表，只保留一项校验：
+读俱乐部对象自己的球队列表。
+
+```rust
+let list = PointerList::read(process, club.address + c.teams)
+    .map_err(|error| error.to_string())?
+    .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
+```
+
+`PointerList::read` 返回 `Result<Option<PointerList>, MoveError>`：`Err` 是内存读不出，`Ok(None)` 是头部内容不构成合法列表。两种都按错误处理，不再把 `None` 当作空球队列表。
+
+然后只保留一项校验：
 
 ```rust
 for &team in &teams {
@@ -82,7 +92,7 @@ fn team_players(
 ) -> Result<Vec<SquadPlayer>, String>
 ```
 
-1. 用 `PointerList` 读 `team + team.players` 的指针列表；
+1. 用 `PointerList` 读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
 2. 每个对象交给 `players::read_player`；
 3. 类名不对或字段读不出时 `read_player` 返回 `Err`，整次读取终止；
 4. 组装 `SquadPlayer`。

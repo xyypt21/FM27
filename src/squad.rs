@@ -42,11 +42,9 @@ pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String>
 /// 读取位于 `club` 的俱乐部的球队；每支球队都必须指回该俱乐部。
 fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
-    let Some(list) =
-        PointerList::read(process, club.address + c.teams).map_err(|error| error.to_string())?
-    else {
-        return Ok(Vec::new());
-    };
+    let list = PointerList::read(process, club.address + c.teams)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
     let teams = list.elements(process).map_err(|error| error.to_string())?;
     for &team in &teams {
         let owner = read_u64(process, team + t.club)?;
@@ -62,11 +60,9 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
 
 /// 读取一支球队名单里的球员，从球员对象直接读取，不经过球员总表。
 fn team_players(session: &Session, team: u64, today: FmDate) -> Result<Vec<SquadPlayer>, String> {
-    let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)
+    let list = PointerList::read(&session.process, team + session.layout.team.players)
         .map_err(|error| error.to_string())?
-    else {
-        return Ok(Vec::new());
-    };
+        .ok_or_else(|| format!("team {team:#x}: its players list is not a valid list"))?;
     let objects = list
         .elements(&session.process)
         .map_err(|error| error.to_string())?;
