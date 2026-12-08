@@ -34,6 +34,12 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let manager = read(session.plugin.base + place.rva)?;
     let begin = read(manager + familiarity.managers)?;
     let end = read(manager + familiarity.managers + 8)?;
+    if end.checked_sub(begin) != Some(8) {
+        return Err(format!(
+            "the training manager keeps {} keeper(s), expected one",
+            end.saturating_sub(begin) / 8
+        ));
+    }
 
     let club_class = mangled(CLUB_CLASS);
     let mut clubs: Vec<Club> = Vec::new();

@@ -53,9 +53,12 @@ session.layout.familiarity
 let manager = read(session.plugin.base + place.rva)?;
 let begin = read(manager + familiarity.managers)?;
 let end = read(manager + familiarity.managers + 8)?;
+if end.checked_sub(begin) != Some(8) {
+    return Err(...);
+}
 ```
 
-keeper 列表是 `(begin, end)` 两个地址，按 8 字节步长遍历。没有 keeper 时返回空 `Vec`，由调用方处理。
+keeper 列表是 `(begin, end)` 两个地址。单人存档只有一个 keeper，所以长度必须正好 8 字节：0 项通常说明还没读档，多项则不是预期的单人存档。这一步也把后面的遍历限制在一项。
 
 ### 单个 keeper 失败也整体失败
 
@@ -94,6 +97,6 @@ UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效�
 静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → UID
 ```
 
-俱乐部类名校验是这个项目自己的约束，不是上游 API 的一部分。
+keeper 数量校验和俱乐部类名校验是这个项目自己的约束，不是上游 API 的一部分。
 
 如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。
