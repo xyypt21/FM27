@@ -1,13 +1,11 @@
 # `upstream.rs`
 
-上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改逻辑：函数体、字段、注释都保持上游的样子。
+上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改逻辑：函数体、字段、注释都保持上游的样子；只省略了本仓库不再使用的 `person_shift` / `name_score`。
 
 ```text
 src/upstream.rs
   LONGEST_LIST          上游读取指针列表的上限
   PointerList           上游 transfer.rs 里的 pub(crate) PointerList
-  person_shift          上游 players.rs 里的 pub(crate) person_shift
-  name_score            上游 players.rs 里的 pub(crate) name_score
 ```
 
 本仓库自己的读取逻辑不放在这里：
@@ -48,8 +46,9 @@ pub struct ...
 
 `upstream` 模块本身仍是 crate 私有，公开性只到本 crate 为止，不会暴露给 `tools/`。
 
-另外有两个不属于逻辑的调整：
+另外有三个不属于逻辑的调整：
 
+- 省略了 `players.rs` 不再使用的 `person_shift` / `name_score`。`players.rs` 现在固定用 shift 0，不回退到按姓名探测；以后要处理球员兼教练时再从同一 commit 复制回来。
 - 模块顶部加了 `#![allow(dead_code)]`：逐字副本里有些方法本仓库用不到（`read_or_empty`、`begin_address` 等），保留它们是为了让副本完整，不必为了消除警告删掉上游代码。
 - `cargo fmt` 按本仓库默认规则重新折行。上游的 `rustfmt.toml` 宽度不同，所以空白和换行可能与上游 checkout 不完全一致；语义没有变化。
 
@@ -90,12 +89,6 @@ impl PointerList {
 
 这些都不在读取路径上，少了它们不影响 `read` / `elements`。
 
-### `person_shift` / `name_score`
-
-来自上游 `crates/fmlibre-core/src/players.rs`。`person_shift` 在 `person_block_shifts` 的候选偏移里挑“姓名解码得分最高”的一个；`name_score` 数三个姓名片段里能解码的个数，并用 UID 是否为 0 先做排除。两个函数原样保留。
-
-上游的 `read_players` 按对象 vtable 缓存探测结果；`players.rs` 现在固定使用 shift 0，不调用这两个函数。副本保留是为了和上游逐字对照，以后需要处理球员兼教练时可以重新接上。
-
 ## 为什么不直接依赖上游
 
 `pub(crate)` 是编译期可见性，下游 crate 无法调用。可选的做法只有：
@@ -122,7 +115,6 @@ cargo tree -p fm27-human-club | Select-String 'fmlibre-core'
 # 3. 在 cargo 的 checkout 里对比
 $checkout = '<checkout>\crates\fmlibre-core\src'
 rg -n "pub\(crate\) struct PointerList" "$checkout\transfer.rs"
-rg -n "pub\(crate\) fn (person_shift|name_score)" "$checkout\players.rs"
 ```
 
 `<checkout>` 一般是：
@@ -138,7 +130,6 @@ rg -n "pub\(crate\) fn (person_shift|name_score)" "$checkout\players.rs"
 | 上游变化 | 处理 |
 | --- | --- |
 | `PointerList` 出现在 `pub use transfer` | 删除本文件里的副本，改调上游 |
-| `person_shift` / `name_score` 变成公开 | 删除本文件里的副本，改调上游 |
 | 函数签名或内部逻辑变化 | 按新 commit 重新逐字复制，不要手动改副本 |
 | 新增了只读需要的字段/方法 | 同样逐字复制，不在这里写“改进版” |
 
