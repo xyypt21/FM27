@@ -31,7 +31,6 @@ fn main() -> ExitCode {
 /// 一次观察到的游戏状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Observation {
-    pid: u32,
     month: Month,
     /// 游戏启动以来读过的存档数；读不到时为 `None`。
     loads: Option<u64>,
@@ -54,13 +53,9 @@ impl Month {
 /// 两次观察之间应该做什么。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
-    /// 换了游戏进程，按重启处理。
-    GameRestarted,
     /// 游戏读了一个存档，按读档处理。
     SaveLoaded,
-    /// 日期倒退但没检测到读档。
-    DateWentBack,
-    /// 月份没变。
+    /// 月份没有向前推进。
     SameMonth,
     /// 月份向前推进了这么多。
     Boost { months: i64 },
@@ -77,16 +72,8 @@ fn watch(ages: AbilityAges) -> Result<(), String> {
                     baseline = Some(now);
                 }
                 Some(previous) => match step(&previous, &now) {
-                    Step::GameRestarted => {
-                        println!("game restarted; baseline reset to {}", now.month.label());
-                        baseline = Some(now);
-                    }
                     Step::SaveLoaded => {
                         println!("save loaded; baseline reset to {}", now.month.label());
-                        baseline = Some(now);
-                    }
-                    Step::DateWentBack => {
-                        println!("date moved back; baseline reset to {}", now.month.label());
                         baseline = Some(now);
                     }
                     Step::SameMonth => {
@@ -117,7 +104,6 @@ fn observe() -> Result<Observation, String> {
         .game_date()
         .ok_or("the in-game date was not found")?;
     Ok(Observation {
-        pid: session.process.pid(),
         month: Month::of(date.year, date.month),
         loads: session.loads(),
     })
@@ -130,9 +116,6 @@ fn boost(months: u16, ages: AbilityAges) -> Result<usize, String> {
 }
 
 fn step(previous: &Observation, current: &Observation) -> Step {
-    if current.pid != previous.pid {
-        return Step::GameRestarted;
-    }
     if save_loaded(previous.loads, current.loads) {
         return Step::SaveLoaded;
     }
@@ -140,8 +123,6 @@ fn step(previous: &Observation, current: &Observation) -> Step {
         Step::Boost {
             months: current.month.0 - previous.month.0,
         }
-    } else if current.month.0 < previous.month.0 {
-        Step::DateWentBack
     } else {
         Step::SameMonth
     }
@@ -197,9 +178,8 @@ fn usage() -> String {
 mod tests {
     use super::{Month, Observation, Step, step};
 
-    fn observation(pid: u32, year: u16, month: u8, loads: Option<u64>) -> Observation {
+    fn observation(year: u16, month: u8, loads: Option<u64>) -> Observation {
         Observation {
-            pid,
             month: Month::of(year, month),
             loads,
         }
@@ -213,36 +193,29 @@ mod tests {
 
     #[test]
     fn advances_by_the_number_of_months() {
-        let previous = observation(1, 2026, 7, Some(3));
-        let current = observation(1, 2026, 9, Some(3));
+        let previous = observation(2026, 7, Some(3));
+        let current = observation(2026, 9, Some(3));
         assert_eq!(step(&previous, &current), Step::Boost { months: 2 });
     }
 
     #[test]
     fn a_save_load_resets_before_the_month_comparison() {
-        let previous = observation(1, 2026, 7, Some(3));
-        let current = observation(1, 2026, 9, Some(4));
+        let previous = observation(2026, 7, Some(3));
+        let current = observation(2026, 9, Some(4));
         assert_eq!(step(&previous, &current), Step::SaveLoaded);
     }
 
     #[test]
-    fn a_new_process_resets_before_a_save_load() {
-        let previous = observation(1, 2026, 7, Some(3));
-        let current = observation(2, 2026, 9, Some(4));
-        assert_eq!(step(&previous, &current), Step::GameRestarted);
-    }
-
-    #[test]
-    fn a_backwards_date_resets() {
-        let previous = observation(1, 2026, 9, Some(3));
-        let current = observation(1, 2026, 7, Some(3));
-        assert_eq!(step(&previous, &current), Step::DateWentBack);
+    fn a_backwards_date_waits_for_the_next_month() {
+        let previous = observation(2026, 9, Some(3));
+        let current = observation(2026, 7, Some(3));
+        assert_eq!(step(&previous, &current), Step::SameMonth);
     }
 
     #[test]
     fn an_unchanged_month_does_nothing() {
-        let previous = observation(1, 2026, 7, Some(3));
-        let current = observation(1, 2026, 7, Some(3));
+        let previous = observation(2026, 7, Some(3));
+        let current = observation(2026, 7, Some(3));
         assert_eq!(step(&previous, &current), Step::SameMonth);
     }
 }
