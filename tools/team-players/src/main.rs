@@ -24,10 +24,9 @@ fn run() -> Result<(), String> {
     let players = human_team_players(&session)?;
     println!("name\tuid\tage\tca\tpa");
     for player in players {
-        let age = player.age.map(|age| age.to_string()).unwrap_or_default();
         println!(
             "{}\t{}\t{}\t{}\t{}",
-            player.name, player.uid, age, player.current_ability, player.potential_ability
+            player.name, player.uid, player.age, player.current_ability, player.potential_ability
         );
     }
     Ok(())

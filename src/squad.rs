@@ -16,8 +16,8 @@ pub struct SquadPlayer {
     /// 名和姓，读取时已确认都能读出。
     pub name: String,
     pub uid: u32,
-    /// 按游戏当前日期算出的整岁年龄；游戏日期读不出时为 `None`。
-    pub age: Option<u16>,
+    /// 按游戏当前日期算出的整岁年龄。
+    pub age: u16,
     pub current_ability: u16,
     /// 负数表示潜力是一个范围，按补码重新解释。
     pub potential_ability: i16,
@@ -27,7 +27,9 @@ pub struct SquadPlayer {
 ///
 /// 只沿游戏自己的指针读取：人类俱乐部 → 俱乐部的球队列表 → 第一支球队 → 球队名单。
 pub fn human_team_players(session: &Session) -> Result<Vec<SquadPlayer>, String> {
-    let today = session.game_date();
+    let today = session
+        .game_date()
+        .ok_or_else(|| "could not read the game date".to_owned())?;
     let mut roster = Vec::new();
     for club in human_clubs(session)? {
         let teams = club_teams(session, &club)?;
@@ -71,11 +73,7 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
 }
 
 /// 读取一支球队名单里的球员，从球员对象直接读取，不经过球员总表。
-fn team_players(
-    session: &Session,
-    team: u64,
-    today: Option<FmDate>,
-) -> Result<Vec<SquadPlayer>, String> {
+fn team_players(session: &Session, team: u64, today: FmDate) -> Result<Vec<SquadPlayer>, String> {
     let Some(list) = PointerList::read(&session.process, team + session.layout.team.players)
         .map_err(|error| error.to_string())?
     else {
@@ -88,7 +86,12 @@ fn team_players(
     for object in objects {
         let player = read_player(session, object)?;
         let name = format!("{} {}", player.first_name, player.last_name);
-        let age = today.and_then(|today| player.date_of_birth.age_on(today));
+        let age = player.date_of_birth.age_on(today).ok_or_else(|| {
+            format!(
+                "player {}: the date of birth is after the game date",
+                player.uid
+            )
+        })?;
         players.push(SquadPlayer {
             name,
             uid: player.uid,

@@ -8,14 +8,14 @@
 pub struct SquadPlayer {
     pub name: String,
     pub uid: u32,
-    pub age: Option<u16>,
+    pub age: u16,
     pub current_ability: u16,
     pub potential_ability: i16,
 }
 ```
 
 - `name`：名和姓用空格连接；两者在读球员时都是必读字段。
-- `age`：按游戏当前日期算出的整岁；游戏日期读不出时为 `None`。生日在读球员时是必读字段。
+- `age`：按游戏当前日期算出的整岁；游戏日期读不出时整次读取报错。生日在读球员时是必读字段。
 - `potential_ability` 为负数时表示潜力是一个范围。
 
 这是给工具用的输出类型，不是内存布局，所以字段顺序和命名按显示需要来。
@@ -90,7 +90,7 @@ for &team in &teams {
 fn team_players(
     session: &Session,
     team: u64,
-    today: Option<FmDate>,
+    today: FmDate,
 ) -> Result<Vec<SquadPlayer>, String>
 ```
 
@@ -110,10 +110,12 @@ let name = format!("{} {}", player.first_name, player.last_name);
 ### 年龄
 
 ```rust
-let age = today.and_then(|today| player.date_of_birth.age_on(today));
+let age = player.date_of_birth.age_on(today).ok_or_else(|| {
+    format!("player {}: the date of birth is after the game date", player.uid)
+})?;
 ```
 
-`FmDate::age_on` 由上游实现，按“生日是否已过”计算整岁，不是简单减年份。游戏日期读不出时保持 `None`，由工具输出为空。
+`FmDate::age_on` 由上游实现，按“生日是否已过”计算整岁，不是简单减年份；生日晚于游戏日期时返回 `None`，这里当作错误。游戏日期在 `human_team_players` 开头读取，读不出时整次读取直接失败。
 
 ## 必要性
 
