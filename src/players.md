@@ -23,7 +23,7 @@ pub(crate) struct Player {
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, String>
 ```
 
-类名不对、类名读不出、任一字段读不出，都返回 `Err`；错误文本带球员对象地址和具体字段。
+类名不对、类名读不出、任一字段读不出，都返回 `Err`。`read_u16` / `read_u32` / `read_u64` 已经带地址信息，直接 `?` 向上传，不再为每个字段包一层错误文本。
 
 ### 按类名选偏移
 
@@ -65,26 +65,26 @@ CA 位于人员区块之前，偏移是 `PlayerLayout::current_ability`，所以
 ### 必读字段
 
 ```rust
-let uid = ...;                 // 读不出：报错
-let first_name = ...;          // 读不出：报错
-let last_name = ...;           // 读不出：报错
-let date_of_birth = ...;       // 读不出：报错
-let current_ability = ...;     // 读不出：报错
-let potential_ability = ...;   // 读不出：报错
+let uid = read_u32(process, at(p.uid))?;
+let current_ability = read_u16(process, at(p.current_ability))?;
+let potential_ability = read_u16(process, at(p.potential_ability))?;
 ```
 
-这些字段缺失时，这名球员无法可靠地显示，所以 `read_player` 返回 `Err`，整次读取终止。
+这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。
 
 姓名：
 
 ```rust
-let pointer = read_u64(process, at(offset))
-    .map_err(|error| format!("player object {object:#x}: could not read the {which} name: {error}"))?;
-read_name_entry(process, pointer)
-    .ok_or_else(|| format!("player object {object:#x}: could not read the {which} name"))?;
+let name = |offset: u64| {
+    read_name_entry(process, read_u64(process, at(offset))?).ok_or_else(|| {
+        format!("player object {object:#x}: could not read the name at {offset:#x}")
+    })
+};
+let first_name = name(p.first_name)?;
+let last_name = name(p.last_name)?;
 ```
 
-姓名指针和姓名条目只要有一层读不出就报错，不退回 `UID <uid>`。
+指针读取失败时直接沿用 `read_u64` 的地址错误；`read_name_entry` 返回 `None` 才补一条“读不出这个名字”的错误。
 
 生日：
 

@@ -45,32 +45,21 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
         ));
     };
     let at = |offset: u64| object + p.at(offset, shift);
-    let uid = read_u32(process, at(p.uid))
-        .map_err(|error| format!("player object {object:#x}: could not read the UID: {error}"))?;
-    let name = |offset: u64, which: &str| -> Result<String, String> {
-        let pointer = read_u64(process, at(offset)).map_err(|error| {
-            format!("player object {object:#x}: could not read the {which} name: {error}")
-        })?;
-        read_name_entry(process, pointer)
-            .ok_or_else(|| format!("player object {object:#x}: could not read the {which} name"))
+    let uid = read_u32(process, at(p.uid))?;
+    let name = |offset: u64| {
+        read_name_entry(process, read_u64(process, at(offset))?).ok_or_else(|| {
+            format!("player object {object:#x}: could not read the name at {offset:#x}")
+        })
     };
-    let first_name = name(p.first_name, "first")?;
-    let last_name = name(p.last_name, "last")?;
+    let first_name = name(p.first_name)?;
+    let last_name = name(p.last_name)?;
     let date_of_birth = FmDate::from_raw(
-        read_u16(process, at(p.date_of_birth)).map_err(|error| {
-            format!("player object {object:#x}: could not read the date of birth: {error}")
-        })?,
-        read_u16(process, at(p.date_of_birth + 2)).map_err(|error| {
-            format!("player object {object:#x}: could not read the date of birth: {error}")
-        })?,
+        read_u16(process, at(p.date_of_birth))?,
+        read_u16(process, at(p.date_of_birth + 2))?,
     )
     .ok_or_else(|| format!("player object {object:#x}: the date of birth is empty"))?;
-    let current_ability = read_u16(process, at(p.current_ability)).map_err(|error| {
-        format!("player object {object:#x}: could not read the current ability: {error}")
-    })?;
-    let potential_ability = read_u16(process, at(p.potential_ability)).map_err(|error| {
-        format!("player object {object:#x}: could not read the potential ability: {error}")
-    })?;
+    let current_ability = read_u16(process, at(p.current_ability))?;
+    let potential_ability = read_u16(process, at(p.potential_ability))?;
     Ok(Player {
         uid,
         first_name,
