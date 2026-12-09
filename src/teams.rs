@@ -55,21 +55,14 @@ fn team_pointers(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>
         .map_err(|error| error.to_string())
 }
 
-/// 读取属于 `club` 自己的球队；每支球队都必须指回该俱乐部。
+/// 读取 `club` 的 `teams` 列表里的球队，按列表顺序返回。
 pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
-    let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
+    let (process, c) = (&session.process, &session.layout.club);
     let mut teams = Vec::new();
     for team in team_pointers(session, club, c.teams)? {
         let team_class = mangled(TEAM_CLASS);
         if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
             return Err(format!("the team at {team:#x} is not a team"));
-        }
-        let owner = read_u64(process, team + t.club)?;
-        if owner != club.address {
-            return Err(format!(
-                "club {:#x}: team {team:#x} belongs to another club",
-                club.address
-            ));
         }
         teams.push(Team {
             uid: read_u32(process, team + TEAM_UID)?,

@@ -58,19 +58,11 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
 
 读俱乐部对象自己的球队列表，并给每支球队读出 `TEAM_UID`，返回球队对象。
 
-```rust
-let list = PointerList::read(process, club.address + c.teams)
-    .map_err(|error| error.to_string())?
-    .ok_or_else(|| format!("club {:#x}: its teams list is not a valid list", club.address))?;
-```
-
-`PointerList::read` 返回 `Result<Option<PointerList>, MoveError>`：`Err` 是内存读不出，`Ok(None)` 是头部内容不构成合法列表。两种都按错误处理，不再把 `None` 当作空球队列表。
-
-然后逐支校验并读取：
+列表通过共用的 `team_pointers` 读取：
 
 ```rust
-for team in list.elements(process)?.into_iter() {
-    if read_u64(process, team + t.club)? != club.address { ... }
+for team in team_pointers(session, club, c.teams)? {
+    // db::TEAM 类名校验
     teams.push(Team {
         uid: read_u32(process, team + TEAM_UID)?,
         address: team,
@@ -78,7 +70,7 @@ for team in list.elements(process)?.into_iter() {
 }
 ```
 
-每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
+只做 `db::TEAM` 类名校验、UID 读取和重复检测，不再检查每支球队是否指回 `club`。也不再回读俱乐部的 UID，也不再限制球队数量。
 
 ## `linked_clubs`
 
