@@ -4,7 +4,6 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 use fmlibre_core::rtti::{class_of, mangled};
-use fmlibre_mem::is_user_pointer;
 
 use crate::human::{Club, human_clubs};
 use crate::players::{Player, read_player};
@@ -84,8 +83,8 @@ fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
 
 /// 读取俱乐部运营的其他俱乐部的高级球队（例如 B 队）地址。
 ///
-/// 只保留三项都成立的条目：球队指向另一个俱乐部，该俱乐部有 UID，且球队出现在那个
-/// 俱乐部自己的球队列表里。列表里混入的自身球队、失效指针或重复项会跳过。
+/// 只保留两项都成立的条目：球队指向另一个俱乐部，且球队出现在那个俱乐部自己的
+/// 球队列表里。列表里混入的自身球队、失效指针或重复项会跳过。
 fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
@@ -102,21 +101,15 @@ fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     let mut linked = Vec::new();
     let mut seen: Vec<(u64, usize)> = Vec::new();
     for team in list.elements(process).map_err(|error| error.to_string())? {
-        if !is_user_pointer(team) {
-            continue;
-        }
         let Ok(owner) = read_u64(process, team + t.club) else {
             continue;
         };
-        if !is_user_pointer(owner) || owner == club.address {
+        if owner == club.address {
             continue;
         }
         let Ok(uid) = read_u32(process, owner + c.uid) else {
             continue;
         };
-        if uid == 0 {
-            continue;
-        }
         let Ok(owner_teams) = club_teams(
             session,
             &Club {
