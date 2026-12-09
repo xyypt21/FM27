@@ -75,20 +75,14 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
     let today = session
         .game_date()
         .ok_or("the in-game date was not found")?;
-    let age =
-        age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
     let current_ability = read_u16(process, at(p.current_ability))?;
     let potential_ability = read_u16(process, at(p.potential_ability))?;
-    if !(1..=200).contains(&current_ability) {
-        return Err(format!(
-            "player object {object:#x}: current ability {current_ability} is outside 1..=200"
-        ));
-    }
-    if !(1..=200).contains(&potential_ability) {
-        return Err(format!(
-            "player object {object:#x}: potential ability {potential_ability} is outside 1..=200"
-        ));
-    }
+    let age = validate(
+        age_in_tenths(date_of_birth, today),
+        current_ability,
+        potential_ability,
+    )
+    .map_err(|error| format!("player {uid}: {error}"))?;
     Ok(Player {
         name: format!("{first_name} {last_name}"),
         uid,
@@ -101,8 +95,8 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
-/// 年龄必须在 1.0 到 100.0 之间，否则返回错误。
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String> {
+/// 返回值可能为负（出生日期晚于游戏日期），取值范围由 [`validate`] 检查。
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64 {
     let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
     let years = i64::from(today.year) - i64::from(date_of_birth.year) - i64::from(!birthday_passed);
     let birthday = FmDate {
@@ -120,17 +114,37 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String> {
     );
     let days = i64::from(today.day_of_year()) - i64::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + year_days } else { days };
-    let age = years * 10 + elapsed * 10 / year_days;
-    if (10..=1000).contains(&age) {
-        Ok(age as u32)
-    } else {
+    years * 10 + elapsed * 10 / year_days
+}
+
+/// 校验读出的年龄、CA 和 PA：年龄 1.0 到 100.0 岁，CA/PA 1 到 200，且 CA 不能高于 PA。
+///
+/// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
+fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u32, String> {
+    if !(10..=1000).contains(&age) {
         let sign = if age < 0 { "-" } else { "" };
-        Err(format!(
+        return Err(format!(
             "age {sign}{}.{} is outside 1.0..=100.0",
             age.abs() / 10,
             age.abs() % 10
-        ))
+        ));
     }
+    if !(1..=200).contains(&current_ability) {
+        return Err(format!(
+            "current ability {current_ability} is outside 1..=200"
+        ));
+    }
+    if !(1..=200).contains(&potential_ability) {
+        return Err(format!(
+            "potential ability {potential_ability} is outside 1..=200"
+        ));
+    }
+    if current_ability > potential_ability {
+        return Err(format!(
+            "current ability {current_ability} is higher than potential ability {potential_ability}"
+        ));
+    }
+    Ok(age as u32)
 }
 
 /// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，

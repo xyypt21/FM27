@@ -89,24 +89,19 @@ let current_ability = read_u16(process, at(p.current_ability))?;
 let potential_ability = read_u16(process, at(p.potential_ability))?;
 ```
 
-这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA 和 PA 读出来后还会检查是否在 1 到 200 之间。
+这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA、PA 和年龄集中在 `validate` 里一起检查。
 
 ### 取值范围
 
 ```rust
-if !(1..=200).contains(&current_ability) {
-    return Err(format!(
-        "player object {object:#x}: current ability {current_ability} is outside 1..=200"
-    ));
-}
-if !(1..=200).contains(&potential_ability) {
-    return Err(format!(
-        "player object {object:#x}: potential ability {potential_ability} is outside 1..=200"
-    ));
-}
+fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u32, String>
 ```
 
-CA 和 PA 都只接受 1 到 200。超出这个范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
+- 年龄必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；
+- CA 和 PA 必须在 `1..=200`；
+- CA 不能高于 PA。
+
+任一条不满足都返回错误，错误信息前会补上球员 UID。超出范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
 
 姓名：
 
@@ -129,8 +124,12 @@ let date_of_birth = FmDate::from_raw(birth_day, birth_year)
 let today = session
     .game_date()
     .ok_or("the in-game date was not found")?;
-let age = age_in_tenths(date_of_birth, today)
-    .map_err(|error| format!("player {uid}: {error}"))?;
+let age = validate(
+    age_in_tenths(date_of_birth, today),
+    current_ability,
+    potential_ability,
+)
+.map_err(|error| format!("player {uid}: {error}"))?;
 ```
 
 `FmDate::from_raw` 返回 `Option`，游戏没设置日期时按错误处理。出生日期不会出现在 `Player` 里，只在这里参与年龄计算。
@@ -138,10 +137,10 @@ let age = age_in_tenths(date_of_birth, today)
 ### `age_in_tenths`
 
 ```rust
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String>
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64
 ```
 
-年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。年龄不在 1.0 到 100.0 之间时返回错误，出生日期晚于游戏日期也会落在这个范围外并报错。错误信息前会补上球员 UID。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
+年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。这里只负责计算，返回有符号整数，出生日期晚于游戏日期时为负；范围由 `validate` 统一检查。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
 
 PA：
 
