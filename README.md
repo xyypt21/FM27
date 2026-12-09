@@ -28,6 +28,7 @@ cargo run -p fm27-human-club
 cargo run -p fm27-team-players
 cargo run -p fm27-month-ca
 cargo run -p fm27-month-ca -- --preview
+cargo run -p fm27-month-ca -- 2 23 21 19 17 --preview
 ```
 
 各工具的说明见自己的 `README.md`。

@@ -14,11 +14,15 @@ pub(crate) struct Config {
 pub(crate) fn config() -> Result<Config, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
-    let (preview, rest) = if args.first() == Some(&"--preview".to_owned()) {
-        (true, &args[1..])
-    } else {
-        (false, args.as_slice())
-    };
+    let mut preview = false;
+    let mut rest = Vec::new();
+    for arg in args {
+        if arg == "--preview" {
+            preview = true;
+        } else {
+            rest.push(arg);
+        }
+    }
 
     let (delta, [growth_age, ninety_age, eighty_age, seventy_age]) = match rest.len() {
         0 => (1u16, [24u16, 22, 20, 18]),
@@ -58,7 +62,8 @@ pub(crate) fn config() -> Result<Config, String> {
 
 pub(crate) fn usage() -> String {
     "usage: fm27-month-ca [--preview] [delta growth_age ninety_age eighty_age seventy_age]\n\
-     --preview: only print which players would be changed and by how much, do not write\n\
+     --preview: only print which players would be changed and by how much, do not write;\n\
+     can be placed before or after the other arguments\n\
      defaults: delta 1, ages 24 22 20 18; delta is 1..=200, ages are 1..=100; the game is checked every 10 seconds"
         .to_owned()
 }
