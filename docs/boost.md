@@ -63,10 +63,14 @@ pub fn boost_human_team_abilities(
 let Some(ceiling) = ages.ceiling(player.age, player.potential_ability) else {
     continue;
 };
-let after = (before + i32::from(delta))
-    .min(i32::from(ceiling))
-    .max(before) as u16;
+let after = player
+    .current_ability
+    .saturating_add(delta)
+    .min(ceiling)
+    .max(player.current_ability);
 ```
+
+CA、`delta` 和上限都是 `u16`。校验后 CA 和 `delta` 都不超过 200，相加不会溢出；`saturating_add` 只是兜底，避免以后放宽范围时在 debug 构建里 panic。`min(ceiling)` 卡住上限，`max(player.current_ability)` 保证 CA 已经高于上限时不会被调低。
 
 `fm27-team-ca` 调用它时 `delta` 是 `1`，`ages` 默认是 23/21/19/17，也可以从命令行覆盖。
 
