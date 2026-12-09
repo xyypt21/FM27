@@ -41,7 +41,7 @@ connect / connect_writable
    ▼
 managed_clubs ──► Club
    ├─ keeper_club ──► 训练经理的第一个 keeper
-   └─ linked_clubs ──► linked_team_objects
+   └─ linked_clubs ──► 关联球队所属的俱乐部
    │
    ▼
 club_team_objects ──► PointerList

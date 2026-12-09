@@ -1,6 +1,6 @@
 # `teams.rs`
 
-球队相关读取：俱乐部自己的球队、关联球队，以及球队自己的 UID 和所属俱乐部。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。
+球队相关读取：俱乐部自己的球队，以及关联球队所属的俱乐部和球队自己的 UID。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。
 
 俱乐部和球队是两种对象：俱乐部是 [human.md](human.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。球队属于哪个俱乐部由读取它的函数确定，`Team` 本身只保留 UID 和地址。
 
@@ -8,7 +8,6 @@
 | --- | --- | --- |
 | `managed_teams` | `Vec<Team>` | 受控俱乐部下面的所有球队 |
 | `club_team_objects` | `Vec<Team>` | 一个俱乐部自己的球队，内部使用 |
-| `linked_team_objects` | `Vec<Team>` | 俱乐部运营的其他俱乐部的球队，内部使用 |
 | `linked_clubs` | `Vec<Club>` | 关联球队所属的俱乐部，内部使用 |
 
 ## `Team`
@@ -79,13 +78,13 @@ for team in list.elements(process)?.into_iter() {
 
 每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
 
-## `linked_team_objects`
+## `linked_clubs`
 
 ```rust
-pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String>
+pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String>
 ```
 
-读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
+读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
 
 这个列表只是指针，可能包含当前俱乐部自己的球队、失效对象或重复项，所以每条都要校验：
 
@@ -94,24 +93,9 @@ team + team.club 是另一个俱乐部
   → team 出现在所属俱乐部自己的球队列表里
 ```
 
-两项都成立才保留；同一支球队出现两次时报错。没有关联球队时返回空列表，这是正常情况，不算错误，所以空列表不交给 `duplicate`。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
+两项都成立才保留该俱乐部；同一俱乐部出现两次时报错。没有关联球队时返回空列表，这是正常情况，不算错误，所以空列表不交给 `duplicate`。这样能避免把碰巧可读的指针当成关联俱乐部，进而把无关球队算进名单。
 
 这里不单独做 `db::CLUB` 类名校验；所属俱乐部是否真的可读，由 `club_team_objects` 的球队列表和归属校验兜底。
-
-## `linked_clubs`
-
-```rust
-pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String>
-```
-
-把 `linked_team_objects` 的校验结果映射成俱乐部：
-
-```rust
-for team in linked_team_objects(session, club)? {
-    let address = read_u64(process, team.address + session.layout.team.club)?;
-    clubs.push(Club { address });
-}
-```
 
 `human.rs` 的 `managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。球队指针、归属和重复校验都留在本文件。
 

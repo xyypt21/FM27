@@ -74,11 +74,11 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
     Ok(teams)
 }
 
-/// 读取俱乐部运营的其他俱乐部的球队（例如 B 队）。
+/// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
 ///
-/// 只保留两项都成立的条目：球队指向另一个俱乐部，且球队出现在那个俱乐部自己的球队
-/// 列表里。列表里混入的自身球队或失效指针会跳过；同一支球队出现两次则报错。
-pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
+/// 关联球队列表只是一个指针列表，可能包含当前俱乐部自己的球队或失效对象。每条都要先确认
+/// 它指向另一个俱乐部，并且出现在那个俱乐部自己的球队列表里；没有关联球队时返回空列表。
+pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
         return Ok(Vec::new());
@@ -91,7 +91,7 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
                 club.address
             )
         })?;
-    let mut linked: Vec<Team> = Vec::new();
+    let mut clubs: Vec<Club> = Vec::new();
     for team in list.elements(process).map_err(|error| error.to_string())? {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
@@ -105,27 +105,14 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         let Ok(owner_teams) = club_team_objects(session, &owner) else {
             continue;
         };
-        let Some(team) = owner_teams.into_iter().find(|other| other.address == team) else {
+        if !owner_teams.iter().any(|other| other.address == team) {
             continue;
-        };
-        linked.push(team);
+        }
+        clubs.push(owner);
     }
-    let addresses: Vec<u64> = linked.iter().map(|team| team.address).collect();
+    let addresses: Vec<u64> = clubs.iter().map(|club| club.address).collect();
     if !addresses.is_empty() {
         duplicate(&addresses)?;
-    }
-    Ok(linked)
-}
-
-/// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
-///
-/// 关联球队本身仍由 [`linked_team_objects`] 校验；这里再按 `layout.team.club` 读出每支球队
-/// 的所属俱乐部，让调用方看到的仍然是“俱乐部 → 关联俱乐部”，不需要处理球队。
-pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
-    let mut clubs = Vec::new();
-    for team in linked_team_objects(session, club)? {
-        let address = read_u64(&session.process, team.address + session.layout.team.club)?;
-        clubs.push(Club { address });
     }
     Ok(clubs)
 }

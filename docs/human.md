@@ -48,7 +48,7 @@ session.layout.familiarity
   → 重复俱乐部报错
 ```
 
-关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_team_objects`；`managed_clubs` 通过 `linked_clubs` 拿到这些球队所属的俱乐部，不直接处理 `Team`。
+关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_clubs`；`managed_clubs` 通过它拿到关联球队所属的俱乐部，不直接处理 `Team`。
 
 ## `keeper_club`
 
