@@ -1,7 +1,7 @@
 //! 从训练经理的列表读取人类经理执教的俱乐部，再沿关联球队补上青年队、二队等俱乐部。
 
 use fmlibre_core::rtti::{class_of, mangled};
-use fmlibre_core::{Manager, Session, read_fm_string};
+use fmlibre_core::{Manager, Session};
 
 use crate::upstream::PointerList;
 use crate::{read_u32, read_u64};
@@ -13,18 +13,10 @@ const CLUB_CLASS: &str = "db::CLUB";
 /// 二队通常与俱乐部 UID 相同，青年队可以有独立 UID。
 const TEAM_UID: u64 = 0x0C;
 
-/// 球队名称的 FM string 指针。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的
-/// 偏移；第一队这里是空指针，仍然使用俱乐部名。读不出时回退到俱乐部简称加球队类型。
-const TEAM_NAME: u64 = 0x18;
-
-/// 人类经理执教的俱乐部：UID、名字和对象地址。
+/// 人类经理执教的俱乐部：UID 和对象地址。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Club {
     pub uid: u32,
-    /// 游戏语言里的俱乐部全名。
-    pub name: String,
-    /// 游戏语言里的俱乐部简称；没有简称时为 `None`。
-    pub short_name: Option<String>,
     /// 俱乐部对象地址；只在本次进程内有效。
     pub address: u64,
 }
@@ -34,10 +26,9 @@ pub struct Club {
 pub struct Team {
     pub uid: u32,
     pub club_uid: u32,
-    pub name: String,
 }
 
-/// 按对象地址读取俱乐部：先确认类名，再读 UID 和名字。
+/// 按对象地址读取俱乐部：先确认类名，再读 UID。
 fn read_club(session: &Session, address: u64) -> Result<Club, String> {
     let process = &session.process;
     let club_class = mangled(CLUB_CLASS);
@@ -45,17 +36,7 @@ fn read_club(session: &Session, address: u64) -> Result<Club, String> {
         return Err(format!("the club at {address:#x} is not a club"));
     }
     let uid = read_u32(process, address + session.layout.club.uid)?;
-    let name_ptr = read_u64(process, address + session.layout.club.name)?;
-    let name = read_fm_string(process, name_ptr)
-        .ok_or_else(|| format!("club {uid}: could not read its name"))?;
-    let short_name_ptr = read_u64(process, address + session.layout.club.short_name)?;
-    let short_name = read_fm_string(process, short_name_ptr);
-    Ok(Club {
-        uid,
-        name,
-        short_name,
-        address,
-    })
+    Ok(Club { uid, address })
 }
 
 /// 从训练经理的经理列表读取人类经理执教的所有俱乐部，包括青年队和二队。
@@ -82,29 +63,10 @@ pub fn human_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut teams = Vec::new();
     for club in human_clubs(session)? {
         for address in club_teams(session, &club)? {
-            let t = &session.layout.team;
-            let kind = read_u8(&session.process, address + t.kind)?;
-            let age_limit = read_u8(&session.process, address + t.age_limit)?;
             let uid = read_u32(&session.process, address + TEAM_UID)?;
-            let name = if kind == 0 {
-                club.name.clone()
-            } else {
-                read_u64(&session.process, address + TEAM_NAME)
-                    .ok()
-                    .and_then(|ptr| read_fm_string(&session.process, ptr))
-                    .unwrap_or_else(|| {
-                        let base = club.short_name.as_deref().unwrap_or(&club.name);
-                        if age_limit < 100 {
-                            format!("{base} U{age_limit}")
-                        } else {
-                            format!("{base} kind {kind}")
-                        }
-                    })
-            };
             teams.push(Team {
                 uid,
                 club_uid: club.uid,
-                name,
             });
         }
     }
@@ -112,14 +74,6 @@ pub fn human_teams(session: &Session) -> Result<Vec<Team>, String> {
         return Err("the human manager's clubs have no teams".to_owned());
     }
     Ok(teams)
-}
-
-/// 读取 1 字节；球队类型和年龄上限都是 `u8`。
-fn read_u8(process: &fmlibre_mem::Process, at: u64) -> Result<u8, String> {
-    let bytes = process
-        .read_bytes(at, 1)
-        .map_err(|error| format!("could not read {at:#x}: {error}"))?;
-    Ok(bytes[0])
 }
 
 /// 只读取训练经理 keeper 列表里直接记录的俱乐部，不含关联俱乐部。

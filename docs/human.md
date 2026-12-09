@@ -7,15 +7,11 @@
 ```rust
 pub struct Club {
     pub uid: u32,
-    pub name: String,
-    pub short_name: Option<String>,
     pub address: u64,
 }
 ```
 
 - `uid`：俱乐部在游戏里的 UID。
-- `name`：游戏语言里的俱乐部全名，例如 `纽伦堡第一足球俱乐部`。
-- `short_name`：游戏语言里的俱乐部简称，例如 `纽伦堡一队`；没有简称时为 `None`。
 - `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查俱乐部的一步。
 
 ## `Team`
@@ -24,13 +20,11 @@ pub struct Club {
 pub struct Team {
     pub uid: u32,
     pub club_uid: u32,
-    pub name: String,
 }
 ```
 
 - `uid`：球队自己的 UID，当前 build 位于球队对象 `+0x0C`；第一队和二队通常与俱乐部 UID 相同，青年队可以有独立 UID。
 - `club_uid`：所属俱乐部的 UID。
-- `name`：显示名；第一队用俱乐部全名，其他球队优先读球队对象里的完整名称，例如 `纽伦堡第一足球俱乐部19岁以下`。
 
 ## `human_teams`
 
@@ -41,8 +35,6 @@ pub fn human_teams(session: &Session) -> Result<Vec<Team>, String>
 遍历 `human_clubs` 返回的每个俱乐部，再用 `club_teams` 读它自己的全部球队，包括青年队。关联俱乐部已经在 `human_clubs` 里补齐，所以二队也只出现一次。
 
 球队 UID 也不在上游 `TeamLayout` 里。当前 build 在球队对象 `+0x0C` 处放置了 `u32` UID，`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。
-
-球队名称同理，当前 build 在球队对象 `+0x18` 处放置了 FM string 指针，第一队为空，青年队和二队则是游戏里的完整名称，例如 `纽伦堡第一足球俱乐部19岁以下`。读不出时回退到俱乐部简称加年龄档，例如 `纽伦堡一队 U19`。
 
 ## `human_clubs`
 
@@ -117,18 +109,13 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 
 `class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
-### UID 和名字
+### UID
 
 ```rust
 let uid = read_u32(process, address + session.layout.club.uid)?;
-let name_ptr = read_u64(process, address + session.layout.club.name)?;
-let name = read_fm_string(process, name_ptr)
-    .ok_or_else(|| format!("club {uid}: could not read its name"))?;
 ```
 
-`layout.club.name` 是 FM string 指针，用上游的 `read_fm_string` 转成文本。keeper 列表里的俱乐部名字读不出时直接报错；关联球队里的俱乐部如果读不出名字，就按无效关联跳过。
-
-UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。名字只用于显示。同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。
+UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。
 
 ## `club_teams`
 

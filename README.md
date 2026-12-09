@@ -6,7 +6,7 @@ Football Manager 27 的定向读取与修改工具。
 src/              读取与写入实现：连接、人类俱乐部、球队名单、球员字段
 docs/             各源文件的说明
 tools/
-  human-club/     读取主控全部球队的 UID 和名字，包括青年队和二队
+  human-club/     读取主控全部球队的 UID，包括青年队和二队
   team-players/   列出主控球队球员的名字、UID、年龄、CA、PA
   team-ca/        给 23 岁及以下球员的 CA 加一，按年龄限制 PA 比例
   month-ca/       监视游戏月份，每月给年轻球员增加 CA，检测读档

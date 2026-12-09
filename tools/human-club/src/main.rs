@@ -1,4 +1,4 @@
-//! 读取 FM27 中人类经理执教的所有俱乐部 UID，包括青年队和二队。
+//! 读取 FM27 中人类经理控制的所有球队 UID，包括第一队、青年队和二队。
 //!
 //! 只做定向读取：从上游给出的训练经理静态位置出发，读训练经理的 keeper 列表、
 //! 每个 keeper 指向的俱乐部对象，再沿俱乐部的关联球队补上青年队、二队等俱乐部。
@@ -13,9 +13,8 @@ use fm27_read::{Team, connect, human_teams};
 fn main() -> ExitCode {
     match run() {
         Ok(teams) => {
-            println!("uid\tname");
             for team in teams {
-                println!("{}\t{}", team.uid, team.name);
+                println!("{}", team.uid);
             }
             ExitCode::SUCCESS
         }
