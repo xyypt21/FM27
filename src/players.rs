@@ -10,7 +10,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 
-use crate::{check_abilities, check_age, read_u16, read_u32, read_u64, write_u16};
+use crate::{check_ability, check_age, read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -99,7 +99,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
     let potential_ability = read_u16(process, at(p.potential_ability))?;
     let age =
         age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
-    check_abilities(current_ability, potential_ability)
+    validate_abilities(current_ability, potential_ability)
         .map_err(|error| format!("player {uid}: {error}"))?;
     Ok(Some(Player {
         name: format!("{first_name} {last_name}"),
@@ -108,6 +108,18 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         current_ability,
         potential_ability,
     }))
+}
+
+/// 校验 CA 和 PA：都必须 `1..=200`，且 CA 不能高于 PA。
+fn validate_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String> {
+    check_ability(current_ability)?;
+    check_ability(potential_ability)?;
+    if current_ability > potential_ability {
+        return Err(format!(
+            "current ability {current_ability} is higher than potential ability {potential_ability}"
+        ));
+    }
+    Ok(())
 }
 
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。

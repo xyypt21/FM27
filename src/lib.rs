@@ -101,18 +101,6 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
     Ok(age)
 }
 
-/// 校验 CA 和 PA：都必须 `1..=200`，且 CA 不能高于 PA。
-pub(crate) fn check_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String> {
-    check_ability(current_ability)?;
-    check_ability(potential_ability)?;
-    if current_ability > potential_ability {
-        return Err(format!(
-            "current ability {current_ability} is higher than potential ability {potential_ability}"
-        ));
-    }
-    Ok(())
-}
-
 /// 检查地址列表：空列表和重复地址都报错。
 ///
 /// 调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。

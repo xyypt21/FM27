@@ -1,5 +1,4 @@
-use super::age_in_tenths;
-use crate::check_abilities;
+use super::{age_in_tenths, validate_abilities};
 use fmlibre_core::FmDate;
 
 fn date(year: u16, month: u8, day: u8) -> FmDate {
@@ -44,13 +43,13 @@ fn accepts_ages_from_one_to_one_hundred() {
 
 #[test]
 fn accepts_abilities_from_one_to_two_hundred() {
-    assert!(check_abilities(1, 1).is_ok());
-    assert!(check_abilities(100, 100).is_ok());
-    assert!(check_abilities(200, 200).is_ok());
-    assert!(check_abilities(0, 200).is_err());
-    assert!(check_abilities(201, 200).is_err());
-    assert!(check_abilities(100, 0).is_err());
-    assert!(check_abilities(100, 201).is_err());
+    assert!(validate_abilities(1, 1).is_ok());
+    assert!(validate_abilities(100, 100).is_ok());
+    assert!(validate_abilities(200, 200).is_ok());
+    assert!(validate_abilities(0, 200).is_err());
+    assert!(validate_abilities(201, 200).is_err());
+    assert!(validate_abilities(100, 0).is_err());
+    assert!(validate_abilities(100, 201).is_err());
     // CA 不能高于 PA。
-    assert!(check_abilities(150, 100).is_err());
+    assert!(validate_abilities(150, 100).is_err());
 }

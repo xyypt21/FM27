@@ -94,19 +94,19 @@ let current_ability = read_u16(process, at(p.current_ability))?;
 let potential_ability = read_u16(process, at(p.potential_ability))?;
 ```
 
-这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。年龄由 `age_in_tenths` 交给 `lib` 的 `check_age` 检查，CA、PA 交给 `lib` 的 `check_abilities` 检查。
+这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。年龄由 `age_in_tenths` 交给 `lib` 的 `check_age` 检查，CA、PA 用 `lib` 的 `check_ability` 检查，`CA <= PA` 在 `players.rs` 里比较。
 
 ### 取值范围
 
 ```rust
-pub(crate) fn check_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String>
+fn validate_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String>
 ```
 
 - 年龄由 `age_in_tenths` 调用 `lib::check_age` 检查，必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；
-- CA 和 PA 由 `lib::check_abilities` 检查，必须在 `1..=200`；
+- CA 和 PA 都调用 `lib::check_ability`，必须在 `1..=200`；
 - CA 不能高于 PA。
 
-`check_abilities` 在 `lib.rs`，由两次 `check_ability` 和 `CA <= PA` 组成，`players` 不再自己保留校验函数。任一条不满足都返回错误，错误信息前会补上球员 UID。超出范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
+`validate_abilities` 留在 `players.rs`，只负责组合这两项检查；`lib` 只保留单值的 `check_ability`。任一条不满足都返回错误，错误信息前会补上球员 UID。超出范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
 
 姓名：
 
@@ -131,7 +131,7 @@ let today = session
     .ok_or("the in-game date was not found")?;
 let age = age_in_tenths(date_of_birth, today)
     .map_err(|error| format!("player {uid}: {error}"))?;
-check_abilities(current_ability, potential_ability)
+validate_abilities(current_ability, potential_ability)
     .map_err(|error| format!("player {uid}: {error}"))?;
 ```
 
