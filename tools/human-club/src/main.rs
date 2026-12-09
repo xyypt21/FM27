@@ -8,7 +8,7 @@
 
 use std::process::ExitCode;
 
-use fm27_read::{connect, managed_team_uids};
+use fm27_read::{connect, managed_teams};
 
 fn main() -> ExitCode {
     match run() {
@@ -26,5 +26,8 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<Vec<u32>, String> {
-    managed_team_uids(&connect()?)
+    Ok(managed_teams(&connect()?)?
+        .into_iter()
+        .map(|team| team.uid)
+        .collect())
 }

@@ -30,7 +30,7 @@ pub struct Team {
 
 /// 人类经理控制的所有俱乐部下面的所有球队，包括第一队、青年队和二队。
 /// 同一支球队出现两次时报错。
-pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
+pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut teams: Vec<Team> = Vec::new();
     for club in managed_clubs(session)? {
         teams.extend(club_team_objects(session, &club)?);
@@ -44,21 +44,8 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     Ok(teams)
 }
 
-/// 人类经理控制的所有球队 UID，包括青年队、二队等球队；每支球队都有自己的 UID。
-pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String> {
-    Ok(managed_teams(session)?
-        .into_iter()
-        .map(|team| team.uid)
-        .collect())
-}
-
-/// 按对象地址读取一支球队：先确认类名，再读 `TEAM_UID`。
+/// 按对象地址读取一支球队：读 `TEAM_UID`。
 fn read_team(session: &Session, address: u64) -> Result<Team, String> {
-    let team_class = mangled(TEAM_CLASS);
-    if class_of(&session.process, &session.plugin, address).as_deref() != Some(team_class.as_str())
-    {
-        return Err(format!("the team at {address:#x} is not a team"));
-    }
     let uid = read_u32(&session.process, address + TEAM_UID)?;
     Ok(Team { uid, address })
 }
@@ -76,6 +63,10 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
         })?;
     let mut teams = Vec::new();
     for team in list.elements(process).map_err(|error| error.to_string())? {
+        let team_class = mangled(TEAM_CLASS);
+        if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
+            return Err(format!("the team at {team:#x} is not a team"));
+        }
         let owner = read_u64(process, team + t.club)?;
         if owner != club.address {
             return Err(format!(

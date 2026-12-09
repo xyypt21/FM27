@@ -48,14 +48,13 @@ club_team_objects ──► PointerList
    │
    ▼
 managed_teams ──► Team
-   ├─ managed_team_uids ──► 球队 UID
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player
    └─ boost_human_team_abilities ──► read_player + write_current_ability
 ```
 
-`human` 从训练经理的 keeper 列表得到受控俱乐部，再用 `teams` 的关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队，并提供球队 UID。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`human` 从训练经理的 keeper 列表得到受控俱乐部，再用 `teams` 的关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 
@@ -64,7 +63,7 @@ pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
 pub use human::{Club, managed_clubs};
 pub use players::Player;
 pub use squad::human_team_players;
-pub use teams::{Team, managed_team_uids};
+pub use teams::{Team, managed_teams};
 ```
 
 这样工具看到的是“俱乐部”“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
