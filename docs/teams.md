@@ -10,6 +10,8 @@
 | `club_team_objects` | `Vec<Team>` | 一个俱乐部自己的球队，内部使用 |
 | `linked_clubs` | `Vec<Club>` | 关联球队所属的俱乐部，内部使用 |
 
+`club_team_objects` 和 `linked_clubs` 共用 `team_pointers` 读取 `teams` / `linked_teams` 列表；列表读取、头部全零按空列表处理和元素读取的错误转换只有一份。
+
 ## `Team`
 
 ```rust

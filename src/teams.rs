@@ -40,19 +40,26 @@ pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     Ok(teams)
 }
 
-/// 读取属于 `club` 自己的球队；每支球队都必须指回该俱乐部。
-pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
-    let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
-    let list = PointerList::read(process, club.address + c.teams)
+/// 读 `club` 在 `offset` 处的球队指针列表；头部全零时按空列表处理。
+fn team_pointers(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>, String> {
+    let process = &session.process;
+    PointerList::read_or_empty(process, club.address + offset)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| {
             format!(
-                "club {:#x}: its teams list is not a valid list",
+                "club {:#x}: its team list is not a valid list",
                 club.address
             )
-        })?;
+        })?
+        .elements(process)
+        .map_err(|error| error.to_string())
+}
+
+/// 读取属于 `club` 自己的球队；每支球队都必须指回该俱乐部。
+pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
+    let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let mut teams = Vec::new();
-    for team in list.elements(process).map_err(|error| error.to_string())? {
+    for team in team_pointers(session, club, c.teams)? {
         let team_class = mangled(TEAM_CLASS);
         if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
             return Err(format!("the team at {team:#x} is not a team"));
@@ -83,16 +90,8 @@ pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, 
     let Some(offset) = c.linked_teams else {
         return Ok(Vec::new());
     };
-    let list = PointerList::read_or_empty(process, club.address + offset)
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| {
-            format!(
-                "club {:#x}: its linked teams list is not a valid list",
-                club.address
-            )
-        })?;
     let mut clubs: Vec<Club> = Vec::new();
-    for team in list.elements(process).map_err(|error| error.to_string())? {
+    for team in team_pointers(session, club, offset)? {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
         };
