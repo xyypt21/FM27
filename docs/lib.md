@@ -145,7 +145,7 @@ pub(crate) fn check_abilities(current_ability: u16, potential_ability: u16) -> R
 - `check_age`：`age` 是十分之一年，检查 `1.0..=100.0`，通过后返回 `u16`；
 - `check_abilities`：检查 CA 和 PA，并要求 CA 不高于 PA。
 
-`players::read_player` 用 `check_age`（在 `age_in_tenths` 里）检查年龄、用 `check_abilities` 检查 CA/PA；`boost::validate_boost` 用 `check_ability` 和 `check_age` 检查 `delta`，并把四个整年年龄乘 10 后交给 `check_age`。两个模块共用同一套范围判断，错误信息只说明哪个值超出范围，不再带字段名。
+`players::read_player` 用 `check_age`（在 `age_in_tenths` 里）检查年龄、用 `check_abilities` 检查 CA/PA；`boost::validate_boost` 用 `check_ability` 和 `check_age` 检查 `delta` 和四个年度上限，并把整年年龄乘 10 后交给 `check_age`。两个模块共用同一套范围判断，错误信息只说明哪个值超出范围，不再带字段名。
 
 ## 重复检测
 

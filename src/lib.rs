@@ -81,7 +81,7 @@ pub(crate) const ABILITY_MAX: u16 = 200;
 /// 年龄上限，单位整年；十分之一年就是 `AGE_MAX * 10`。
 pub(crate) const AGE_MAX: u16 = 100;
 
-/// 校验 CA、PA、`delta` 这类能力值：必须在 `1..=200`。
+/// 校验 CA、PA 和单次 CA 增量：必须在 `1..=200`。
 pub(crate) fn check_ability(value: u16) -> Result<(), String> {
     if !(1..=ABILITY_MAX).contains(&value) {
         return Err(format!("ability {value} is outside 1..={ABILITY_MAX}"));
