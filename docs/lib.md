@@ -153,21 +153,10 @@ pub(crate) fn check_age_years(age: u16, label: &str) -> Result<(), String>
 俱乐部和球队都带对象地址，重复检测放在这里，由两个模块共用：
 
 ```rust
-pub(crate) fn duplicate(
-    addresses: &[u64],
-    kind: &str,
-    owner: Option<u64>,
-) -> Result<(), String>
+pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 ```
 
-只接收地址列表，发现第二次出现的地址就直接报错。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次。
-
-- `human::managed_clubs` 用 `("club", None)`；
-- `teams::managed_teams` 用 `("team", None)`；
-- `club_team_objects` 和 `linked_team_objects` 传入所属俱乐部地址，错误里带上 `club 0x...:`；
-- 都不静默去重，第二次出现直接报错。
-
-`owner` 为 `None` 时错误是 `club/team 0x... appears more than once`；给出所属俱乐部时是 `club 0x...: team 0x... is listed twice`，能看出是哪个列表重复。
+只接收地址列表，发现第二次出现的地址就返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_clubs` 和 `teams` 里四处收集都走它，不静默去重。
 
 ## 测试
 

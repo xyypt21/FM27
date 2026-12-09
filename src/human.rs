@@ -31,7 +31,7 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let mut clubs = vec![club.clone()];
     clubs.extend(linked_clubs(session, &club)?);
     let addresses: Vec<u64> = clubs.iter().map(|club| club.address).collect();
-    duplicate(&addresses, "club", None)?;
+    duplicate(&addresses)?;
     Ok(clubs)
 }
 

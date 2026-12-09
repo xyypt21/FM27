@@ -37,7 +37,7 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
         teams.extend(club_team_objects(session, &club)?);
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
-    duplicate(&addresses, "team", None)?;
+    duplicate(&addresses)?;
 
     if teams.is_empty() {
         return Err("the human manager's clubs have no teams".to_owned());
@@ -92,7 +92,7 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
         teams.push(read_team(session, team, club.clone(), index)?);
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
-    duplicate(&addresses, "team", Some(club.address))?;
+    duplicate(&addresses)?;
     Ok(teams)
 }
 
@@ -133,7 +133,7 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         linked.push(team);
     }
     let addresses: Vec<u64> = linked.iter().map(|team| team.address).collect();
-    duplicate(&addresses, "team", Some(club.address))?;
+    duplicate(&addresses)?;
     Ok(linked)
 }
 
