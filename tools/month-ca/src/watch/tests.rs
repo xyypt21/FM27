@@ -1,70 +1,76 @@
-use super::{Month, Observation, Step, step};
+use fm27_read::AbilityAges;
+
+use super::{Observation, advance};
+use crate::config::Config;
 
 fn observation(year: u16, month: u8, loads: Option<u64>) -> Observation {
-    Observation {
-        month: Month::of(year, month),
-        loads,
+    Observation { year, month, loads }
+}
+
+fn config() -> Config {
+    Config {
+        delta: 1,
+        ages: AbilityAges {
+            growth_age: 24,
+            ninety_age: 22,
+            eighty_age: 20,
+            seventy_age: 18,
+        },
     }
 }
 
 #[test]
 fn labels_the_month() {
-    assert_eq!(Month::of(2026, 7).label(), "2026-07");
-    assert_eq!(Month::of(2027, 1).label(), "2027-01");
+    assert_eq!(observation(2026, 7, None).label(), "2026-07");
+    assert_eq!(observation(2027, 1, None).label(), "2027-01");
 }
 
 #[test]
-fn advances_by_one_month() {
+fn measures_the_month_gap() {
     let previous = observation(2026, 7, Some(3));
-    let current = observation(2026, 8, Some(3));
-    assert_eq!(step(&previous, &current), Ok(Step::Boost));
+    assert_eq!(observation(2026, 8, Some(3)).months_since(previous), 1);
+    assert_eq!(
+        observation(2027, 1, Some(3)).months_since(observation(2026, 12, None)),
+        1
+    );
+    assert_eq!(observation(2026, 9, Some(3)).months_since(previous), 2);
+    assert_eq!(observation(2026, 6, Some(3)).months_since(previous), -1);
 }
 
 #[test]
-fn advances_across_the_year_boundary() {
-    let previous = observation(2026, 12, Some(3));
-    let current = observation(2027, 1, Some(3));
-    assert_eq!(step(&previous, &current), Ok(Step::Boost));
+fn detects_a_changed_save_counter() {
+    let previous = observation(2026, 7, Some(7));
+    assert!(observation(2026, 7, Some(8)).load_changed(previous));
+    assert!(observation(2026, 7, Some(1)).load_changed(previous));
+    assert!(!observation(2026, 7, Some(7)).load_changed(previous));
+    assert!(!observation(2026, 7, None).load_changed(previous));
+    assert!(!observation(2026, 7, Some(7)).load_changed(observation(2026, 7, None)));
 }
 
 #[test]
-fn an_unreadable_save_counter_does_not_block_a_month() {
-    let previous = observation(2026, 7, None);
-    let current = observation(2026, 8, None);
-    assert_eq!(step(&previous, &current), Ok(Step::Boost));
+fn an_unchanged_month_keeps_the_baseline() {
+    let previous = observation(2026, 7, Some(3));
+    let current = observation(2026, 7, Some(3));
+    assert_eq!(advance(previous, current, &config()), Ok(Some(current)));
 }
 
 #[test]
 fn a_save_load_resets_before_the_month_comparison() {
     let previous = observation(2026, 7, Some(3));
     let current = observation(2026, 9, Some(4));
-    assert_eq!(step(&previous, &current), Ok(Step::SaveLoaded));
-}
-
-#[test]
-fn a_reset_save_counter_also_counts_as_a_load() {
-    let previous = observation(2026, 7, Some(7));
-    let current = observation(2026, 9, Some(1));
-    assert_eq!(step(&previous, &current), Ok(Step::SaveLoaded));
+    assert_eq!(advance(previous, current, &config()), Ok(Some(current)));
 }
 
 #[test]
 fn a_month_jump_is_an_error() {
     let previous = observation(2026, 7, Some(3));
     let current = observation(2026, 9, Some(3));
-    assert!(step(&previous, &current).is_err());
+    assert!(advance(previous, current, &config()).is_err());
 }
 
 #[test]
 fn a_backwards_date_is_an_error() {
     let previous = observation(2026, 9, Some(3));
     let current = observation(2026, 7, Some(3));
-    assert!(step(&previous, &current).is_err());
-}
-
-#[test]
-fn an_unchanged_month_does_nothing() {
-    let previous = observation(2026, 7, Some(3));
-    let current = observation(2026, 7, Some(3));
-    assert_eq!(step(&previous, &current), Ok(Step::SameMonth));
+    assert!(advance(previous, current, &config()).is_err());
 }
