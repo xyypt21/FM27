@@ -129,6 +129,25 @@ could not read 0x<地址>: <上游错误>
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。
 
+## 取值范围校验
+
+CA、PA、`delta` 和年龄的范围检查也放在这里，由 `players` 和 `boost` 共用：
+
+```rust
+pub(crate) const ABILITY_MAX: u16 = 200;
+pub(crate) const AGE_MAX: u16 = 100;
+
+pub(crate) fn check_ability(value: u16, label: &str) -> Result<(), String>
+pub(crate) fn check_age(age: i32, label: &str) -> Result<u16, String>
+pub(crate) fn check_age_years(age: u16, label: &str) -> Result<(), String>
+```
+
+- `check_ability`：范围 `1..=200`，用于 CA、PA 和单次 `delta`；
+- `check_age`：`age` 是十分之一年，检查 `1.0..=100.0`，通过后返回 `u16`；
+- `check_age_years`：整年年龄先乘 10，再走同一个 `check_age`。
+
+`players::validate` 用它检查读出的年龄、CA、PA；`boost::validate_boost` 用它检查 `delta` 和四个年龄档。两个模块不再各写一份范围判断。
+
 ## 重复检测
 
 俱乐部和球队都带对象地址，重复检测放在这里，由两个模块共用：

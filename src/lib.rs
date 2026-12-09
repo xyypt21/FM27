@@ -75,6 +75,38 @@ pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), St
         .map_err(|error| format!("could not write {at:#x}: {error}"))
 }
 
+/// CA、PA 和单次 CA 增量的上限；三者的合法范围都是 `1..=200`。
+pub(crate) const ABILITY_MAX: u16 = 200;
+
+/// 年龄上限，单位整年；十分之一年就是 `AGE_MAX * 10`。
+pub(crate) const AGE_MAX: u16 = 100;
+
+/// 校验 CA、PA、`delta` 这类能力值：必须在 `1..=200`。
+pub(crate) fn check_ability(value: u16, label: &str) -> Result<(), String> {
+    if !(1..=ABILITY_MAX).contains(&value) {
+        return Err(format!("{label} {value} is outside 1..={ABILITY_MAX}"));
+    }
+    Ok(())
+}
+
+/// 校验年龄：`age` 是十分之一年，必须在 `1.0..=100.0`，通过后返回 `u16`。
+pub(crate) fn check_age(age: i32, label: &str) -> Result<u16, String> {
+    if !(10..=i32::from(AGE_MAX) * 10).contains(&age) {
+        let sign = if age < 0 { "-" } else { "" };
+        return Err(format!(
+            "{label} {sign}{}.{} is outside 1.0..=100.0",
+            age.abs() / 10,
+            age.abs() % 10
+        ));
+    }
+    Ok(age as u16)
+}
+
+/// 校验整年年龄：先换算成十分之一年，再走同一个 [`check_age`]。
+pub(crate) fn check_age_years(age: u16, label: &str) -> Result<(), String> {
+    check_age(i32::from(age) * 10, label).map(|_| ())
+}
+
 /// 检查地址列表里有没有重复；第二次出现就报错，不静默去重。
 ///
 /// 只接收地址，调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。

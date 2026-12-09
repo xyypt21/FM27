@@ -39,7 +39,7 @@ pub fn validate_boost(delta: u16, ages: AbilityAges) -> Result<AbilityAges, Stri
 - 四个年龄都在 `1..=100`；
 - `seventy_age <= eighty_age <= ninety_age <= growth_age`。
 
-通过后原样返回年龄档。`boost_human_team_abilities`、`fm27-month-ca` 和 `fm27-team-ca` 都走这一个入口，参数不合法时在扫描或读取内存前就报错，不需要各自重复范围判断。
+前两条分别用 `lib` 的 `check_ability` 和 `check_age_years`，和 `players.rs` 读球员时的 CA/PA、年龄校验共用同一套范围。通过后原样返回年龄档。`boost_human_team_abilities`、`fm27-month-ca` 和 `fm27-team-ca` 都走这一个入口，参数不合法时在扫描或读取内存前就报错，不需要各自重复范围判断。
 
 ## `boost_human_team_abilities`
 

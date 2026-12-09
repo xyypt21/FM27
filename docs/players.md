@@ -89,7 +89,7 @@ let current_ability = read_u16(process, at(p.current_ability))?;
 let potential_ability = read_u16(process, at(p.potential_ability))?;
 ```
 
-这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA、PA 和年龄集中在 `validate` 里一起检查。
+这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA、PA 和年龄集中在 `validate` 里一起检查；范围判断本身来自 `lib` 的 `check_ability` 和 `check_age`。
 
 ### 取值范围
 
@@ -100,6 +100,8 @@ fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u1
 - 年龄必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；
 - CA 和 PA 必须在 `1..=200`；
 - CA 不能高于 PA。
+
+范围和 CA/PA 的判断由 `lib` 的 `check_age`、`check_ability` 完成，这里只负责 `CA <= PA` 这一条组合约束。
 
 任一条不满足都返回错误，错误信息前会补上球员 UID。超出范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
 

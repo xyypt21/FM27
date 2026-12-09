@@ -10,7 +10,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 
-use crate::{read_u16, read_u32, read_u64, write_u16};
+use crate::{check_ability, check_age, read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -121,30 +121,15 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
 ///
 /// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
 fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String> {
-    if !(10..=1000).contains(&age) {
-        let sign = if age < 0 { "-" } else { "" };
-        return Err(format!(
-            "age {sign}{}.{} is outside 1.0..=100.0",
-            age.abs() / 10,
-            age.abs() % 10
-        ));
-    }
-    if !(1..=200).contains(&current_ability) {
-        return Err(format!(
-            "current ability {current_ability} is outside 1..=200"
-        ));
-    }
-    if !(1..=200).contains(&potential_ability) {
-        return Err(format!(
-            "potential ability {potential_ability} is outside 1..=200"
-        ));
-    }
+    let age = check_age(age, "age")?;
+    check_ability(current_ability, "current ability")?;
+    check_ability(potential_ability, "potential ability")?;
     if current_ability > potential_ability {
         return Err(format!(
             "current ability {current_ability} is higher than potential ability {potential_ability}"
         ));
     }
-    Ok(age as u16)
+    Ok(age)
 }
 
 /// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，
