@@ -32,9 +32,11 @@ fn uses_the_leap_year_length() {
 }
 
 #[test]
-fn rejects_ages_outside_ten_to_one_hundred() {
+fn accepts_ages_from_one_to_one_hundred() {
     let today = date(2026, 7, 13);
-    assert!(age_in_tenths(date(2016, 7, 14), today).is_err()); // 9.9
+    assert_eq!(age_in_tenths(date(2025, 7, 13), today), Ok(10)); // 1.0
+    assert!(age_in_tenths(date(2025, 7, 14), today).is_err()); // 0.9
+    assert_eq!(age_in_tenths(date(1926, 7, 13), today), Ok(1000)); // 100.0
     assert!(age_in_tenths(date(1925, 7, 12), today).is_err()); // 101.0
     assert!(age_in_tenths(date(2027, 1, 1), today).is_err()); // future
 }

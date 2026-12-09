@@ -101,7 +101,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
-/// 年龄必须在 10.0 到 100.0 之间，否则返回错误。
+/// 年龄必须在 1.0 到 100.0 之间，否则返回错误。
 fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String> {
     let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
     let years = i64::from(today.year) - i64::from(date_of_birth.year) - i64::from(!birthday_passed);
@@ -121,12 +121,12 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String> {
     let days = i64::from(today.day_of_year()) - i64::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + year_days } else { days };
     let age = years * 10 + elapsed * 10 / year_days;
-    if (100..=1000).contains(&age) {
+    if (10..=1000).contains(&age) {
         Ok(age as u32)
     } else {
         let sign = if age < 0 { "-" } else { "" };
         Err(format!(
-            "age {sign}{}.{} is outside 10.0..=100.0",
+            "age {sign}{}.{} is outside 1.0..=100.0",
             age.abs() / 10,
             age.abs() % 10
         ))
