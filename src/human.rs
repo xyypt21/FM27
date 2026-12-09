@@ -9,8 +9,8 @@ use crate::{read_u32, read_u64};
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
 
-/// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；第一队和
-/// 二队通常与俱乐部 UID 相同，青年队可以有独立 UID。
+/// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
+/// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
 const TEAM_UID: u64 = 0x0C;
 
 /// 人类经理执教的俱乐部：UID 和对象地址。

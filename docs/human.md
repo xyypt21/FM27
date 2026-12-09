@@ -22,7 +22,7 @@ pub fn human_teams(session: &Session) -> Result<Vec<u32>, String>
 
 遍历 `human_clubs` 返回的每个俱乐部，再用 `club_teams` 读它自己的全部球队，包括青年队，只返回每支球队自己的 UID。关联俱乐部已经在 `human_clubs` 里补齐，所以二队也只出现一次。
 
-球队 UID 当前 build 位于球队对象 `+0x0C`；第一队和二队通常与俱乐部 UID 相同，青年队可以有独立 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
+球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
 ## `human_clubs`
 
