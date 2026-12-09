@@ -7,20 +7,11 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
-use crate::teams::linked_clubs;
+use crate::clubs::{Club, linked_clubs};
 use crate::{duplicate, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
-
-/// 俱乐部：游戏里的组织对象，对应 `db::CLUB`。
-///
-/// 俱乐部没有球员列表；球员挂在它下面的球队上，见 [`crate::teams::Team`]。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Club {
-    /// 俱乐部对象地址；只在本次进程内有效。
-    pub address: u64,
-}
 
 /// 人类经理控制的所有俱乐部，按发现顺序返回；同一个俱乐部出现两次时报错。
 ///

@@ -7,6 +7,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [boost.md](boost.md) | 按年龄增加球员 CA、CA/PA 上限与写回 |
+| [clubs.md](clubs.md) | 俱乐部对象与关联俱乐部 |
 | [human.md](human.md) | 训练经理 → 人类经理控制的所有俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
 | [squad.md](squad.md) | 受控球队 → 球员名单 |
@@ -17,6 +18,7 @@
 
 ```rust
 mod boost;
+mod clubs;
 mod human;
 mod players;
 mod squad;
@@ -27,10 +29,11 @@ mod upstream;
 | 模块 | 内容 |
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
+| `clubs` | 俱乐部对象和关联球队所属的俱乐部 |
 | `human` | 训练经理 → 人类经理控制的所有俱乐部 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 受控球队 → 球员名单 |
-| `teams` | 俱乐部 → 它自己的球队和关联球队 |
+| `teams` | 俱乐部 → 它自己的球队 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 调用关系是单向的：
@@ -54,13 +57,14 @@ human_team_objects ──► PointerList
    └─ boost_human_team_abilities ──► read_player + write_current_ability
 ```
 
-`human` 从训练经理的 keeper 列表得到受控俱乐部，再用 `teams` 的关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`human` 从训练经理的 keeper 列表得到受控俱乐部，`clubs` 用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use human::{Club, managed_clubs};
+pub use clubs::Club;
+pub use human::managed_clubs;
 pub use players::Player;
 pub use squad::human_team_players;
 pub use teams::{Team, managed_teams};
@@ -116,7 +120,7 @@ pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String>
 pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), String>
 ```
 
-`human`、`players`、`squad` 都通过这三个读取函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
+`human`、`clubs`、`players`、`squad` 都通过这三个读取函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
 
 ```text
 could not read 0x<地址>: <上游错误>
@@ -176,7 +180,7 @@ mod tests;
 
 - 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
 - 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖 `fmlibre-core` / `fmlibre-mem`。
-- 固定宽度的读写也放在这里，`human`、`players`、`squad` 共用同一套错误文本，不再各写一遍 `map_err`。
+- 固定宽度的读写也放在这里，`human`、`clubs`、`players`、`squad` 共用同一套错误文本，不再各写一遍 `map_err`。
 - 这里不做扫描、不解析命令行。库负责“连上、读，以及把 CA 写回”。
 
 上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是锁死实现。

@@ -13,7 +13,9 @@ src/upstream.rs
 ```text
 players.rs   单个球员对象 → 字段（固定人员区块偏移）
 squad.rs     俱乐部 → 球队 → 名单（调用 PointerList）
+clubs.rs     俱乐部对象与关联俱乐部
 human.rs     训练经理 → 主控俱乐部
+teams.rs     俱乐部 → 球队
 ```
 
 ## 来源与许可

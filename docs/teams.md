@@ -1,16 +1,15 @@
 # `teams.rs`
 
-球队相关读取：俱乐部自己的球队，以及关联球队所属的俱乐部和球队自己的 UID。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。
+球队相关读取：人类经理控制的俱乐部下面的球队，以及球队自己的 UID。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。俱乐部对象和关联俱乐部在 [clubs.md](clubs.md)。
 
-俱乐部和球队是两种对象：俱乐部是 [human.md](human.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。球队属于哪个俱乐部由读取它的函数确定，`Team` 本身只保留 UID 和地址。
+俱乐部和球队是两种对象：俱乐部是 [clubs.md](clubs.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。球队属于哪个俱乐部由读取它的函数确定，`Team` 本身只保留 UID 和地址。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `managed_teams` | `Vec<Team>` | 受控俱乐部下面的所有球队 |
 | `team_addresses` | `Vec<u64>` | 一个俱乐部某个球队列表里的球队地址，内部使用 |
-| `linked_clubs` | `Vec<Club>` | 关联球队所属的俱乐部，内部使用 |
 
-`managed_teams` 和 `linked_clubs` 都通过 `team_addresses` 读取球队列表；列表读取、头部全零按空列表处理、元素读取的错误转换和 `db::TEAM` 类名校验只有一份。
+`managed_teams` 用 `team_addresses` 读俱乐部自己的 `teams` 列表；[clubs.md](clubs.md) 的 `linked_clubs` 也通过它读 `linked_teams`。列表读取、头部全零按空列表处理、元素读取的错误转换和 `db::TEAM` 类名校验只有一份。
 
 ## `Team`
 
@@ -24,7 +23,7 @@ pub struct Team {
 - `uid`：球队在游戏里的 UID。上游 `TeamLayout` 没有这个字段，是本项目为 `human-club` 额外读取的。
 - `address`：球队对象地址，只在当前进程内有效。
 
-球队的所属俱乐部只在 `linked_clubs` 里使用，不存进 `Team`。
+球队的所属俱乐部只在 [clubs.md](clubs.md) 的 `linked_clubs` 里使用，不存进 `Team`。
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
@@ -67,25 +66,6 @@ for team in team_addresses(session, &club, c.teams)? {
 
 `fm27-human-club` 自己把这个列表映射成 UID，库不再提供 `managed_team_uids`。
 
-## `linked_clubs`
-
-```rust
-pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String>
-```
-
-读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
-
-列表通过 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条只做两项处理：
-
-```text
-读 team + layout.team.club
-  → 跳过当前俱乐部自己的球队
-```
-
-不再去对方的球队列表里核对这支球队，也不在这里检测重复；没有关联球队时返回空列表。`human.rs` 的 `managed_clubs` 最后会对合并后的俱乐部列表统一检测重复。
-
-`human.rs` 的 `managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。
-
 ## 必要性
 
 这一层把“控制哪些俱乐部”和“俱乐部有哪些球队”分开：
@@ -97,6 +77,6 @@ team_addresses      某个球队列表里的球队地址
 managed_teams       展开后的全部球队
 ```
 
-`human.rs` 只回答“控制哪些俱乐部”，本文件提供球队自身的属性和归属，`squad.rs` 再按球队读球员。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。
+`human.rs` 只回答“控制哪些俱乐部”，`clubs.rs` 处理俱乐部之间的关系，本文件提供球队自身的属性和球队列表，`squad.rs` 再按球队读球员。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。
 
 球队 UID 的 `+0x0C` 不在上游 `TeamLayout` 里，是当前 build 实机确认的偏移；换 build 时和 `human.rs` 的 `CLUB_CLASS` 一起核对。
