@@ -8,7 +8,7 @@ use fmlibre_core::Session;
 
 use crate::human::{Club, managed_clubs, read_club};
 use crate::upstream::PointerList;
-use crate::{read_u32, read_u64};
+use crate::{push_checked, read_u32, read_u64};
 
 /// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
 /// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
@@ -35,10 +35,7 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut teams: Vec<Team> = Vec::new();
     for club in managed_clubs(session)? {
         for team in club_team_objects(session, &club)? {
-            if teams.iter().any(|seen| seen.address == team.address) {
-                return Err(format!("team {:#x} appears more than once", team.address));
-            }
-            teams.push(team);
+            push_checked(&mut teams, team, "team", None)?;
         }
     }
 
@@ -92,13 +89,8 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
                 club.address
             ));
         }
-        if teams.iter().any(|other: &Team| other.address == team) {
-            return Err(format!(
-                "club {:#x}: team {team:#x} is listed twice",
-                club.address
-            ));
-        }
-        teams.push(read_team(session, team, club.clone(), index)?);
+        let team = read_team(session, team, club.clone(), index)?;
+        push_checked(&mut teams, team, "team", Some(club.address))?;
     }
     Ok(teams)
 }
@@ -137,13 +129,7 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         let Some(team) = owner_teams.into_iter().find(|other| other.address == team) else {
             continue;
         };
-        if linked.iter().any(|seen| seen.address == team.address) {
-            return Err(format!(
-                "club {:#x}: team {:#x} is listed twice",
-                club.address, team.address
-            ));
-        }
-        linked.push(team);
+        push_checked(&mut linked, team, "team", Some(club.address))?;
     }
     Ok(linked)
 }

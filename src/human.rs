@@ -7,8 +7,8 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
-use crate::read_u64;
 use crate::teams::linked_team_objects;
+use crate::{push_checked, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
@@ -30,19 +30,10 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let mut clubs = keeper_clubs(session)?;
     for club in clubs.clone() {
         for team in linked_team_objects(session, &club)? {
-            push_new(&mut clubs, team.club)?;
+            push_checked(&mut clubs, team.club, "club", None)?;
         }
     }
     Ok(clubs)
-}
-
-/// 加入俱乐部；地址已经出现过就报错，不静默去重。
-fn push_new(clubs: &mut Vec<Club>, club: Club) -> Result<(), String> {
-    if clubs.iter().any(|seen| seen.address == club.address) {
-        return Err(format!("club {:#x} appears more than once", club.address));
-    }
-    clubs.push(club);
-    Ok(())
 }
 
 /// 只读取训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部。
@@ -71,7 +62,7 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
         let keeper = read_u64(process, at)?;
         let address = read_u64(process, keeper + familiarity.club)?;
         let club = read_club(session, address)?;
-        push_new(&mut clubs, club)?;
+        push_checked(&mut clubs, club, "club", None)?;
     }
 
     if clubs.is_empty() {

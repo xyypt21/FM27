@@ -74,3 +74,41 @@ pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), St
         .write_bytes(at, &value.to_le_bytes())
         .map_err(|error| format!("could not write {at:#x}: {error}"))
 }
+
+/// 带对象地址的条目。俱乐部和球队都实现它，共用同一套重复检测。
+pub(crate) trait Addressed {
+    fn address(&self) -> u64;
+}
+
+impl Addressed for human::Club {
+    fn address(&self) -> u64 {
+        self.address
+    }
+}
+
+impl Addressed for teams::Team {
+    fn address(&self) -> u64 {
+        self.address
+    }
+}
+
+/// 加入条目；同一地址出现两次就报错，不静默去重。
+///
+/// `owner` 是包含这个列表的俱乐部地址：给出时错误里会带上“哪个俱乐部的列表重复”，
+/// 用于俱乐部自己的球队列表和关联球队列表。
+pub(crate) fn push_checked<T: Addressed>(
+    items: &mut Vec<T>,
+    item: T,
+    kind: &str,
+    owner: Option<u64>,
+) -> Result<(), String> {
+    let address = item.address();
+    if items.iter().any(|seen| seen.address() == address) {
+        return Err(match owner {
+            Some(owner) => format!("club {owner:#x}: {kind} {address:#x} is listed twice"),
+            None => format!("{kind} {address:#x} appears more than once"),
+        });
+    }
+    items.push(item);
+    Ok(())
+}

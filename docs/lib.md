@@ -129,6 +129,30 @@ could not read 0x<地址>: <上游错误>
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。
 
+## 重复检测
+
+俱乐部和球队都带对象地址，重复检测放在这里，由两个模块共用：
+
+```rust
+pub(crate) trait Addressed {
+    fn address(&self) -> u64;
+}
+
+pub(crate) fn push_checked<T: Addressed>(
+    items: &mut Vec<T>,
+    item: T,
+    kind: &str,
+    owner: Option<u64>,
+) -> Result<(), String>
+```
+
+- `human::managed_clubs` 用它检查重复俱乐部；
+- `teams::managed_teams` 用它检查重复球队；
+- `club_team_objects` 和 `linked_team_objects` 传入所属俱乐部地址，错误里带上 `club 0x...:`；
+- 都不静默去重，第二次出现直接报错。
+
+`owner` 为 `None` 时错误是 `club/team 0x... appears more than once`；给出所属俱乐部时是 `club 0x...: team 0x... is listed twice`，能看出是哪个列表重复。
+
 ## 测试
 
 只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
