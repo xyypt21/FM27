@@ -35,6 +35,16 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     Ok(clubs)
 }
 
+/// 确认 `address` 指向的对象是 `db::CLUB`。
+fn check_club_class(session: &Session, address: u64) -> Result<(), String> {
+    let club_class = mangled(CLUB_CLASS);
+    if class_of(&session.process, &session.plugin, address).as_deref() != Some(club_class.as_str())
+    {
+        return Err(format!("the club at {address:#x} is not a club"));
+    }
+    Ok(())
+}
+
 /// 只读训练经理 keeper 列表里的第一个俱乐部，不含关联球队所属的俱乐部。
 fn keeper_club(session: &Session) -> Result<Club, String> {
     let familiarity = session
@@ -52,18 +62,15 @@ fn keeper_club(session: &Session) -> Result<Club, String> {
 
     let keeper = read_u64(process, begin)?;
     let address = read_u64(process, keeper + familiarity.club)?;
-    let club_class = mangled(CLUB_CLASS);
-    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
-        return Err(format!("the club at {address:#x} is not a club"));
-    }
+    check_club_class(session, address)?;
     Ok(Club { address })
 }
 
 /// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
 ///
 /// 关联球队列表只是一个指针列表，可能包含失效对象；没有关联球队时返回空列表。列表里的对象
-/// 已经由 [`team_addresses`] 确认是 `db::TEAM`，这里只读它指向的俱乐部。如果某个关联球队
-/// 指回当前俱乐部，结果里会保留它，由 `managed_clubs` 的重复检测报错。
+/// 已经由 [`team_addresses`] 确认是 `db::TEAM`，这里再读它指向的俱乐部并确认是 `db::CLUB`。
+/// 如果某个关联球队指回当前俱乐部，结果里会保留它，由 `managed_clubs` 的重复检测报错。
 fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
@@ -74,6 +81,7 @@ fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
         };
+        check_club_class(session, owner_address)?;
         clubs.push(Club {
             address: owner_address,
         });
