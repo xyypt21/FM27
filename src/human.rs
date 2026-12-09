@@ -8,7 +8,7 @@ use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
 use crate::teams::linked_clubs;
-use crate::{ensure_unique, read_u64};
+use crate::{check_duplicates, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
@@ -29,10 +29,8 @@ pub struct Club {
 pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let club = keeper_club(session)?;
     let mut clubs = vec![club.clone()];
-    for linked in linked_clubs(session, &club)? {
-        ensure_unique(&clubs, &linked, "club", None)?;
-        clubs.push(linked);
-    }
+    clubs.extend(linked_clubs(session, &club)?);
+    check_duplicates(&clubs, "club", None)?;
     Ok(clubs)
 }
 

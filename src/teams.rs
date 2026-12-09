@@ -8,7 +8,7 @@ use fmlibre_core::Session;
 
 use crate::human::{Club, managed_clubs};
 use crate::upstream::PointerList;
-use crate::{ensure_unique, read_u32, read_u64};
+use crate::{check_duplicates, read_u32, read_u64};
 
 /// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
 /// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
@@ -34,11 +34,9 @@ pub struct Team {
 pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut teams: Vec<Team> = Vec::new();
     for club in managed_clubs(session)? {
-        for team in club_team_objects(session, &club)? {
-            ensure_unique(&teams, &team, "team", None)?;
-            teams.push(team);
-        }
+        teams.extend(club_team_objects(session, &club)?);
     }
+    check_duplicates(&teams, "team", None)?;
 
     if teams.is_empty() {
         return Err("the human manager's clubs have no teams".to_owned());
@@ -90,10 +88,9 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
                 club.address
             ));
         }
-        let team = read_team(session, team, club.clone(), index)?;
-        ensure_unique(&teams, &team, "team", Some(club.address))?;
-        teams.push(team);
+        teams.push(read_team(session, team, club.clone(), index)?);
     }
+    check_duplicates(&teams, "team", Some(club.address))?;
     Ok(teams)
 }
 
@@ -131,9 +128,9 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         let Some(team) = owner_teams.into_iter().find(|other| other.address == team) else {
             continue;
         };
-        ensure_unique(&linked, &team, "team", Some(club.address))?;
         linked.push(team);
     }
+    check_duplicates(&linked, "team", Some(club.address))?;
     Ok(linked)
 }
 

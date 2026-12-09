@@ -138,15 +138,14 @@ pub(crate) trait Addressed {
     fn address(&self) -> u64;
 }
 
-pub(crate) fn ensure_unique<T: Addressed>(
+pub(crate) fn check_duplicates<T: Addressed>(
     items: &[T],
-    item: &T,
     kind: &str,
     owner: Option<u64>,
 ) -> Result<(), String>
 ```
 
-`ensure_unique` 只检查、不插入；调用方确认后再自己 `push`。
+`check_duplicates` 只检查已经收集好的列表；调用方先把条目 `push` 完，最后检测一次。
 
 - `human::managed_clubs` 用它检查重复俱乐部；
 - `teams::managed_teams` 用它检查重复球队；
