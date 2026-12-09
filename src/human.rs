@@ -61,9 +61,9 @@ fn keeper_club(session: &Session) -> Result<Club, String> {
 
 /// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
 ///
-/// 关联球队列表只是一个指针列表，可能包含当前俱乐部自己的球队或失效对象；没有关联球队时
-/// 返回空列表。列表里的对象已经由 [`team_addresses`] 确认是 `db::TEAM`，这里只读它指向的
-/// 俱乐部。
+/// 关联球队列表只是一个指针列表，可能包含失效对象；没有关联球队时返回空列表。列表里的对象
+/// 已经由 [`team_addresses`] 确认是 `db::TEAM`，这里只读它指向的俱乐部。如果某个关联球队
+/// 指回当前俱乐部，结果里会保留它，由 `managed_clubs` 的重复检测报错。
 fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
@@ -74,9 +74,6 @@ fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
         };
-        if owner_address == club.address {
-            continue;
-        }
         clubs.push(Club {
             address: owner_address,
         });
