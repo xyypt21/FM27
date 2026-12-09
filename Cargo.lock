@@ -84,13 +84,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fm27-team-ca"
-version = "0.1.0"
-dependencies = [
- "fm27-read",
-]
-
-[[package]]
 name = "fm27-team-players"
 version = "0.1.0"
 dependencies = [

@@ -50,7 +50,8 @@ managed_teams ──► team_addresses ──► PointerList
    Team
    ▼
 human_team_players ──► PointerList + read_player
-   └─ boost_human_team_abilities ──► human_team_players + write_current_ability
+   ├─ plan_human_team_abilities ──► human_team_players，只算不写
+   └─ boost_human_team_abilities ──► plan_human_team_abilities + write_current_ability
 ```
 
 `human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单和 `players` 的写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。
@@ -58,7 +59,8 @@ human_team_players ──► PointerList + read_player
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
-pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
+pub use boost::{AbilityAges, boost_human_team_abilities, plan_human_team_abilities, validate_boost};
+pub use boost::PlannedChange;
 pub use human::{Club, managed_clubs};
 pub use players::Player;
 pub use squad::human_team_players;
@@ -89,7 +91,7 @@ let process = if writable {
 Session::connect(process, ArraySource::ProfileFirst)
 ```
 
-`find_game(None)` 让上游自己找正在运行的 FM27 进程。只读工具用 `connect`，只改 CA 的 `fm27-team-ca` 用 `connect_writable`。
+`find_game(None)` 让上游自己找正在运行的 FM27 进程。只读工具用 `connect`，写入工具用 `connect_writable`。
 
 `Session::connect` 由上游完成的主要工作：
 

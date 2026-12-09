@@ -13,7 +13,7 @@ pub struct AbilityAges {
 }
 ```
 
-`AbilityAges` 没有默认值，调用方必须自己给出四个年龄；`fm27-team-ca` 在命令行不带参数时用 `23 / 21 / 19 / 17`。CA 上限只按年龄分档，百分比固定：
+`AbilityAges` 没有默认值，调用方必须自己给出四个年龄；默认年龄档是 `23 / 21 / 19 / 17`。CA 上限只按年龄分档，百分比固定：
 
 | 年龄 | CA 上限 |
 | --- | --- |
@@ -39,7 +39,40 @@ pub fn validate_boost(delta: u16, ages: AbilityAges) -> Result<AbilityAges, Stri
 - 四个年龄都在 `1..=100`；
 - `seventy_age <= eighty_age <= ninety_age <= growth_age`。
 
-`delta` 用 `lib` 的 `check_ability`，四个整年年龄先乘 10 再用 `check_age`，和 `players.rs` 读球员时的 CA/PA、年龄校验共用同一套范围。通过后原样返回年龄档。`boost_human_team_abilities`、`fm27-month-ca` 和 `fm27-team-ca` 都走这一个入口，参数不合法时在扫描或读取内存前就报错，不需要各自重复范围判断。
+`delta` 用 `lib` 的 `check_ability`，四个整年年龄先乘 10 再用 `check_age`，和 `players.rs` 读球员时的 CA/PA、年龄校验共用同一套范围。通过后原样返回年龄档。`boost_human_team_abilities` 和 `fm27-month-ca` 都走这一个入口，参数不合法时在扫描或读取内存前就报错，不需要各自重复范围判断。
+
+## `plan_human_team_abilities`
+
+```rust
+pub fn plan_human_team_abilities(
+    session: &Session,
+    delta: u16,
+    ages: AbilityAges,
+) -> Result<Vec<PlannedChange>, String>
+```
+
+只算不写：
+
+1. 用 `validate_boost` 校验 `delta` 和年龄档；
+2. 用 `squad::human_team_players` 拿到全部球员；
+3. `Player::age` 已经在 `players.rs` 里算好并检查过范围，超过 `growth_age` 的直接跳过；
+4. 按年龄取 PA 的固定比例作为 CA 上限；
+5. 把 CA 增加 `delta`（`1..=200`)，不超过上限；CA 本来已经高于上限时不进入计划；
+6. 返回 `Vec<PlannedChange>`，每条包含 UID、姓名、地址、当前 CA、预计 CA、PA。
+
+```rust
+pub struct PlannedChange {
+    pub uid: u32,
+    pub name: String,
+    pub address: u64,
+    pub age: u16,
+    pub current_ability: u16,
+    pub new_ca: u16,
+    pub potential_ability: u16,
+}
+```
+
+不需要写权限，只读会话即可；适合 `--preview` 这种只看不改的场景。
 
 ## `boost_human_team_abilities`
 
@@ -52,26 +85,10 @@ pub fn boost_human_team_abilities(
 ```
 
 1. 会话必须以读写方式打开，否则直接报错；
-2. 用 `validate_boost` 校验 `delta` 和年龄档；
-3. 用 `squad::human_team_players` 拿到全部球员；
-4. `Player::age` 已经在 `players.rs` 里算好并检查过范围，超过 `growth_age` 的直接跳过；
-5. 按年龄取 PA 的固定比例作为 CA 上限；
-6. 把 CA 增加 `delta`（`1..=200`），不超过上限；CA 本来已经高于上限时保持不变；
-7. 有变化才写回，返回实际改动的球员数。
-
-```rust
-let Some(ceiling) = ages.ceiling(player.age, player.potential_ability) else {
-    continue;
-};
-let after = player.current_ability.saturating_add(delta).min(ceiling);
-if after > player.current_ability {
-    write_current_ability(session, player.address, after)?;
-}
-```
+2. 复用 `plan_human_team_abilities` 算出要改哪些球员、改到多少；
+3. 逐个写回 CA，返回实际改动的球员数。
 
 CA、`delta` 和上限都是 `u16`。校验后 CA 和 `delta` 都不超过 200，相加不会溢出；`saturating_add` 只是兜底，避免以后放宽范围时在 debug 构建里 panic。`min(ceiling)` 卡住上限，写回条件用 `>` 而不是 `!=`，所以上限低于当前 CA 时不会把 CA 调低。
-
-`fm27-team-ca` 调用它时 `delta` 是 `1`，`ages` 默认是 23/21/19/17，也可以从命令行覆盖。
 
 ## 必要性
 

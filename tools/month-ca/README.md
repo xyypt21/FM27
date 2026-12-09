@@ -16,15 +16,22 @@ watching from 2026-07
 save loaded; baseline reset to 2026-06
 ```
 
+带 `--preview` 时只读一次名单、打印会改哪些球员、加到多少，不写入，然后退出：
+
+```text
+cargo run -p fm27-month-ca -- --preview
+```
+
 ## 参数
 
 ```text
-fm27-month-ca [delta growth_age ninety_age eighty_age seventy_age]
+fm27-month-ca [--preview] [delta growth_age ninety_age eighty_age seventy_age]
 ```
 
+- `--preview`：只算出会改哪些球员、改到多少，打印表格后退出，不写入游戏内存；
 - 轮询间隔固定为 10 秒，不能改；
 - `delta`：每推进一个月的 CA 增量，默认 `1`，必须是 `1..=200` 的整数；
-- 四个年龄紧跟在 `delta` 后面，默认 `24 22 20 18`，含义和 `fm27-team-ca` 相同；每个年龄必须在 `1..=100` 内，并且依次不小于下一个档位。
+- 四个年龄紧跟在 `delta` 后面，默认 `24 22 20 18`；每个年龄必须在 `1..=100` 内，并且依次不小于下一个档位。
 
 不传参数时等价于：
 
@@ -36,6 +43,7 @@ cargo run -p fm27-month-ca -- 1 24 22 20 18
 
 ```text
 cargo run -p fm27-month-ca -- 2 23 21 19 17
+cargo run -p fm27-month-ca -- --preview 2 23 21 19 17
 ```
 
 ## 月份规则

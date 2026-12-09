@@ -16,7 +16,10 @@ mod upstream;
 use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
-pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
+pub use boost::PlannedChange;
+pub use boost::{
+    AbilityAges, boost_human_team_abilities, plan_human_team_abilities, validate_boost,
+};
 pub use human::{Club, managed_clubs};
 pub use players::Player;
 pub use squad::human_team_players;

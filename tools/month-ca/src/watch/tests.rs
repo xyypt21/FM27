@@ -16,6 +16,7 @@ fn config() -> Config {
             eighty_age: 20,
             seventy_age: 18,
         },
+        preview: false,
     }
 }
 
