@@ -13,7 +13,7 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 流程：
 
 ```text
-human_clubs(session)
+human_keeper_clubs(session)
   → 每个主控俱乐部
   → club_teams + linked_teams
   → 球队地址去重
@@ -52,48 +52,9 @@ if roster.is_empty() {
 
 所有俱乐部、所有球队都没有读到球员才返回错误。这表示整份名单为空，而不是某个俱乐部的数据异常。
 
-## `club_teams`
+## `club_teams` 与 `linked_teams`
 
-```rust
-fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
-```
-
-读俱乐部对象自己的球队列表。
-
-```rust
-let list = PointerList::read(process, club.address + c.teams)
-    .map_err(|error| error.to_string())?
-    .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
-```
-
-`PointerList::read` 返回 `Result<Option<PointerList>, MoveError>`：`Err` 是内存读不出，`Ok(None)` 是头部内容不构成合法列表。两种都按错误处理，不再把 `None` 当作空球队列表。
-
-然后只保留一项校验：
-
-```rust
-for &team in &teams {
-    if read_u64(process, team + t.club)? != club.address { ... }
-}
-```
-
-每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
-
-## `linked_teams`
-
-```rust
-fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
-```
-
-读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队地址，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
-
-这个列表只是指针，可能包含当前俱乐部自己的球队、失效对象或重复项，所以每条都要校验：
-
-```text
-team + team.club 是另一个俱乐部
-  → team 出现在所属俱乐部自己的球队列表里
-```
-
-两项都成立才保留；按“所属俱乐部地址 + 球队在列表中的下标”去重。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
+这两个函数在 [human.md](human.md) 里，负责俱乐部的球队列表和关联球队校验；本文件只调用它们并合并结果。
 
 ## `human_team_objects`
 
@@ -114,8 +75,10 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 这一层把三个上游能力拼成工具要的结果：
 
 ```text
-human_clubs       人类俱乐部
-PointerList       俱乐部的球队列表、关联球队列表、球队的球员列表
+human_keeper_clubs 训练经理直接记录的俱乐部
+club_teams        俱乐部自己的球队列表
+linked_teams      关联球队列表
+PointerList       球队的球员列表
 read_player       每个球员的字段
 ```
 
@@ -125,4 +88,4 @@ read_player       每个球员的字段
 - `boost.rs` 直接复用 `human_team_objects`，不用再走一遍名单；
 - 以后加“所有球队”“关联 B 队”或 JSON 输出时，不需要改底层读取。
 
-如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换 `club_teams` 的一部分。
+如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换这里的球员列表读取。

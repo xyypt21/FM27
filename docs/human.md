@@ -1,6 +1,6 @@
 # `human.rs`
 
-读取“人类经理（主控）执教的俱乐部”。只沿游戏自己的指针走，不扫描俱乐部总表。
+读取“人类经理（主控）执教的所有俱乐部”，包括青年队和二队。只沿游戏自己的指针走，不扫描俱乐部总表。
 
 ## `Club`
 
@@ -11,7 +11,7 @@ pub struct Club {
 }
 ```
 
-- `uid`：俱乐部在游戏里的 UID，下一支工具用它做身份校验。
+- `uid`：俱乐部在游戏里的 UID；`human-club` 直接输出它。
 - `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查俱乐部的一步。
 
 ## `human_clubs`
@@ -20,7 +20,9 @@ pub struct Club {
 pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-单人存档只有一个主控，所以返回的 `Vec` 固定只有一项；保留 `Vec` 是为了不改动工具的现有接口。
+返回训练经理 keeper 列表里的俱乐部，再沿 `linked_teams` 补上这些俱乐部运营的青年队、二队等俱乐部，按俱乐部地址去重。单人存档通常先返回一个主俱乐部，后面可能再跟关联俱乐部。
+
+内部另有 `human_keeper_clubs`，只读 keeper 列表。球队遍历用它，因为关联球队在遍历时单独处理，避免把关联俱乐部的所有球队和关联球队重复计算。
 
 流程：
 
@@ -29,11 +31,13 @@ session.layout.familiarity
   → session.manager_place(Manager::Training)
   → plugin.base + place.rva
   → 训练经理对象
-  → 训练经理 + familiarity.managers 的 begin
-  → keeper
+  → 训练经理 + familiarity.managers 的 begin / end
+  → 每个 keeper
   → keeper + familiarity.club
   → 俱乐部对象
   → 俱乐部对象 + layout.club.uid
+  → 俱乐部 + layout.club.linked_teams 的关联球队
+  → 关联球队所属的俱乐部，去重后继续展开
 ```
 
 ### 训练经理
@@ -52,19 +56,26 @@ session.layout.familiarity
 ```rust
 let manager = read(session.plugin.base + place.rva)?;
 let begin = read(manager + familiarity.managers)?;
-let keeper = read(begin)?;
+let end = read(manager + familiarity.managers + 8)?;
+for at in (begin..end).step_by(8) {
+    let keeper = read(at)?;
+    let address = read(keeper + familiarity.club)?;
+    // ...
+}
 ```
 
-keeper 列表是 `(begin, end)` 两个地址，单人存档只有一个 keeper，所以直接读取 `begin` 处的那一项，不读 `end`，也不遍历。
+keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。`end < begin` 或长度不是 8 的整数倍时直接报错，避免把无效区间当成空列表。
 
 ### keeper 读取失败也整体失败
 
 ```rust
-let keeper = read(begin)?;
+let keeper = read(at)?;
 let address = read(keeper + familiarity.club)?;
 ```
 
-正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让调用方拿到空结果却仍然返回成功。严格报错至少能暴露数据与预期不一致。
+正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让调用方拿到不完整的结果却仍然返回成功。严格报错至少能暴露数据与预期不一致。
+
+keeper 列表为空时也返回 `Err`。
 
 ### 俱乐部类名
 
@@ -80,10 +91,55 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 
 ```rust
 let uid = read_u32(process, address + session.layout.club.uid)?;
-Ok(vec![Club { uid, address }])
+clubs.push(Club { uid, address });
 ```
 
-UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。
+UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。
+
+## `club_teams`
+
+```rust
+pub(crate) fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
+```
+
+读俱乐部对象自己的球队列表。
+
+```rust
+let list = PointerList::read(process, club.address + c.teams)
+    .map_err(|error| error.to_string())?
+    .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
+```
+
+`PointerList::read` 返回 `Result<Option<PointerList>, MoveError>`：`Err` 是内存读不出，`Ok(None)` 是头部内容不构成合法列表。两种都按错误处理，不再把 `None` 当作空球队列表。
+
+然后只保留一项校验：
+
+```rust
+for &team in &teams {
+    if read_u64(process, team + t.club)? != club.address { ... }
+}
+```
+
+每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
+
+## `linked_teams`
+
+```rust
+pub(crate) fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
+```
+
+读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队地址，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
+
+这个列表只是指针，可能包含当前俱乐部自己的球队、失效对象或重复项，所以每条都要校验：
+
+```text
+team + team.club 是另一个俱乐部
+  → team 出现在所属俱乐部自己的球队列表里
+```
+
+两项都成立才保留；按“所属俱乐部地址 + 球队在列表中的下标”去重。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
+
+`human_clubs` 用同一份结果得到关联球队所属的俱乐部，再按俱乐部地址去重并继续展开。`linked_entries` 同时保留所属俱乐部、球队下标和球队地址，供这两个用途共用。
 
 ## 必要性
 
@@ -91,8 +147,9 @@ UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效�
 
 ```text
 静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → UID
+  → 关联球队 → 所属俱乐部
 ```
 
-俱乐部类名校验是这个项目自己的约束，不是上游 API 的一部分。
+俱乐部类名校验和关联球队展开是这个项目自己的约束，不是上游 API 的一部分。
 
 如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。

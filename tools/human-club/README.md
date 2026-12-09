@@ -1,6 +1,6 @@
 # fm27-human-club
 
-读取 Football Manager 27 中人类经理（主控）执教的俱乐部 UID 的小工具。
+读取 Football Manager 27 中人类经理（主控）执教的所有俱乐部 UID 的小工具，包括青年队和二队。
 
 在仓库根目录运行：
 
@@ -8,7 +8,7 @@
 cargo run -p fm27-human-club
 ```
 
-输出一行 UID。读不到时在 stderr 打出原因并返回非零退出码。
+每个俱乐部输出一行 UID：先输出训练经理 keeper 列表里的主俱乐部，再输出关联球队所属的俱乐部。读不到时在 stderr 打出原因并返回非零退出码。
 
 ## 为什么这么读
 
@@ -20,9 +20,11 @@ cargo run -p fm27-human-club
   → 训练经理 + familiarity.managers 处的 keeper 列表
   → keeper + familiarity.club 处的俱乐部对象
   → 俱乐部对象 + layout.club.uid 处的 UID
+  → 俱乐部 + layout.club.linked_teams 处的关联球队
+  → 关联球队所属的俱乐部，再去重、继续展开
 ```
 
-训练经理的列表就是游戏为人类经理保存的那一份，因此不需要再判断哪家俱乐部“像”主控俱乐部。
+训练经理的列表就是游戏为人类经理保存的那一份，因此不需要再判断哪家俱乐部“像”主控俱乐部。关联球队的校验和球队遍历共用 `linked_teams` 的规则：球队必须属于另一个俱乐部，并且出现在那个俱乐部自己的球队列表里。
 
 ## 依赖
 

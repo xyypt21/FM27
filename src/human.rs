@@ -1,8 +1,9 @@
-//! 从训练经理的列表读取人类经理执教的俱乐部。
+//! 从训练经理的列表读取人类经理执教的俱乐部，再沿关联球队补上青年队、二队等俱乐部。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
+use crate::upstream::PointerList;
 use crate::{read_u32, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
@@ -16,8 +17,27 @@ pub struct Club {
     pub address: u64,
 }
 
-/// 从训练经理的经理列表读取人类经理执教的俱乐部。
+/// 从训练经理的经理列表读取人类经理执教的所有俱乐部，包括青年队和二队。
 pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
+    let mut clubs = human_keeper_clubs(session)?;
+
+    // 主俱乐部之外，俱乐部运营的关联球队（例如青年队、二队）也属于人类经理控制的范围。
+    let mut next = 0;
+    while next < clubs.len() {
+        let club = clubs[next];
+        next += 1;
+        for linked in linked_clubs(session, &club)? {
+            if !clubs.iter().any(|club| club.address == linked.address) {
+                clubs.push(linked);
+            }
+        }
+    }
+
+    Ok(clubs)
+}
+
+/// 只读取训练经理 keeper 列表里直接记录的俱乐部，不含关联俱乐部。
+pub(crate) fn human_keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let familiarity = session
         .layout
         .familiarity
@@ -30,14 +50,120 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
 
     let manager = read_u64(process, session.plugin.base + place.rva)?;
     let begin = read_u64(process, manager + familiarity.managers)?;
-
-    let keeper = read_u64(process, begin)?;
-    let address = read_u64(process, keeper + familiarity.club)?;
-    let club_class = mangled(CLUB_CLASS);
-    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
-        return Err(format!("the club at {address:#x} is not a club"));
+    let end = read_u64(process, manager + familiarity.managers + 8)?;
+    if end < begin || (end - begin) % 8 != 0 {
+        return Err(format!(
+            "the training manager's keeper list spans {begin:#x}..{end:#x}"
+        ));
     }
-    let uid = read_u32(process, address + session.layout.club.uid)?;
 
-    Ok(vec![Club { uid, address }])
+    let club_class = mangled(CLUB_CLASS);
+    let mut clubs: Vec<Club> = Vec::new();
+    for at in (begin..end).step_by(8) {
+        let keeper = read_u64(process, at)?;
+        let address = read_u64(process, keeper + familiarity.club)?;
+        if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
+            return Err(format!("the club at {address:#x} is not a club"));
+        }
+        if clubs.iter().any(|club| club.address == address) {
+            continue;
+        }
+        let uid = read_u32(process, address + session.layout.club.uid)?;
+        clubs.push(Club { uid, address });
+    }
+
+    if clubs.is_empty() {
+        return Err("the training manager's keeper list is empty".to_owned());
+    }
+    Ok(clubs)
+}
+
+/// 读取位于 `club` 的俱乐部的球队；每支球队都必须指回该俱乐部。
+pub(crate) fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
+    let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
+    let list = PointerList::read(process, club.address + c.teams)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
+    let teams = list.elements(process).map_err(|error| error.to_string())?;
+    for &team in &teams {
+        let owner = read_u64(process, team + t.club)?;
+        if owner != club.address {
+            return Err(format!(
+                "club {}: team {team:#x} belongs to another club",
+                club.uid
+            ));
+        }
+    }
+    Ok(teams)
+}
+
+/// 读取俱乐部运营的其他俱乐部的高级球队（例如 B 队）：所属俱乐部、它在对方球队列表
+/// 里的下标、球队地址。
+///
+/// 只保留两项都成立的条目：球队指向另一个俱乐部，且球队出现在那个俱乐部自己的
+/// 球队列表里。列表里混入的自身球队、失效指针或重复项会跳过。
+fn linked_entries(session: &Session, club: &Club) -> Result<Vec<(Club, usize, u64)>, String> {
+    let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
+    let Some(offset) = c.linked_teams else {
+        return Ok(Vec::new());
+    };
+    let list = PointerList::read_or_empty(process, club.address + offset)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| {
+            format!(
+                "club {}: its linked teams list is not a valid list",
+                club.uid
+            )
+        })?;
+    let mut linked = Vec::new();
+    let mut seen: Vec<(u64, usize)> = Vec::new();
+    for team in list.elements(process).map_err(|error| error.to_string())? {
+        let Ok(owner) = read_u64(process, team + t.club) else {
+            continue;
+        };
+        if owner == club.address {
+            continue;
+        }
+        let Ok(uid) = read_u32(process, owner + c.uid) else {
+            continue;
+        };
+        let owner = Club {
+            uid,
+            address: owner,
+        };
+        let Ok(owner_teams) = club_teams(session, &owner) else {
+            continue;
+        };
+        let Some(index) = owner_teams.iter().position(|&other| other == team) else {
+            continue;
+        };
+        if seen
+            .iter()
+            .any(|&(seen_owner, seen_index)| seen_owner == owner.address && seen_index == index)
+        {
+            continue;
+        }
+        seen.push((owner.address, index));
+        linked.push((owner, index, team));
+    }
+    Ok(linked)
+}
+
+/// 读取俱乐部运营的其他俱乐部的高级球队（例如 B 队）地址。
+pub(crate) fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
+    Ok(linked_entries(session, club)?
+        .into_iter()
+        .map(|(_, _, team)| team)
+        .collect())
+}
+
+/// 读取俱乐部运营的其他俱乐部本身，按俱乐部地址去重。
+fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
+    let mut clubs: Vec<Club> = Vec::new();
+    for (owner, _, _) in linked_entries(session, club)? {
+        if !clubs.iter().any(|club| club.address == owner.address) {
+            clubs.push(owner);
+        }
+    }
+    Ok(clubs)
 }
