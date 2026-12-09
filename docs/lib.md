@@ -120,6 +120,23 @@ could not read 0x<地址>: <上游错误>
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。
 
+## 测试
+
+只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
+
+```text
+src/boost.rs              → src/boost/tests.rs
+src/players.rs            → src/players/tests.rs
+tools/month-ca/src/watch.rs → tools/month-ca/src/watch/tests.rs
+```
+
+```rust
+#[cfg(test)]
+mod tests;
+```
+
+测试文件里的 `super` 仍然指向源文件模块，因此能直接读私有函数和结构体，不需要为了测试放宽公开性。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到 `age_in_tenths`、`AbilityAges::ceiling` 这类内部逻辑。
+
 ## 必要性
 
 - 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
