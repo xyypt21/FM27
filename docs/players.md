@@ -28,46 +28,49 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
 
 类名不对、类名读不出、任一字段读不出，都返回 `Err`。`read_u16` / `read_u32` / `read_u64` 已经带地址信息，直接 `?` 向上传，不再为每个字段包一层错误文本。
 
-### 按类名选偏移
+### 按类名归类
 
 ```rust
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
 const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
+const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
 
-fn shift_of(session: &Session, object: u64) -> Result<u64, String>
+pub(crate) enum PlayerKind {
+    Actual,
+    Coach,
+    Virtual,
+}
+
+pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, String>
 ```
 
-`read_player` 和 `write_current_ability` 都先调用 `shift_of`：
+`player_kind` 先读 RTTI 类名，把对象归成三类：
+
+- `db::ACTUAL_PLAYER`：普通球员，`PlayerKind::Actual`，人员区块偏移 0；
+- `db::ACTUAL_PLAYER_AND_NON_PLAYER`：球员兼教练，`PlayerKind::Coach`，偏移 `0xF8`；
+- `db::VIRTUAL_PLAYER`：虚拟球员（灰人），`PlayerKind::Virtual`；没有真实能力字段。
+
+`read_player` 和 `write_current_ability` 都先调用它：
 
 ```rust
-let class = class_of(process, &session.plugin, object)
-    .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
-if class == mangled(PLAYER_CLASS) {
-    return Ok(0);
-}
-if class == mangled(PLAYER_COACH_CLASS) {
-    return Ok(0xF8);
-}
-Err(format!("player object {object:#x} has an unexpected class {class}"))
+let shift = player_kind(session, object)?.shift(object)?;
 ```
 
-先用 RTTI 读对象的类名，再按类决定人员区块偏移：
+`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回错误，所以虚拟球员不能走字段读取。
 
-- `db::ACTUAL_PLAYER`：普通球员，人员区块用 layout 的基础偏移，`shift` 为 0；
-- `db::ACTUAL_PLAYER_AND_NON_PLAYER`：球员兼教练，人员区块前面多一块，`shift` 为 `0xF8`；
-- 其他类：返回 `Err`，错误文本带上对象地址和实际类名。
-
-类名读不出也返回 `Err`。名单里出现非球员对象说明名单和读取逻辑不匹配，应当让工具报错，而不是悄悄少人。
+类名读不出、或其他类，`player_kind` 返回 `Err`，错误文本带上对象地址和实际类名。名单里出现非球员对象说明名单和读取逻辑不匹配，应当让工具报错，而不是悄悄少人。
 
 类和 layout 一样绑定当前 build，版本变化时要一起核对。`shift` 来自 layout 的 `person_block_shifts = [0x0, 0xF8]`，不是写死的猜测。
 
 ### 虚拟球员
 
-```rust
-pub(crate) fn is_virtual_player(session: &Session, object: u64) -> bool
-```
+关联球队名单里可能出现 `db::VIRTUAL_PLAYER`（灰人）。`player_kind` 把它归为 `PlayerKind::Virtual`，`squad` 用 `is_virtual` 在读取字段前跳过：
 
-关联球队名单里可能出现 `db::VIRTUAL_PLAYER`（灰人）。这类对象没有真实能力字段，不能走 `read_player`，但它不是“未知类”，所以用这个函数单独识别，由 `squad` 在读取字段前跳过。
+```rust
+if player_kind(session, object)?.is_virtual() {
+    continue;
+}
+```
 
 类名检测集中在 `players.rs`，`squad` 不需要知道具体类名；`read_player` 仍然对真正的未知类报错。
 
@@ -163,7 +166,7 @@ pub(crate) fn write_current_ability(
 ```
 
 ```rust
-let shift = shift_of(session, object)?;
+let shift = player_kind(session, object)?.shift(object)?;
 write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
 ```
 

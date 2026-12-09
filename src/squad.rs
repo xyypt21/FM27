@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 
-use crate::players::{Player, is_virtual_player, read_player};
+use crate::players::{Player, player_kind, read_player};
 use crate::teams::managed_teams;
 use crate::upstream::PointerList;
 
@@ -39,7 +39,7 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> 
             .elements(&session.process)
             .map_err(|error| error.to_string())?
         {
-            if is_virtual_player(session, object) {
+            if player_kind(session, object)?.is_virtual() {
                 continue;
             }
             if !seen.insert(object) {
