@@ -93,14 +93,12 @@ let address = read(keeper + familiarity.club)?;
 ### 俱乐部类名
 
 ```rust
-if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::CLUB").as_str()) {
-    return Err(...);
-}
+check_class(session, address, CLUB_CLASS)?;
 ```
 
-`class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
+`lib::check_class` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
-校验通过 `check_club_class` 完成，`keeper_club` 和 `linked_clubs` 共用。关联球队那条路径先确认球队对象是 `db::TEAM`，再读它指向的俱乐部并确认是 `db::CLUB`，类名不对直接报错，不跳过。
+`keeper_club` 和 `linked_clubs` 都调用它。关联球队那条路径先确认球队对象是 `db::TEAM`，再读它指向的俱乐部并确认是 `db::CLUB`，类名不对直接报错，不跳过。
 
 ### 地址
 
@@ -116,7 +114,7 @@ fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String>
 
 读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
 
-列表通过 [teams.md](teams.md) 的 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条读它指向的俱乐部，并用 `check_club_class` 确认是 `db::CLUB`：
+列表通过 [teams.md](teams.md) 的 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条读它指向的俱乐部，并用 `lib::check_class` 确认是 `db::CLUB`：
 
 ```text
 读 team + layout.team.club

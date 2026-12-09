@@ -116,7 +116,7 @@ pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String>
 pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), String>
 ```
 
-`human`、`players`、`squad` 都通过这三个读取函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
+`human`、`teams`、`players`、`squad` 都通过这三个读取函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
 
 ```text
 could not read 0x<地址>: <上游错误>
@@ -127,6 +127,16 @@ could not read 0x<地址>: <上游错误>
 `write_u16` 只给 `players::write_current_ability` 用，写失败时输出 `could not write 0x<地址>: <上游错误>`。写入只发生在 `connect_writable` 打开的会话里，且上游只允许写堆数据。
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。
+
+## 类名校验
+
+```rust
+pub(crate) fn check_class(session: &Session, address: u64, class_name: &str) -> Result<(), String>
+```
+
+读对象开头的 RTTI 类名，和 `class_name` 比较；读不出或不对都返回 `the object at 0x... is not <class_name>`。`human` 用它检查 `db::CLUB`，`teams` 用它检查 `db::TEAM`，类名常量仍留在各自模块，和 layout 一样绑定当前 build。
+
+`players` 不适用：它要同时比较球员、球员兼教练和虚拟球员三个类名，逻辑不止一次相等判断，仍直接使用 `class_of`。
 
 ## 取值范围校验
 
@@ -176,7 +186,7 @@ mod tests;
 
 - 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
 - 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖 `fmlibre-core` / `fmlibre-mem`。
-- 固定宽度的读写也放在这里，`human`、`players`、`squad` 共用同一套错误文本，不再各写一遍 `map_err`。
+- 固定宽度的读写也放在这里，`human`、`teams`、`players`、`squad` 共用同一套错误文本，不再各写一遍 `map_err`。
 - 这里不做扫描、不解析命令行。库负责“连上、读，以及把 CA 写回”。
 
 上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是锁死实现。

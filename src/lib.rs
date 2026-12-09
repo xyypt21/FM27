@@ -13,6 +13,7 @@ mod squad;
 mod teams;
 mod upstream;
 
+use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
@@ -99,6 +100,17 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
         ));
     }
     Ok(age)
+}
+
+/// 确认 `address` 指向的对象是 `class_name` 对应的 RTTI 类。
+///
+/// 类名读不出或和预期不一致都返回错误；`class_name` 和 layout 一样绑定当前 build。
+pub(crate) fn check_class(session: &Session, address: u64, class_name: &str) -> Result<(), String> {
+    let expected = mangled(class_name);
+    if class_of(&session.process, &session.plugin, address).as_deref() != Some(expected.as_str()) {
+        return Err(format!("the object at {address:#x} is not {class_name}"));
+    }
+    Ok(())
 }
 
 /// 检查地址列表：空列表和重复地址都报错。
