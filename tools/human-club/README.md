@@ -27,9 +27,8 @@ cargo run -p fm27-human-club
   → 训练经理（TRAINING_MANAGER）的静态位置
   → 训练经理 + familiarity.managers 处的 keeper 列表
   → keeper + familiarity.club 处的俱乐部对象
-  → 俱乐部对象 + layout.club.uid 处的俱乐部 UID
   → 俱乐部 + layout.club.linked_teams 处的关联球队
-  → 关联球队所属的俱乐部，再去重、继续展开
+  → 关联球队所属的俱乐部；重复俱乐部报错
   → 每个俱乐部的全部球队
   → 球队对象 + 0x0C 处的球队 UID
 ```

@@ -30,13 +30,15 @@ pub struct Team {
 }
 
 /// 人类经理控制的所有俱乐部下面的所有球队，包括第一队、青年队和二队。
+/// 同一支球队出现两次时报错。
 pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut teams: Vec<Team> = Vec::new();
     for club in managed_clubs(session)? {
         for team in club_team_objects(session, &club)? {
-            if !teams.iter().any(|seen| seen.address == team.address) {
-                teams.push(team);
+            if teams.iter().any(|seen| seen.address == team.address) {
+                return Err(format!("team {:#x} appears more than once", team.address));
             }
+            teams.push(team);
         }
     }
 
@@ -90,6 +92,12 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
                 club.address
             ));
         }
+        if teams.iter().any(|other: &Team| other.address == team) {
+            return Err(format!(
+                "club {:#x}: team {team:#x} is listed twice",
+                club.address
+            ));
+        }
         teams.push(read_team(session, team, club.clone(), index)?);
     }
     Ok(teams)
@@ -98,7 +106,7 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
 /// 读取俱乐部运营的其他俱乐部的球队（例如 B 队）。
 ///
 /// 只保留两项都成立的条目：球队指向另一个俱乐部，且球队出现在那个俱乐部自己的球队
-/// 列表里。列表里混入的自身球队、失效指针或重复项会跳过。
+/// 列表里。列表里混入的自身球队或失效指针会跳过；同一支球队出现两次则报错。
 pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
@@ -112,8 +120,7 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
                 club.address
             )
         })?;
-    let mut linked = Vec::new();
-    let mut seen: Vec<u64> = Vec::new();
+    let mut linked: Vec<Team> = Vec::new();
     for team in list.elements(process).map_err(|error| error.to_string())? {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
@@ -130,10 +137,12 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         let Some(team) = owner_teams.into_iter().find(|other| other.address == team) else {
             continue;
         };
-        if seen.contains(&team.address) {
-            continue;
+        if linked.iter().any(|seen| seen.address == team.address) {
+            return Err(format!(
+                "club {:#x}: team {:#x} is listed twice",
+                club.address, team.address
+            ));
         }
-        seen.push(team.address);
         linked.push(team);
     }
     Ok(linked)

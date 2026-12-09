@@ -22,7 +22,7 @@ pub struct Club {
     pub address: u64,
 }
 
-/// 人类经理控制的所有俱乐部，按俱乐部地址去重。
+/// 人类经理控制的所有俱乐部，按发现顺序返回；同一个俱乐部出现两次时报错。
 ///
 /// 范围是训练经理 keeper 列表里直接记录的俱乐部，加上这些俱乐部运营的关联球队（例如 B 队）
 /// 所属的俱乐部。俱乐部自己的球队由 [`crate::teams::managed_teams`] 展开。
@@ -30,17 +30,19 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let mut clubs = keeper_clubs(session)?;
     for club in clubs.clone() {
         for team in linked_team_objects(session, &club)? {
-            push_unique(&mut clubs, team.club);
+            push_new(&mut clubs, team.club)?;
         }
     }
     Ok(clubs)
 }
 
-/// 按地址去重后加入俱乐部列表。
-fn push_unique(clubs: &mut Vec<Club>, club: Club) {
-    if !clubs.iter().any(|seen| seen.address == club.address) {
-        clubs.push(club);
+/// 加入俱乐部；地址已经出现过就报错，不静默去重。
+fn push_new(clubs: &mut Vec<Club>, club: Club) -> Result<(), String> {
+    if clubs.iter().any(|seen| seen.address == club.address) {
+        return Err(format!("club {:#x} appears more than once", club.address));
     }
+    clubs.push(club);
+    Ok(())
 }
 
 /// 只读取训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部。
@@ -69,7 +71,7 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
         let keeper = read_u64(process, at)?;
         let address = read_u64(process, keeper + familiarity.club)?;
         let club = read_club(session, address)?;
-        push_unique(&mut clubs, club);
+        push_new(&mut clubs, club)?;
     }
 
     if clubs.is_empty() {

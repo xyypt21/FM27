@@ -30,7 +30,7 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
 - keeper 列表直接记录的俱乐部，例如主控俱乐部 `899`；
 - 关联球队（例如 B 队）所属的俱乐部，例如 `876841`。
 
-两类合并后按俱乐部地址去重。关联球队只取列表里明确指向的那几支，不会展开成“关联俱乐部名下的所有球队”。
+两类合并；同一个俱乐部出现两次时报错，不静默去重。关联球队只取列表里明确指向的那几支，不会展开成“关联俱乐部名下的所有球队”。
 
 流程：
 
@@ -45,7 +45,7 @@ session.layout.familiarity
   → 俱乐部对象
   → 俱乐部自己的关联球队
   → 关联球队所属的俱乐部
-  → 按俱乐部地址去重
+  → 重复俱乐部报错
 ```
 
 关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_team_objects`；这里只取每支关联球队的 `team.club`。
@@ -56,7 +56,7 @@ session.layout.familiarity
 fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-只读训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部，按俱乐部地址去重。列表为空时报错。
+只读训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部；同一个俱乐部出现两次时报错。列表为空时报错。
 
 ### 训练经理
 
@@ -105,7 +105,7 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 
 ### 地址
 
-俱乐部对象只用地址标识：同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。地址只在当前进程内有效；工具如果要跨进程保存，只应保存俱乐部 UID，不能保存这个地址。
+俱乐部对象只用地址标识：同一个俱乐部对象可能通过多条关联关系再次出现，第二次出现时直接报错，不静默去重。地址只在当前进程内有效；工具如果要跨进程保存，只应保存俱乐部 UID，不能保存这个地址。
 
 这里不读 `layout.club.uid`。需要俱乐部 UID 的调用方可以按 `address + layout.club.uid` 自行读取；库内部只关心对象地址。
 
