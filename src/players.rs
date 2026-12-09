@@ -121,9 +121,9 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
 ///
 /// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
 fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String> {
-    let age = check_age(age, "age")?;
-    check_ability(current_ability, "current ability")?;
-    check_ability(potential_ability, "potential ability")?;
+    let age = check_age(u16::try_from(age).unwrap_or(0))?;
+    check_ability(current_ability)?;
+    check_ability(potential_ability)?;
     if current_ability > potential_ability {
         return Err(format!(
             "current ability {current_ability} is higher than potential ability {potential_ability}"

@@ -82,24 +82,23 @@ pub(crate) const ABILITY_MAX: u16 = 200;
 pub(crate) const AGE_MAX: u16 = 100;
 
 /// 校验 CA、PA、`delta` 这类能力值：必须在 `1..=200`。
-pub(crate) fn check_ability(value: u16, label: &str) -> Result<(), String> {
+pub(crate) fn check_ability(value: u16) -> Result<(), String> {
     if !(1..=ABILITY_MAX).contains(&value) {
-        return Err(format!("{label} {value} is outside 1..={ABILITY_MAX}"));
+        return Err(format!("ability {value} is outside 1..={ABILITY_MAX}"));
     }
     Ok(())
 }
 
 /// 校验年龄：`age` 是十分之一年，必须在 `1.0..=100.0`，通过后返回 `u16`。
-pub(crate) fn check_age(age: i32, label: &str) -> Result<u16, String> {
-    if !(10..=i32::from(AGE_MAX) * 10).contains(&age) {
-        let sign = if age < 0 { "-" } else { "" };
+pub(crate) fn check_age(age: u16) -> Result<u16, String> {
+    if !(10..=AGE_MAX * 10).contains(&age) {
         return Err(format!(
-            "{label} {sign}{}.{} is outside 1.0..=100.0",
-            age.abs() / 10,
-            age.abs() % 10
+            "age {}.{} is outside 1.0..=100.0",
+            age / 10,
+            age % 10
         ));
     }
-    Ok(age as u16)
+    Ok(age)
 }
 
 /// 检查地址列表里有没有重复；第二次出现就报错，不静默去重。

@@ -40,14 +40,14 @@ impl AbilityAges {
 /// 一次校验增 CA 的全部参数：`delta` 在 `1..=200`，四个年龄都在 `1..=100` 岁，
 /// 且满足 `seventy <= eighty <= ninety <= growth`。通过后原样返回年龄档。
 pub fn validate_boost(delta: u16, ages: AbilityAges) -> Result<AbilityAges, String> {
-    check_ability(delta, "delta")?;
-    for (label, age) in [
-        ("growth age", ages.growth_age),
-        ("ninety age", ages.ninety_age),
-        ("eighty age", ages.eighty_age),
-        ("seventy age", ages.seventy_age),
+    check_ability(delta)?;
+    for age in [
+        ages.growth_age,
+        ages.ninety_age,
+        ages.eighty_age,
+        ages.seventy_age,
     ] {
-        check_age(i32::from(age) * 10, label)?;
+        check_age(age.saturating_mul(10))?;
     }
     if ages.seventy_age <= ages.eighty_age
         && ages.eighty_age <= ages.ninety_age
