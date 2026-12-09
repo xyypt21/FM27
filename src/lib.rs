@@ -16,7 +16,7 @@ use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
 pub use boost::{AbilityAges, boost_human_team_abilities};
-pub use human::{Club, human_clubs};
+pub use human::{Club, Team, human_clubs, human_teams};
 pub use players::Player;
 pub use squad::human_team_players;
 

@@ -25,7 +25,7 @@ mod upstream;
 | 模块 | 内容 |
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
-| `human` | 训练经理 → 人类俱乐部，含关联的青年队、二队 |
+| `human` | 训练经理 → 人类俱乐部和球队，含关联的青年队、二队 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 俱乐部 → 所有球队 → 球员名单 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
@@ -40,6 +40,7 @@ human_clubs ──► Club
    ├─ club_teams ──► PointerList
    └─ linked_teams ──► club_teams
    │
+   ├─ human_teams ──► Team + club_teams
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player
@@ -52,7 +53,7 @@ human_team_objects ──► PointerList
 
 ```rust
 pub use boost::{AbilityAges, boost_human_team_abilities};
-pub use human::{Club, human_clubs};
+pub use human::{Club, Team, human_clubs, human_teams};
 pub use players::Player;
 pub use squad::human_team_players;
 ```
