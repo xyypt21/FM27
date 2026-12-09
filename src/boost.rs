@@ -9,13 +9,13 @@ use crate::squad::human_team_objects;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AbilityAges {
     /// 23 岁及以下可以增加 CA。
-    pub growth_age: u8,
+    pub growth_age: u16,
     /// 21 岁及以下最多到 PA 的 90%。
-    pub ninety_age: u8,
+    pub ninety_age: u16,
     /// 19 岁及以下最多到 PA 的 80%。
-    pub eighty_age: u8,
+    pub eighty_age: u16,
     /// 17 岁及以下最多到 PA 的 70%。
-    pub seventy_age: u8,
+    pub seventy_age: u16,
 }
 
 impl AbilityAges {

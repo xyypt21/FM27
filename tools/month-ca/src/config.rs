@@ -13,12 +13,12 @@ pub(crate) fn config() -> Result<Config, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     let (delta, [growth_age, ninety_age, eighty_age, seventy_age]) = match args.len() {
-        0 => (1u16, [24u8, 22, 20, 18]),
+        0 => (1u16, [24u16, 22, 20, 18]),
         5 => {
             let delta = args[0]
                 .parse()
                 .map_err(|_| format!("{}: expected an integer from 1 to 200", args[0]))?;
-            let mut ages = [0u8; 4];
+            let mut ages = [0u16; 4];
 
             for (value, arg) in ages.iter_mut().zip(&args[1..]) {
                 *value = arg

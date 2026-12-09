@@ -6,10 +6,10 @@
 
 ```rust
 pub struct AbilityAges {
-    pub growth_age: u8,
-    pub ninety_age: u8,
-    pub eighty_age: u8,
-    pub seventy_age: u8,
+    pub growth_age: u16,
+    pub ninety_age: u16,
+    pub eighty_age: u16,
+    pub seventy_age: u16,
 }
 ```
 

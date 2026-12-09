@@ -54,7 +54,7 @@ fn ability_ages() -> Result<AbilityAges, String> {
     if args.len() != 4 {
         return Err(usage());
     }
-    let mut values = [0u8; 4];
+    let mut values = [0u16; 4];
     for (value, arg) in values.iter_mut().zip(&args) {
         *value = arg
             .parse()
