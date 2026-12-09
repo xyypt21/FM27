@@ -17,3 +17,34 @@ fn uses_age_tiers_on_the_decimal_age() {
     assert_eq!(ages.ceiling(230, 100), Some(100));
     assert_eq!(ages.ceiling(231, 100), None);
 }
+
+#[test]
+fn accepts_ages_from_one_to_one_hundred() {
+    let valid = AbilityAges {
+        growth_age: 24,
+        ninety_age: 22,
+        eighty_age: 20,
+        seventy_age: 18,
+    };
+    assert!(valid.validate().is_ok());
+    for bad in [0, 101] {
+        assert!(
+            AbilityAges {
+                seventy_age: bad,
+                ..valid
+            }
+            .validate()
+            .is_err(),
+            "{bad} is outside 1..=100"
+        );
+    }
+    assert!(
+        AbilityAges {
+            growth_age: 17,
+            ..valid
+        }
+        .validate()
+        .is_err(),
+        "growth below seventy"
+    );
+}

@@ -6,10 +6,10 @@
 
 ```rust
 pub struct AbilityAges {
-    pub growth_age: u16,
-    pub ninety_age: u16,
-    pub eighty_age: u16,
-    pub seventy_age: u16,
+    pub growth_age: u8,
+    pub ninety_age: u8,
+    pub eighty_age: u8,
+    pub seventy_age: u8,
 }
 ```
 
@@ -25,7 +25,7 @@ pub struct AbilityAges {
 
 年龄由 [players.md](players.md) 在读取球员时按出生日期和游戏日期算好（单位十分之一年，截断到一位小数），这里直接和四个整岁上限比较。例如 21.4 岁已经超过 21.0，不再按 90% 处理，而是进入 23 岁档；23.1 岁直接跳过。
 
-四个年龄可以调整，百分比写死。年龄必须满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`，否则 `boost_human_team_abilities` 在扫描前返回错误。
+四个年龄可以调整，百分比写死。每个年龄必须在 `1..=100` 内，并且满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`；`AbilityAges::validate` 在扫描前检查这两条，`fm27-month-ca` 在解析命令行时也会调用它，参数不合法时不必等月份推进就报错。
 
 ## `boost_human_team_abilities`
 

@@ -49,20 +49,23 @@ fn ability_ages() -> Result<AbilityAges, String> {
     if args.len() != 4 {
         return Err(usage());
     }
-    let mut values = [0u16; 4];
+    let mut values = [0u8; 4];
     for (value, arg) in values.iter_mut().zip(&args) {
         *value = arg
             .parse()
-            .map_err(|_| format!("{arg}: age must be a non-negative integer"))?;
+            .map_err(|_| format!("{arg}: age must be an integer from 1 to 100"))?;
     }
-    Ok(AbilityAges {
+    AbilityAges {
         growth_age: values[0],
         ninety_age: values[1],
         eighty_age: values[2],
         seventy_age: values[3],
-    })
+    }
+    .validate()
 }
 
 fn usage() -> String {
-    "usage: fm27-team-ca [growth_age ninety_age eighty_age seventy_age]".to_owned()
+    "usage: fm27-team-ca [growth_age ninety_age eighty_age seventy_age]\n\
+     ages are 1..=100"
+        .to_owned()
 }

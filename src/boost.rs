@@ -9,13 +9,13 @@ use crate::squad::human_team_objects;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AbilityAges {
     /// 23 岁及以下可以增加 CA。
-    pub growth_age: u16,
+    pub growth_age: u8,
     /// 21 岁及以下最多到 PA 的 90%。
-    pub ninety_age: u16,
+    pub ninety_age: u8,
     /// 19 岁及以下最多到 PA 的 80%。
-    pub eighty_age: u16,
+    pub eighty_age: u8,
     /// 17 岁及以下最多到 PA 的 70%。
-    pub seventy_age: u16,
+    pub seventy_age: u8,
 }
 
 impl AbilityAges {
@@ -35,7 +35,18 @@ impl AbilityAges {
         Some((u32::from(potential) * percent / 100) as u16)
     }
 
-    fn validate(self) -> Result<Self, String> {
+    /// 校验四个年龄都在 `1..=100`，且满足 `seventy <= eighty <= ninety <= growth`。
+    pub fn validate(self) -> Result<Self, String> {
+        for (label, age) in [
+            ("growth", self.growth_age),
+            ("ninety", self.ninety_age),
+            ("eighty", self.eighty_age),
+            ("seventy", self.seventy_age),
+        ] {
+            if !(1..=100).contains(&age) {
+                return Err(format!("{label} age {age} is outside 1..=100"));
+            }
+        }
         if self.seventy_age <= self.eighty_age
             && self.eighty_age <= self.ninety_age
             && self.ninety_age <= self.growth_age
