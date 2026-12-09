@@ -8,7 +8,7 @@ use fmlibre_core::Session;
 
 use crate::human::{Club, managed_clubs};
 use crate::upstream::PointerList;
-use crate::{check_duplicates, read_u32, read_u64};
+use crate::{duplicate, read_u32, read_u64};
 
 /// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
 /// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
@@ -36,7 +36,10 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     for club in managed_clubs(session)? {
         teams.extend(club_team_objects(session, &club)?);
     }
-    check_duplicates(&teams, "team", None)?;
+    let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
+    if let Some(address) = duplicate(&addresses) {
+        return Err(format!("team {address:#x} appears more than once"));
+    }
 
     if teams.is_empty() {
         return Err("the human manager's clubs have no teams".to_owned());
@@ -90,7 +93,13 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
         }
         teams.push(read_team(session, team, club.clone(), index)?);
     }
-    check_duplicates(&teams, "team", Some(club.address))?;
+    let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
+    if let Some(address) = duplicate(&addresses) {
+        return Err(format!(
+            "club {:#x}: team {address:#x} is listed twice",
+            club.address
+        ));
+    }
     Ok(teams)
 }
 
@@ -130,7 +139,13 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         };
         linked.push(team);
     }
-    check_duplicates(&linked, "team", Some(club.address))?;
+    let addresses: Vec<u64> = linked.iter().map(|team| team.address).collect();
+    if let Some(address) = duplicate(&addresses) {
+        return Err(format!(
+            "club {:#x}: team {address:#x} is listed twice",
+            club.address
+        ));
+    }
     Ok(linked)
 }
 

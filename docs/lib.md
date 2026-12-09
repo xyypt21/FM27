@@ -134,25 +134,15 @@ could not read 0x<地址>: <上游错误>
 俱乐部和球队都带对象地址，重复检测放在这里，由两个模块共用：
 
 ```rust
-pub(crate) trait Addressed {
-    fn address(&self) -> u64;
-}
-
-pub(crate) fn check_duplicates<T: Addressed>(
-    items: &[T],
-    kind: &str,
-    owner: Option<u64>,
-) -> Result<(), String>
+pub(crate) fn duplicate(addresses: &[u64]) -> Option<u64>
 ```
 
-`check_duplicates` 只检查已经收集好的列表；调用方先把条目 `push` 完，最后检测一次。
+只接收地址列表，返回第一个重复的地址；调用方自己组织错误文本。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后检测一次。
 
 - `human::managed_clubs` 用它检查重复俱乐部；
 - `teams::managed_teams` 用它检查重复球队；
-- `club_team_objects` 和 `linked_team_objects` 传入所属俱乐部地址，错误里带上 `club 0x...:`；
+- `club_team_objects` 和 `linked_team_objects` 检查通过后，错误里带上所属俱乐部 `club 0x...:`；
 - 都不静默去重，第二次出现直接报错。
-
-`owner` 为 `None` 时错误是 `club/team 0x... appears more than once`；给出所属俱乐部时是 `club 0x...: team 0x... is listed twice`，能看出是哪个列表重复。
 
 ## 测试
 
