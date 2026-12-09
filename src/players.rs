@@ -134,11 +134,9 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
     let years = date_of_birth
         .age_on(today)
         .ok_or_else(|| "the date of birth is later than the in-game date".to_owned())?;
-    let birthday = FmDate {
-        year: today.year,
-        month: date_of_birth.month,
-        day: date_of_birth.day,
-    };
+    let birthday = date_of_birth
+        .plus_years(i64::from(today.year) - i64::from(date_of_birth.year))
+        .ok_or_else(|| "the birthday is outside the supported range".to_owned())?;
     let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + DAYS_PER_YEAR } else { days };
     let tenths = i32::from(years) * 10 + elapsed * 10 / DAYS_PER_YEAR;

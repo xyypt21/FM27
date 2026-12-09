@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 
+use crate::duplicate;
 use crate::players::{Player, read_player};
 use crate::teams::managed_teams;
 use crate::upstream::PointerList;
@@ -13,19 +14,16 @@ use crate::upstream::PointerList;
 /// 只沿游戏自己的指针读取：球队 → 球队名单 → 球员对象。
 pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
-    let mut uids = HashSet::new();
     for object in human_team_objects(session)? {
-        let Some(player) = read_player(session, object)? else {
-            continue;
-        };
-        if !uids.insert(player.uid) {
-            return Err(format!("player {} appears more than once", player.uid));
+        if let Some(player) = read_player(session, object)? {
+            roster.push(player);
         }
-        roster.push(player);
     }
     if roster.is_empty() {
         return Err("the human manager's teams have no readable players".to_owned());
     }
+    let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+    duplicate(&uids)?;
     Ok(roster)
 }
 

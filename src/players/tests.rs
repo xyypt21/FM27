@@ -42,6 +42,12 @@ fn accepts_ages_from_one_to_one_hundred() {
 }
 
 #[test]
+fn clamps_february_29_in_non_leap_years() {
+    assert_eq!(age_in_tenths(date(2004, 2, 29), date(2026, 2, 28)), Ok(210));
+    assert_eq!(age_in_tenths(date(2004, 2, 29), date(2028, 2, 29)), Ok(240));
+}
+
+#[test]
 fn accepts_abilities_from_one_to_two_hundred() {
     assert!(validate_abilities(1, 1).is_ok());
     assert!(validate_abilities(100, 100).is_ok());

@@ -27,14 +27,13 @@ managed_teams(session)
 ### 不重复
 
 ```rust
-if !uids.insert(player.uid) {
-    return Err(format!("player {} appears more than once", player.uid));
-}
+let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+duplicate(&uids)?;
 ```
 
-`human_team_objects` 先按对象地址检查，防止同一对象出现在多支球队名单里；`human_team_players` 读出字段后再按球员 UID 检查，防止不同对象带着同一个 UID。两次检查都在把结果交给调用方之前，出现重复就直接报错，不静默去重。
+`human_team_objects` 先按对象地址检查，防止同一对象出现在多支球队名单里；`human_team_players` 读出字段后再把 UID 收集成 `Vec<u64>`，调用 `lib::duplicate` 检查，防止不同对象带着同一个 UID。两次检查都在把结果交给调用方之前，出现重复就直接报错，不静默去重。
 
-按对象地址检查时发生在读字段之前，所以有重复时不会输出半份名单；按 UID 检查发生在灰人跳过之后，只针对最终会出现在结果里的球员。
+按对象地址检查时发生在读字段之前，所以有重复时不会输出半份名单；按 UID 检查发生在灰人跳过之后，只针对最终会出现在结果里的球员。空名单在前面已经单独报错，因此 `duplicate` 在这里只会报重复。
 
 ### 人员区块偏移
 
