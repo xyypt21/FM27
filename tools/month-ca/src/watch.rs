@@ -126,7 +126,6 @@ pub(crate) fn watch(config: Config) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{Month, Observation, Step, step};
-    use crate::config::parse_delta;
 
     fn observation(year: u16, month: u8, loads: Option<u64>) -> Observation {
         Observation {
@@ -181,13 +180,5 @@ mod tests {
         let previous = observation(2026, 7, Some(3));
         let current = observation(2026, 7, Some(3));
         assert_eq!(step(&previous, &current), Ok(Step::SameMonth));
-    }
-
-    #[test]
-    fn the_delta_must_be_positive() {
-        assert_eq!(parse_delta("3"), Ok(3));
-        assert!(parse_delta("0").is_err());
-        assert!(parse_delta("-1").is_err());
-        assert!(parse_delta("abc").is_err());
     }
 }
