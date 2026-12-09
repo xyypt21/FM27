@@ -82,7 +82,7 @@ for at in (begin..end).step_by(8) {
 }
 ```
 
-keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。`end < begin` 或长度不是 8 的整数倍时直接报错，避免把无效区间当成空列表。
+keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。不再单独检查 `end` 的边界：每个 keeper 指向的俱乐部都会经过 `db::CLUB` 类名校验，读不到或类名不对都会报错；列表为空也会报错。
 
 ### keeper 读取失败也整体失败
 

@@ -52,11 +52,6 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let manager = read_u64(process, session.plugin.base + place.rva)?;
     let begin = read_u64(process, manager + familiarity.managers)?;
     let end = read_u64(process, manager + familiarity.managers + 8)?;
-    if end < begin || (end - begin) % 8 != 0 {
-        return Err(format!(
-            "the training manager's keeper list spans {begin:#x}..{end:#x}"
-        ));
-    }
 
     let mut clubs: Vec<Club> = Vec::new();
     for at in (begin..end).step_by(8) {
