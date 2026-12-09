@@ -10,6 +10,7 @@
 | [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
 | [squad.md](squad.md) | 俱乐部 → 所有球队 → 球员名单 |
+| [teams.md](teams.md) | 俱乐部 → 它自己的球队和关联球队 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
 ## 模块
@@ -19,15 +20,17 @@ mod boost;
 mod human;
 mod players;
 mod squad;
+mod teams;
 mod upstream;
 ```
 
 | 模块 | 内容 |
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
-| `human` | 训练经理 → 人类俱乐部和球队，含关联的青年队、二队 |
+| `human` | 训练经理 → 人类经理执教的俱乐部，含关联俱乐部 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 俱乐部 → 所有球队 → 球员名单 |
+| `teams` | 俱乐部 → 它自己的球队和关联球队 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 调用关系是单向的：
@@ -37,25 +40,26 @@ connect / connect_writable
    │
    ▼
 managed_clubs ──► GameObject
-   ├─ club_team_objects ──► PointerList
-   └─ linked_team_objects ──► club_team_objects
    │
-   ├─ managed_team_uids ──► club_team_objects，返回球队 UID
+   ├─ club_team_objects ──► PointerList
+   ├─ linked_team_objects ──► club_team_objects
+   └─ managed_team_uids ──► club_team_objects，返回球队 UID
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player
    └─ boost_human_team_abilities ──► read_player + write_current_ability
 ```
 
-`players` 和 `squad` 使用 `human` 读到的俱乐部与球队，但 `human` 不反向依赖它们；`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`teams` 使用 `human` 读到的俱乐部，`squad` 再使用两者的结果；`human` 只依赖 `teams` 的关联球队来展开关联俱乐部。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use human::{GameObject, managed_clubs, managed_team_uids};
+pub use human::{GameObject, managed_clubs};
 pub use players::Player;
 pub use squad::human_team_players;
+pub use teams::managed_team_uids;
 ```
 
 这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。

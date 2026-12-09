@@ -4,8 +4,9 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 
-use crate::human::{club_team_objects, keeper_clubs, linked_team_objects};
+use crate::human::keeper_clubs;
 use crate::players::{Player, is_virtual_player, read_player};
+use crate::teams::{club_team_objects, linked_team_objects};
 use crate::upstream::PointerList;
 
 /// 人类经理执教俱乐部的所有球队里的所有球员，包括关联球队（例如 B 队）。

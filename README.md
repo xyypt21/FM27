@@ -20,6 +20,7 @@ docs/boost.md
 docs/human.md
 docs/players.md
 docs/squad.md
+docs/teams.md
 docs/upstream.md
 ```
 

@@ -54,7 +54,7 @@ if roster.is_empty() {
 
 ## `club_team_objects` 与 `linked_team_objects`
 
-这两个函数在 [human.md](human.md) 里，负责俱乐部的球队列表和关联球队校验；本文件只调用它们并合并结果。
+这两个函数在 [teams.md](teams.md) 里，负责俱乐部的球队列表和关联球队校验；本文件只调用它们并合并结果。
 
 ## `human_team_objects`
 
