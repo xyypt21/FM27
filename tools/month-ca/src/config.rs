@@ -23,7 +23,7 @@ pub(crate) fn config() -> Result<Config, String> {
             for (value, arg) in ages.iter_mut().zip(&args[1..]) {
                 *value = arg
                     .parse()
-                    .map_err(|_| format!("{arg}: expected an integer"))?;
+                    .map_err(|_| format!("{arg}: expected an integer from 1 to 100"))?;
             }
 
             (delta, ages)
@@ -46,6 +46,6 @@ pub(crate) fn config() -> Result<Config, String> {
 
 pub(crate) fn usage() -> String {
     "usage: fm27-month-ca [delta growth_age ninety_age eighty_age seventy_age]\n\
-     defaults: delta 1, ages 24 22 20 18; delta is 1..=200, ages must be non-increasing"
+     defaults: delta 1, ages 24 22 20 18; delta is 1..=200, ages are 1..=100; the game is checked every 10 seconds"
         .to_owned()
 }

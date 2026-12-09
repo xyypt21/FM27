@@ -25,7 +25,7 @@ pub struct AbilityAges {
 
 年龄由 [players.md](players.md) 在读取球员时按出生日期和游戏日期算好（单位十分之一年，截断到一位小数），这里直接和四个整岁上限比较。例如 21.4 岁已经超过 21.0，不再按 90% 处理，而是进入 23 岁档；23.1 岁直接跳过。
 
-四个年龄可以调整，百分比写死，只要求满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`，不再限制 `1..=100`。
+四个年龄可以调整，百分比写死。每个年龄必须在 `1..=100` 内，并且满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`。
 
 ## `validate_boost`
 
@@ -36,9 +36,10 @@ pub fn validate_boost(delta: u16, ages: AbilityAges) -> Result<AbilityAges, Stri
 增 CA 的两个输入集中在这里校验：
 
 - `delta` 必须在 `1..=200`；
+- 四个年龄都在 `1..=100`；
 - `seventy_age <= eighty_age <= ninety_age <= growth_age`。
 
-`delta` 用 `lib` 的 `check_ability`，和 `players.rs` 读球员时的 CA/PA 校验共用同一套范围；年龄档只检查顺序。通过后原样返回年龄档。`boost_human_team_abilities`、`fm27-month-ca` 和 `fm27-team-ca` 都走这一个入口，参数不合法时在扫描或读取内存前就报错，不需要各自重复范围判断。
+`delta` 用 `lib` 的 `check_ability`，四个整年年龄先乘 10 再用 `check_age`，和 `players.rs` 读球员时的 CA/PA、年龄校验共用同一套范围。通过后原样返回年龄档。`boost_human_team_abilities`、`fm27-month-ca` 和 `fm27-team-ca` 都走这一个入口，参数不合法时在扫描或读取内存前就报错，不需要各自重复范围判断。
 
 ## `boost_human_team_abilities`
 

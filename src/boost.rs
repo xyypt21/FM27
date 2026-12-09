@@ -2,9 +2,9 @@
 
 use fmlibre_core::Session;
 
-use crate::check_ability;
 use crate::players::{read_player, write_current_ability};
 use crate::squad::human_team_objects;
+use crate::{check_ability, check_age};
 
 /// 年龄上限；百分比固定，超过 `growth_age` 的球员不改。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,10 +37,18 @@ impl AbilityAges {
     }
 }
 
-/// 一次校验增 CA 的全部参数：`delta` 在 `1..=200`，且四个年龄档满足
-/// `seventy <= eighty <= ninety <= growth`。通过后原样返回年龄档。
+/// 一次校验增 CA 的全部参数：`delta` 在 `1..=200`，四个年龄都在 `1..=100` 岁，
+/// 且满足 `seventy <= eighty <= ninety <= growth`。通过后原样返回年龄档。
 pub fn validate_boost(delta: u16, ages: AbilityAges) -> Result<AbilityAges, String> {
     check_ability(delta, "delta")?;
+    for (label, age) in [
+        ("growth age", ages.growth_age),
+        ("ninety age", ages.ninety_age),
+        ("eighty age", ages.eighty_age),
+        ("seventy age", ages.seventy_age),
+    ] {
+        check_age(i32::from(age) * 10, label)?;
+    }
     if ages.seventy_age <= ages.eighty_age
         && ages.eighty_age <= ages.ninety_age
         && ages.ninety_age <= ages.growth_age
