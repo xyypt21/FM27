@@ -8,6 +8,7 @@
 pub struct Player {
     pub name: String,
     pub uid: u32,
+    pub address: u64,
     pub age: u16,
     pub current_ability: u16,
     pub potential_ability: u16,
@@ -16,7 +17,7 @@ pub struct Player {
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
-`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由工具自己格式化。
+`address` 是球员对象地址，只在当前进程内有效；`write_current_ability` 用它写回 CA。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由工具自己格式化。
 
 `Player` 同时是库对外的球员类型，`squad` 直接返回它，不再另建一套字段相同的输出结构。
 

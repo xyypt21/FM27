@@ -2,8 +2,8 @@
 
 use fmlibre_core::Session;
 
-use crate::players::{read_player, write_current_ability};
-use crate::squad::human_team_objects;
+use crate::players::write_current_ability;
+use crate::squad::human_team_players;
 use crate::{check_ability, check_age};
 
 /// 年龄上限；百分比固定，超过 `growth_age` 的球员不改。
@@ -77,16 +77,13 @@ pub fn boost_human_team_abilities(
     let ages = validate_boost(delta, ages)?;
 
     let mut changed = 0;
-    for object in human_team_objects(session)? {
-        let Some(player) = read_player(session, object)? else {
-            continue;
-        };
+    for player in human_team_players(session)? {
         let Some(ceiling) = ages.ceiling(player.age, player.potential_ability) else {
             continue;
         };
         let after = player.current_ability.saturating_add(delta).min(ceiling);
         if after > player.current_ability {
-            write_current_ability(session, object, after)?;
+            write_current_ability(session, player.address, after)?;
             changed += 1;
         }
     }

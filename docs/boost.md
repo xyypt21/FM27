@@ -53,8 +53,8 @@ pub fn boost_human_team_abilities(
 
 1. 会话必须以读写方式打开，否则直接报错；
 2. 用 `validate_boost` 校验 `delta` 和年龄档；
-3. 用 `squad::human_team_objects` 拿到全部球员对象；
-4. 逐个读取球员；`Player::age` 已经在 `players.rs` 里算好并检查过范围，超过 `growth_age` 的直接跳过；
+3. 用 `squad::human_team_players` 拿到全部球员；
+4. `Player::age` 已经在 `players.rs` 里算好并检查过范围，超过 `growth_age` 的直接跳过；
 5. 按年龄取 PA 的固定比例作为 CA 上限；
 6. 把 CA 增加 `delta`（`1..=200`），不超过上限；CA 本来已经高于上限时保持不变；
 7. 有变化才写回，返回实际改动的球员数。
@@ -65,7 +65,7 @@ let Some(ceiling) = ages.ceiling(player.age, player.potential_ability) else {
 };
 let after = player.current_ability.saturating_add(delta).min(ceiling);
 if after > player.current_ability {
-    write_current_ability(session, object, after)?;
+    write_current_ability(session, player.address, after)?;
 }
 ```
 

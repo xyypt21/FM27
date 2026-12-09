@@ -15,9 +15,9 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 ```text
 managed_teams(session)
   → 每支球队
-  → human_team_objects   收集对象并调用 duplicate 检查重复
+  → PointerList          球队的球员列表
   → read_player          逐个读字段（灰人返回 None，跳过）
-  → duplicate            按球员 UID 再检查一次重复
+  → duplicate            按球员 UID 检查重复
 ```
 
 ### 所有球队
@@ -27,15 +27,13 @@ managed_teams(session)
 ### 不重复
 
 ```rust
-duplicate(&objects)?;
-
 let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
 duplicate(&uids)?;
 ```
 
-`human_team_objects` 把对象地址收集成 `Vec<u64>` 后调用 `lib::duplicate`，防止同一对象出现在多支球队名单里；`human_team_players` 读出字段后再把 UID 收集成 `Vec<u64>` 调用一次，防止不同对象带着同一个 UID。两次检查都在把结果交给调用方之前，出现重复就直接报错，不静默去重。
+同一名球员只应出现在一份名单里。读完所有球队后，把 UID 收集成 `Vec<u64>` 调用 `lib::duplicate`，第二次出现就报错，不静默去重。同一对象重复出现时 UID 也相同，所以不需要再单独检查对象地址。
 
-按对象地址检查时发生在读字段之前，所以有重复时不会输出半份名单；按 UID 检查发生在灰人跳过之后，只针对最终会出现在结果里的球员。两个列表都可能为空，`duplicate` 会统一返回 `the address list is empty`。
+灰人在 `read_player` 里返回 `None`，不会进入 `roster`，也不参与 UID 检查。
 
 ### 人员区块偏移
 
@@ -43,20 +41,7 @@ duplicate(&uids)?;
 
 ### 空结果
 
-球队没有球员对象时，`human_team_objects` 的 `duplicate` 返回 `the address list is empty`；对象都读成灰人时，`human_team_players` 对空 UID 列表调用 `duplicate`，得到同一个错误。这里不再区分具体是哪种空结果。
-
-## `human_team_objects`
-
-```rust
-pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
-```
-
-1. 遍历 `managed_teams` 返回的每支球队；
-2. 直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
-3. 把所有对象地址收集完后调用 `duplicate`，空列表或重复对象都报错；
-4. 返回全部对象；`human_team_players` 用 `read_player` 读取字段，灰人返回 `None` 时跳过。
-
-`boost.rs` 也通过它拿到要写回的球员对象。
+所有球队都没有读到真实球员时，`roster` 为空；`duplicate` 对空 UID 列表返回 `the address list is empty`。这里不再区分是球队没有对象，还是对象全是灰人。
 
 ## 必要性
 
@@ -71,7 +56,7 @@ read_player     每个球员的字段
 它自己不定义偏移，不自己探测人员区块，也不扫描总表。保留这一层的理由是：
 
 - 球队范围的判断集中在 `human.rs`，这里只做名单遍历；
-- 重复校验集中在一个地方；
-- `boost.rs` 直接复用 `human_team_objects`，不用再走一遍名单。
+- 重复校验集中在这里；
+- `boost.rs` 直接复用 `human_team_players`，写回时用 `Player::address`，不用再走一遍名单。
 
 如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换这里的球员列表读取。

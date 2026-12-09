@@ -27,6 +27,8 @@ pub struct Player {
     /// 名和姓用空格连接。
     pub name: String,
     pub uid: u32,
+    /// 球员对象地址；只在本次进程内有效，写回 CA 时使用。
+    pub address: u64,
     /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
     pub age: u16,
     pub current_ability: u16,
@@ -104,6 +106,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
     Ok(Some(Player {
         name: format!("{first_name} {last_name}"),
         uid,
+        address: object,
         age,
         current_ability,
         potential_ability,

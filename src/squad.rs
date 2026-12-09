@@ -12,19 +12,6 @@ use crate::upstream::PointerList;
 /// 只沿游戏自己的指针读取：球队 → 球队名单 → 球员对象。
 pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
-    for object in human_team_objects(session)? {
-        if let Some(player) = read_player(session, object)? {
-            roster.push(player);
-        }
-    }
-    let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
-    duplicate(&uids)?;
-    Ok(roster)
-}
-
-/// 收集人类经理控制的所有球队的球员对象，包括关联球队；同一名球员出现在多支球队名单里时报错。
-pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> {
-    let mut objects = Vec::new();
     for team in managed_teams(session)? {
         let list = PointerList::read(&session.process, team.address + session.layout.team.players)
             .map_err(|error| error.to_string())?
@@ -34,11 +21,16 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> 
                     team.address
                 )
             })?;
-        objects.extend(
-            list.elements(&session.process)
-                .map_err(|error| error.to_string())?,
-        );
+        for object in list
+            .elements(&session.process)
+            .map_err(|error| error.to_string())?
+        {
+            if let Some(player) = read_player(session, object)? {
+                roster.push(player);
+            }
+        }
     }
-    duplicate(&objects)?;
-    Ok(objects)
+    let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+    duplicate(&uids)?;
+    Ok(roster)
 }

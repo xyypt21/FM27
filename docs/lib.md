@@ -49,12 +49,11 @@ managed_teams ──► team_addresses ──► PointerList
    ▼
    Team
    ▼
-human_team_objects ──► PointerList
-   ├─ human_team_players ──► read_player
-   └─ boost_human_team_abilities ──► read_player + write_current_ability
+human_team_players ──► PointerList + read_player
+   └─ boost_human_team_abilities ──► human_team_players + write_current_ability
 ```
 
-`human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单和 `players` 的写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 
