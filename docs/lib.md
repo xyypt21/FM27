@@ -36,11 +36,11 @@ mod upstream;
 connect / connect_writable
    │
    ▼
-managed_clubs ──► Club
-   ├─ club_team_addresses ──► PointerList
-   └─ linked_team_addresses ──► club_team_addresses
+managed_clubs ──► GameObject
+   ├─ club_team_objects ──► PointerList
+   └─ linked_team_objects ──► club_team_objects
    │
-   ├─ managed_team_uids ──► club_team_addresses，返回球队 UID
+   ├─ managed_team_uids ──► club_team_objects，返回球队 UID
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player
@@ -53,7 +53,7 @@ human_team_objects ──► PointerList
 
 ```rust
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use human::{Club, managed_clubs, managed_team_uids};
+pub use human::{GameObject, managed_clubs, managed_team_uids};
 pub use players::Player;
 pub use squad::human_team_players;
 ```

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 
-use crate::human::{club_team_addresses, keeper_clubs, linked_team_addresses};
+use crate::human::{club_team_objects, keeper_clubs, linked_team_objects};
 use crate::players::{Player, is_virtual_player, read_player};
 use crate::upstream::PointerList;
 
@@ -27,8 +27,15 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> 
     let mut seen = HashSet::new();
     let mut objects = Vec::new();
     for club in keeper_clubs(session)? {
-        let mut teams = club_team_addresses(session, &club)?;
-        teams.extend(linked_team_addresses(session, &club)?);
+        let mut teams: Vec<u64> = club_team_objects(session, &club)?
+            .into_iter()
+            .map(|team| team.address)
+            .collect();
+        teams.extend(
+            linked_team_objects(session, &club)?
+                .into_iter()
+                .map(|team| team.address),
+        );
         teams.sort_unstable();
         teams.dedup();
         for team in teams {

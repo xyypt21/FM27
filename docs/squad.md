@@ -15,7 +15,7 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 ```text
 keeper_clubs(session)
   → 每个主控俱乐部
-  → club_team_addresses + linked_team_addresses
+  → club_team_objects + linked_team_objects
   → 球队地址去重
   → 每支球队
   → human_team_objects   收集对象并检查重复
@@ -24,7 +24,7 @@ keeper_clubs(session)
 
 ### 所有球队
 
-工具要的是人类经理控制的所有球队：俱乐部自己的 `teams` 列表（含预备队、青年队），再加上 `linked_team_addresses` 里运营的其他俱乐部高级球队（例如 B 队）。两部分合并后按地址去重，同一支球队不会读两遍。
+工具要的是人类经理控制的所有球队：俱乐部自己的 `teams` 列表（含预备队、青年队），再加上 `linked_team_objects` 里运营的其他俱乐部高级球队（例如 B 队）。两部分先取球队地址，合并后按地址去重，同一支球队不会读两遍。
 
 ### 不重复
 
@@ -52,7 +52,7 @@ if roster.is_empty() {
 
 所有俱乐部、所有球队都没有读到球员才返回错误。这表示整份名单为空，而不是某个俱乐部的数据异常。
 
-## `club_team_addresses` 与 `linked_team_addresses`
+## `club_team_objects` 与 `linked_team_objects`
 
 这两个函数在 [human.md](human.md) 里，负责俱乐部的球队列表和关联球队校验；本文件只调用它们并合并结果。
 
@@ -63,7 +63,7 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 ```
 
 1. 遍历每个主控俱乐部；
-2. 合并 `club_team_addresses` 和 `linked_team_addresses`，按球队地址排序去重；
+2. 合并 `club_team_objects` 和 `linked_team_objects` 的球队地址，排序去重；
 3. 对每支球队直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
 4. 按对象地址检查重复，第二次出现即报错；`players::is_virtual_player` 识别出的灰人没有真实能力字段，跳过；
 5. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
@@ -75,11 +75,11 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 这一层把三个上游能力拼成工具要的结果：
 
 ```text
-keeper_clubs           训练经理直接记录的俱乐部
-club_team_addresses    俱乐部自己的球队列表
-linked_team_addresses  关联球队列表
-PointerList            球队的球员列表
-read_player            每个球员的字段
+keeper_clubs          训练经理直接记录的俱乐部
+club_team_objects     俱乐部自己的球队
+linked_team_objects   关联球队
+PointerList           球队的球员列表
+read_player           每个球员的字段
 ```
 
 它自己不定义偏移，不自己探测人员区块，也不扫描总表。保留这一层的理由是：
