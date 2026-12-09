@@ -34,39 +34,34 @@ impl AbilityAges {
         };
         Some((u32::from(potential) * percent / 100) as u16)
     }
-
-    /// 校验四个年龄都在 `1..=100`，且满足 `seventy <= eighty <= ninety <= growth`。
-    pub fn validate(self) -> Result<Self, String> {
-        for (label, age) in [
-            ("growth", self.growth_age),
-            ("ninety", self.ninety_age),
-            ("eighty", self.eighty_age),
-            ("seventy", self.seventy_age),
-        ] {
-            if !(1..=100).contains(&age) {
-                return Err(format!("{label} age {age} is outside 1..=100"));
-            }
-        }
-        if self.seventy_age <= self.eighty_age
-            && self.eighty_age <= self.ninety_age
-            && self.ninety_age <= self.growth_age
-        {
-            Ok(self)
-        } else {
-            Err(format!(
-                "age limits must satisfy seventy <= eighty <= ninety <= growth, got {}/{}/{}/{}",
-                self.seventy_age, self.eighty_age, self.ninety_age, self.growth_age
-            ))
-        }
-    }
 }
 
-/// 校验 CA 增量：`delta` 必须在 `1..=200`。
-fn validate_delta(delta: u16) -> Result<(), String> {
-    if (1..=200).contains(&delta) {
-        Ok(())
+/// 一次校验增 CA 的全部参数：`delta` 在 `1..=200`，四个年龄都在 `1..=100`，
+/// 且满足 `seventy <= eighty <= ninety <= growth`。通过后原样返回年龄档。
+pub fn validate_boost(delta: u16, ages: AbilityAges) -> Result<AbilityAges, String> {
+    if !(1..=200).contains(&delta) {
+        return Err(format!("delta {delta} is outside 1..=200"));
+    }
+    for (label, age) in [
+        ("growth", ages.growth_age),
+        ("ninety", ages.ninety_age),
+        ("eighty", ages.eighty_age),
+        ("seventy", ages.seventy_age),
+    ] {
+        if !(1..=100).contains(&age) {
+            return Err(format!("{label} age {age} is outside 1..=100"));
+        }
+    }
+    if ages.seventy_age <= ages.eighty_age
+        && ages.eighty_age <= ages.ninety_age
+        && ages.ninety_age <= ages.growth_age
+    {
+        Ok(ages)
     } else {
-        Err(format!("delta {delta} is outside 1..=200"))
+        Err(format!(
+            "age limits must satisfy seventy <= eighty <= ninety <= growth, got {}/{}/{}/{}",
+            ages.seventy_age, ages.eighty_age, ages.ninety_age, ages.growth_age
+        ))
     }
 }
 
@@ -82,8 +77,7 @@ pub fn boost_human_team_abilities(
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
-    validate_delta(delta)?;
-    let ages = ages.validate()?;
+    let ages = validate_boost(delta, ages)?;
 
     let mut changed = 0;
     for object in human_team_objects(session)? {

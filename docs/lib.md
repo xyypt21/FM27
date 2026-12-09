@@ -52,7 +52,7 @@ human_team_objects ──► PointerList
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
-pub use boost::{AbilityAges, boost_human_team_abilities};
+pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
 pub use human::{Club, Team, human_clubs, human_teams};
 pub use players::Player;
 pub use squad::human_team_players;

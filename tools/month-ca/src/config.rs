@@ -1,6 +1,6 @@
 //! 命令行参数解析：每月 CA 增量和四个年龄档位。
 
-use fm27_read::AbilityAges;
+use fm27_read::{AbilityAges, validate_boost};
 
 /// 从命令行解析出的配置。
 pub(crate) struct Config {
@@ -31,20 +31,17 @@ pub(crate) fn config() -> Result<Config, String> {
         _ => return Err(usage()),
     };
 
-    if !(1..=200).contains(&delta) {
-        return Err(format!("delta {delta} is outside 1..=200"));
-    }
-
-    Ok(Config {
+    let ages = validate_boost(
         delta,
-        ages: AbilityAges {
+        AbilityAges {
             growth_age,
             ninety_age,
             eighty_age,
             seventy_age,
-        }
-        .validate()?,
-    })
+        },
+    )?;
+
+    Ok(Config { delta, ages })
 }
 
 pub(crate) fn usage() -> String {

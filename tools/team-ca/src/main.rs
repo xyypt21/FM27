@@ -7,7 +7,9 @@
 
 use std::process::ExitCode;
 
-use fm27_read::{AbilityAges, boost_human_team_abilities, connect_writable, human_team_players};
+use fm27_read::{
+    AbilityAges, boost_human_team_abilities, connect_writable, human_team_players, validate_boost,
+};
 
 fn main() -> ExitCode {
     match run() {
@@ -39,12 +41,15 @@ fn run() -> Result<(), String> {
 fn ability_ages() -> Result<AbilityAges, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        return Ok(AbilityAges {
-            growth_age: 23,
-            ninety_age: 21,
-            eighty_age: 19,
-            seventy_age: 17,
-        });
+        return validate_boost(
+            1,
+            AbilityAges {
+                growth_age: 23,
+                ninety_age: 21,
+                eighty_age: 19,
+                seventy_age: 17,
+            },
+        );
     }
     if args.len() != 4 {
         return Err(usage());
@@ -55,13 +60,15 @@ fn ability_ages() -> Result<AbilityAges, String> {
             .parse()
             .map_err(|_| format!("{arg}: age must be an integer from 1 to 100"))?;
     }
-    AbilityAges {
-        growth_age: values[0],
-        ninety_age: values[1],
-        eighty_age: values[2],
-        seventy_age: values[3],
-    }
-    .validate()
+    validate_boost(
+        1,
+        AbilityAges {
+            growth_age: values[0],
+            ninety_age: values[1],
+            eighty_age: values[2],
+            seventy_age: values[3],
+        },
+    )
 }
 
 fn usage() -> String {
