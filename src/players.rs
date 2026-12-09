@@ -33,13 +33,6 @@ pub struct Player {
     pub potential_ability: u16,
 }
 
-impl Player {
-    /// 年龄的显示文本，例如 `23.4`。
-    pub fn age_label(&self) -> String {
-        format!("{}.{}", self.age / 10, self.age % 10)
-    }
-}
-
 /// 按 RTTI 类名返回人员区块偏移：普通球员 0，球员兼教练 `0xF8`。
 fn shift_of(session: &Session, object: u64) -> Result<u64, String> {
     let process = &session.process;

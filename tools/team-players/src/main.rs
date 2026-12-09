@@ -24,13 +24,10 @@ fn run() -> Result<(), String> {
     let players = human_team_players(&session)?;
     println!("name\tuid\tage\tca\tpa");
     for player in players {
+        let age = format!("{}.{}", player.age / 10, player.age % 10);
         println!(
             "{}\t{}\t{}\t{}\t{}",
-            player.name,
-            player.uid,
-            player.age_label(),
-            player.current_ability,
-            player.potential_ability
+            player.name, player.uid, age, player.current_ability, player.potential_ability
         );
     }
     Ok(())
