@@ -7,7 +7,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [boost.md](boost.md) | 按年龄增加球员 CA、CA/PA 上限与写回 |
-| [clubs.md](clubs.md) | 俱乐部对象与关联俱乐部 |
+| [clubs.md](clubs.md) | 俱乐部对象 |
 | [human.md](human.md) | 训练经理 → 人类经理控制的所有俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
 | [squad.md](squad.md) | 受控球队 → 球员名单 |
@@ -29,8 +29,8 @@ mod upstream;
 | 模块 | 内容 |
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
-| `clubs` | 俱乐部对象和关联球队所属的俱乐部 |
-| `human` | 训练经理 → 人类经理控制的所有俱乐部 |
+| `clubs` | 俱乐部对象 |
+| `human` | 训练经理 → 人类经理控制的所有俱乐部，含关联俱乐部 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 受控球队 → 球员名单 |
 | `teams` | 俱乐部 → 它自己的球队 |
@@ -57,7 +57,7 @@ human_team_objects ──► PointerList
    └─ boost_human_team_abilities ──► read_player + write_current_ability
 ```
 
-`human` 从训练经理的 keeper 列表得到受控俱乐部，`clubs` 用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 

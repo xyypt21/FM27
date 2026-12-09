@@ -1,11 +1,12 @@
 # `human.rs`
 
-读取“人类经理（主控）控制的所有俱乐部”。一个俱乐部可以有多支球队（第一队、青年队、二队），所以这里只回答“控制哪些俱乐部”，不展开球队，也不读球员。俱乐部对象和关联俱乐部在 [clubs.md](clubs.md)，球队在 [teams.md](teams.md)，球员在 [squad.md](squad.md)。全程只沿游戏自己的指针走，不扫描俱乐部总表。
+读取“人类经理（主控）控制的所有俱乐部”。一个俱乐部可以有多支球队（第一队、青年队、二队），所以这里只回答“控制哪些俱乐部”，不展开球队，也不读球员。俱乐部对象在 [clubs.md](clubs.md)，球队在 [teams.md](teams.md)，球员在 [squad.md](squad.md)。全程只沿游戏自己的指针走，不扫描俱乐部总表。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `managed_clubs` | `Vec<Club>` | 人类经理控制的所有俱乐部 |
 | `keeper_club` | `Club` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部，内部使用 |
+| `linked_clubs` | `Vec<Club>` | 关联球队所属的俱乐部，内部使用 |
 
 ## `managed_clubs`
 
@@ -36,7 +37,7 @@ session.layout.familiarity
   → 重复俱乐部报错
 ```
 
-关联球队的读取和校验在 [clubs.md](clubs.md) 的 `linked_clubs`；`managed_clubs` 通过它拿到关联球队所属的俱乐部，不直接处理 `Team`。
+关联球队的读取和校验在本文件的 `linked_clubs`；`managed_clubs` 通过它拿到关联球队所属的俱乐部，不直接处理 `Team`。
 
 ## `keeper_club`
 
@@ -92,6 +93,25 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 ### 地址
 
 俱乐部对象的地址、UID 和重复处理见 [clubs.md](clubs.md) 的 `Club`。
+
+## `linked_clubs`
+
+```rust
+fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String>
+```
+
+读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
+
+列表通过 [teams.md](teams.md) 的 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条只做两项处理：
+
+```text
+读 team + layout.team.club
+  → 跳过当前俱乐部自己的球队
+```
+
+不再去对方的球队列表里核对这支球队，也不在这里检测重复；没有关联球队时返回空列表。`managed_clubs` 最后会对合并后的俱乐部列表统一检测重复。
+
+`managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。
 
 ## 必要性
 

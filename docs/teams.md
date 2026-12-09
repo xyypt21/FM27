@@ -9,7 +9,7 @@
 | `managed_teams` | `Vec<Team>` | 受控俱乐部下面的所有球队 |
 | `team_addresses` | `Vec<u64>` | 一个俱乐部某个球队列表里的球队地址，内部使用 |
 
-`managed_teams` 用 `team_addresses` 读俱乐部自己的 `teams` 列表；[clubs.md](clubs.md) 的 `linked_clubs` 也通过它读 `linked_teams`。列表读取、头部全零按空列表处理、元素读取的错误转换和 `db::TEAM` 类名校验只有一份。
+`managed_teams` 用 `team_addresses` 读俱乐部自己的 `teams` 列表；[human.md](human.md) 的 `linked_clubs` 也通过它读 `linked_teams`。列表读取、头部全零按空列表处理、元素读取的错误转换和 `db::TEAM` 类名校验只有一份。
 
 ## `Team`
 
@@ -23,7 +23,7 @@ pub struct Team {
 - `uid`：球队在游戏里的 UID。上游 `TeamLayout` 没有这个字段，是本项目为 `human-club` 额外读取的。
 - `address`：球队对象地址，只在当前进程内有效。
 
-球队的所属俱乐部只在 [clubs.md](clubs.md) 的 `linked_clubs` 里使用，不存进 `Team`。
+球队的所属俱乐部只在 [human.md](human.md) 的 `linked_clubs` 里使用，不存进 `Team`。
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
@@ -77,6 +77,6 @@ team_addresses      某个球队列表里的球队地址
 managed_teams       展开后的全部球队
 ```
 
-`human.rs` 只回答“控制哪些俱乐部”，`clubs.rs` 处理俱乐部之间的关系，本文件提供球队自身的属性和球队列表，`squad.rs` 再按球队读球员。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。
+`human.rs` 只回答“控制哪些俱乐部”，并处理关联俱乐部；本文件提供球队自身的属性和球队列表，`squad.rs` 再按球队读球员。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。
 
 球队 UID 的 `+0x0C` 不在上游 `TeamLayout` 里，是当前 build 实机确认的偏移；换 build 时和 `human.rs` 的 `CLUB_CLASS` 一起核对。
