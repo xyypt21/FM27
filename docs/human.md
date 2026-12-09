@@ -2,6 +2,18 @@
 
 读取“人类经理（主控）执教的所有俱乐部”，包括青年队和二队。只沿游戏自己的指针走，不扫描俱乐部总表。
 
+函数按“从游戏数据到业务结果”分三层：
+
+| 函数 | 返回 | 作用 |
+| --- | --- | --- |
+| `keeper_clubs` | `Vec<Club>` | 训练经理 keeper 列表里直接记录的俱乐部 |
+| `club_team_addresses` | `Vec<u64>` | 一个俱乐部自己的球队地址 |
+| `linked_team_addresses` | `Vec<u64>` | 俱乐部运营的其他俱乐部的球队地址，例如 B 队 |
+| `managed_clubs` | `Vec<Club>` | 人类经理控制的所有俱乐部，含关联俱乐部 |
+| `managed_team_uids` | `Vec<u32>` | 人类经理控制的所有球队 UID，含关联球队 |
+
+返回 `u64` 的函数给的是球队对象地址，返回 `u32` 的才是球队 UID。
+
 ## `Club`
 
 ```rust
@@ -14,25 +26,25 @@ pub struct Club {
 - `uid`：俱乐部在游戏里的 UID。
 - `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查俱乐部的一步。
 
-## `human_teams`
+## `managed_team_uids`
 
 ```rust
-pub fn human_teams(session: &Session) -> Result<Vec<u32>, String>
+pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String>
 ```
 
-遍历 `human_clubs` 返回的每个俱乐部，再用 `club_teams` 读它自己的全部球队，包括青年队，只返回每支球队自己的 UID。关联俱乐部已经在 `human_clubs` 里补齐，所以二队也只出现一次。
+遍历 `managed_clubs` 返回的每个俱乐部，再用 `club_team_addresses` 读它自己的全部球队，包括青年队，只返回每支球队自己的 UID。关联俱乐部已经在 `managed_clubs` 里补齐，所以二队也只出现一次。
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
-## `human_clubs`
+## `managed_clubs`
 
 ```rust
-pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String>
+pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-返回训练经理 keeper 列表里的俱乐部，再沿 `linked_teams` 补上这些俱乐部运营的青年队、二队等俱乐部，按俱乐部地址去重。单人存档通常先返回一个主俱乐部，后面可能再跟关联俱乐部。
+先调用 `keeper_clubs` 读训练经理 keeper 列表里的俱乐部，再沿 `linked_clubs` 补上这些俱乐部运营的青年队、二队等俱乐部，按俱乐部地址去重。单人存档通常先返回一个主俱乐部，后面可能再跟关联俱乐部。
 
-内部另有 `human_keeper_clubs`，只读 keeper 列表。球队遍历用它，因为关联球队在遍历时单独处理，避免把关联俱乐部的所有球队和关联球队重复计算。
+`keeper_clubs` 只读 keeper 列表。球队遍历用它，因为关联球队在遍历时单独处理，避免把关联俱乐部的所有球队和关联球队重复计算。
 
 流程：
 
@@ -105,10 +117,10 @@ let uid = read_u32(process, address + session.layout.club.uid)?;
 
 UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。
 
-## `club_teams`
+## `club_team_addresses`
 
 ```rust
-pub(crate) fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
+pub(crate) fn club_team_addresses(session: &Session, club: &Club) -> Result<Vec<u64>, String>
 ```
 
 读俱乐部对象自己的球队列表。
@@ -131,10 +143,10 @@ for &team in &teams {
 
 每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
 
-## `linked_teams`
+## `linked_team_addresses`
 
 ```rust
-pub(crate) fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
+pub(crate) fn linked_team_addresses(session: &Session, club: &Club) -> Result<Vec<u64>, String>
 ```
 
 读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队地址，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
@@ -148,7 +160,7 @@ team + team.club 是另一个俱乐部
 
 两项都成立才保留；按“所属俱乐部地址 + 球队在列表中的下标”去重。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
 
-`human_clubs` 用同一份结果得到关联球队所属的俱乐部，再按俱乐部地址去重并继续展开。`linked_entries` 同时保留所属俱乐部、球队下标和球队地址，供这两个用途共用。
+`managed_clubs` 用同一份结果得到关联球队所属的俱乐部，再按俱乐部地址去重并继续展开。内部的 `linked_team_entries` 同时返回所属俱乐部和球队地址，供 `linked_team_addresses` 与 `linked_clubs` 共用。
 
 ## 必要性
 

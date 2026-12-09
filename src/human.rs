@@ -1,4 +1,8 @@
-//! 从训练经理的列表读取人类经理执教的俱乐部，再沿关联球队补上青年队、二队等俱乐部。
+//! 从训练经理的 keeper 列表读取人类经理执教的俱乐部，再沿关联球队补上青年队、二队等俱乐部。
+//!
+//! 入口是 [`managed_clubs`] 和 [`managed_team_uids`]，只沿游戏自己的指针走，不扫描俱乐部
+//! 总表。`keeper_clubs` 只读训练经理直接记录的俱乐部；`linked_*` 负责展开俱乐部运营的
+//! 其他球队，供关联俱乐部和球队遍历共用。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
@@ -21,20 +25,16 @@ pub struct Club {
     pub address: u64,
 }
 
-/// 按对象地址读取俱乐部：先确认类名，再读 UID。
-fn read_club(session: &Session, address: u64) -> Result<Club, String> {
-    let process = &session.process;
-    let club_class = mangled(CLUB_CLASS);
-    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
-        return Err(format!("the club at {address:#x} is not a club"));
-    }
-    let uid = read_u32(process, address + session.layout.club.uid)?;
-    Ok(Club { uid, address })
+/// 关联球队列表里的一项：球队所属的俱乐部和球队对象地址。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LinkedTeam {
+    club: Club,
+    address: u64,
 }
 
-/// 从训练经理的经理列表读取人类经理执教的所有俱乐部，包括青年队和二队。
-pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
-    let mut clubs = human_keeper_clubs(session)?;
+/// 人类经理控制的所有俱乐部，包括青年队、二队等关联俱乐部，按俱乐部地址去重。
+pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
+    let mut clubs = keeper_clubs(session)?;
 
     // 主俱乐部之外，俱乐部运营的关联球队（例如青年队、二队）也属于人类经理控制的范围。
     let mut next = 0;
@@ -51,22 +51,22 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
     Ok(clubs)
 }
 
-/// 人类经理控制的所有球队 UID，包括青年队和二队；每支球队都有自己的 UID。
-pub fn human_teams(session: &Session) -> Result<Vec<u32>, String> {
-    let mut teams = Vec::new();
-    for club in human_clubs(session)? {
-        for address in club_teams(session, &club)? {
-            teams.push(read_u32(&session.process, address + TEAM_UID)?);
+/// 人类经理控制的所有球队 UID，包括青年队、二队等关联俱乐部；每支球队都有自己的 UID。
+pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String> {
+    let mut uids = Vec::new();
+    for club in managed_clubs(session)? {
+        for address in club_team_addresses(session, &club)? {
+            uids.push(read_u32(&session.process, address + TEAM_UID)?);
         }
     }
-    if teams.is_empty() {
+    if uids.is_empty() {
         return Err("the human manager's clubs have no teams".to_owned());
     }
-    Ok(teams)
+    Ok(uids)
 }
 
 /// 只读取训练经理 keeper 列表里直接记录的俱乐部，不含关联俱乐部。
-pub(crate) fn human_keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
+pub(crate) fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let familiarity = session
         .layout
         .familiarity
@@ -103,8 +103,19 @@ pub(crate) fn human_keeper_clubs(session: &Session) -> Result<Vec<Club>, String>
     Ok(clubs)
 }
 
-/// 读取位于 `club` 的俱乐部的球队；每支球队都必须指回该俱乐部。
-pub(crate) fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
+/// 按对象地址读取俱乐部：先确认类名，再读 UID。
+fn read_club(session: &Session, address: u64) -> Result<Club, String> {
+    let process = &session.process;
+    let club_class = mangled(CLUB_CLASS);
+    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
+        return Err(format!("the club at {address:#x} is not a club"));
+    }
+    let uid = read_u32(process, address + session.layout.club.uid)?;
+    Ok(Club { uid, address })
+}
+
+/// 读取属于 `club` 自己的球队地址；每支球队都必须指回该俱乐部。
+pub(crate) fn club_team_addresses(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let list = PointerList::read(process, club.address + c.teams)
         .map_err(|error| error.to_string())?
@@ -122,12 +133,11 @@ pub(crate) fn club_teams(session: &Session, club: &Club) -> Result<Vec<u64>, Str
     Ok(teams)
 }
 
-/// 读取俱乐部运营的其他俱乐部的高级球队（例如 B 队）：所属俱乐部、它在对方球队列表
-/// 里的下标、球队地址。
+/// 读取俱乐部运营的其他俱乐部的球队（例如 B 队）。
 ///
-/// 只保留两项都成立的条目：球队指向另一个俱乐部，且球队出现在那个俱乐部自己的
-/// 球队列表里。列表里混入的自身球队、失效指针或重复项会跳过。
-fn linked_entries(session: &Session, club: &Club) -> Result<Vec<(Club, usize, u64)>, String> {
+/// 只保留两项都成立的条目：球队指向另一个俱乐部，且球队出现在那个俱乐部自己的球队
+/// 列表里。列表里混入的自身球队、失效指针或重复项会跳过。
+fn linked_team_entries(session: &Session, club: &Club) -> Result<Vec<LinkedTeam>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
         return Ok(Vec::new());
@@ -152,7 +162,7 @@ fn linked_entries(session: &Session, club: &Club) -> Result<Vec<(Club, usize, u6
         let Ok(owner) = read_club(session, owner_address) else {
             continue;
         };
-        let Ok(owner_teams) = club_teams(session, &owner) else {
+        let Ok(owner_teams) = club_team_addresses(session, &owner) else {
             continue;
         };
         let Some(index) = owner_teams.iter().position(|&other| other == team) else {
@@ -165,25 +175,28 @@ fn linked_entries(session: &Session, club: &Club) -> Result<Vec<(Club, usize, u6
             continue;
         }
         seen.push((owner.address, index));
-        linked.push((owner, index, team));
+        linked.push(LinkedTeam {
+            club: owner,
+            address: team,
+        });
     }
     Ok(linked)
 }
 
-/// 读取俱乐部运营的其他俱乐部的高级球队（例如 B 队）地址。
-pub(crate) fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
-    Ok(linked_entries(session, club)?
+/// 读取俱乐部运营的其他俱乐部的球队地址（例如 B 队）。
+pub(crate) fn linked_team_addresses(session: &Session, club: &Club) -> Result<Vec<u64>, String> {
+    Ok(linked_team_entries(session, club)?
         .into_iter()
-        .map(|(_, _, team)| team)
+        .map(|entry| entry.address)
         .collect())
 }
 
 /// 读取俱乐部运营的其他俱乐部本身，按俱乐部地址去重。
 fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
     let mut clubs: Vec<Club> = Vec::new();
-    for (owner, _, _) in linked_entries(session, club)? {
-        if !clubs.iter().any(|club| club.address == owner.address) {
-            clubs.push(owner);
+    for entry in linked_team_entries(session, club)? {
+        if !clubs.iter().any(|club| club.address == entry.club.address) {
+            clubs.push(entry.club);
         }
     }
     Ok(clubs)
