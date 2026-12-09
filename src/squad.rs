@@ -1,7 +1,5 @@
 //! 从人类经理控制的球队读取球员；同一名球员出现在多支球队名单里时报错。
 
-use std::collections::HashSet;
-
 use fmlibre_core::Session;
 
 use crate::duplicate;
@@ -19,9 +17,6 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
             roster.push(player);
         }
     }
-    if roster.is_empty() {
-        return Err("the human manager's teams have no readable players".to_owned());
-    }
     let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
     duplicate(&uids)?;
     Ok(roster)
@@ -29,7 +24,6 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
 
 /// 收集人类经理控制的所有球队的球员对象，包括关联球队；同一名球员出现在多支球队名单里时报错。
 pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> {
-    let mut seen = HashSet::new();
     let mut objects = Vec::new();
     for team in managed_teams(session)? {
         let list = PointerList::read(&session.process, team.address + session.layout.team.players)
@@ -40,18 +34,11 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> 
                     team.address
                 )
             })?;
-        for object in list
-            .elements(&session.process)
-            .map_err(|error| error.to_string())?
-        {
-            if !seen.insert(object) {
-                return Err(format!(
-                    "player object {object:#x} appears in more than one team (again in team {:#x})",
-                    team.address
-                ));
-            }
-            objects.push(object);
-        }
+        objects.extend(
+            list.elements(&session.process)
+                .map_err(|error| error.to_string())?,
+        );
     }
+    duplicate(&objects)?;
     Ok(objects)
 }

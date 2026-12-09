@@ -153,7 +153,7 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String>
 pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 ```
 
-只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_clubs` 和 `teams` 里收集都走它，不静默去重。
+只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_clubs`、`teams`、`squad` 里收集都走它，不静默去重。
 
 ## 测试
 
