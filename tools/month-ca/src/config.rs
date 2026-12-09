@@ -15,33 +15,79 @@ pub(crate) fn config() -> Result<Config, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
     let mut preview = false;
-    let mut rest = Vec::new();
-    for arg in args {
-        if arg == "--preview" {
-            preview = true;
-        } else {
-            rest.push(arg);
+    let mut delta: Option<u16> = None;
+    let mut growth_age: Option<u16> = None;
+    let mut ninety_age: Option<u16> = None;
+    let mut eighty_age: Option<u16> = None;
+    let mut seventy_age: Option<u16> = None;
+
+    let mut index = 0;
+    while index < args.len() {
+        let arg = &args[index];
+        match arg.as_str() {
+            "--preview" => {
+                preview = true;
+            }
+            "--delta" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| format!("{arg}: missing value"))?;
+                delta = Some(parse_u16(value, arg)?);
+            }
+            "--growth-age" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| format!("{arg}: missing value"))?;
+                growth_age = Some(parse_u16(value, arg)?);
+            }
+            "--ninety-age" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| format!("{arg}: missing value"))?;
+                ninety_age = Some(parse_u16(value, arg)?);
+            }
+            "--eighty-age" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| format!("{arg}: missing value"))?;
+                eighty_age = Some(parse_u16(value, arg)?);
+            }
+            "--seventy-age" => {
+                index += 1;
+                let value = args
+                    .get(index)
+                    .ok_or_else(|| format!("{arg}: missing value"))?;
+                seventy_age = Some(parse_u16(value, arg)?);
+            }
+            arg if arg.starts_with("--delta=") => {
+                delta = Some(parse_u16(&arg["--delta=".len()..], arg)?);
+            }
+            arg if arg.starts_with("--growth-age=") => {
+                growth_age = Some(parse_u16(&arg["--growth-age=".len()..], arg)?);
+            }
+            arg if arg.starts_with("--ninety-age=") => {
+                ninety_age = Some(parse_u16(&arg["--ninety-age=".len()..], arg)?);
+            }
+            arg if arg.starts_with("--eighty-age=") => {
+                eighty_age = Some(parse_u16(&arg["--eighty-age=".len()..], arg)?);
+            }
+            arg if arg.starts_with("--seventy-age=") => {
+                seventy_age = Some(parse_u16(&arg["--seventy-age=".len()..], arg)?);
+            }
+            _ => return Err(format!("unknown argument: {arg}\n{}", usage())),
         }
+        index += 1;
     }
 
-    let (delta, [growth_age, ninety_age, eighty_age, seventy_age]) = match rest.len() {
-        0 => (1u16, [24u16, 22, 20, 18]),
-        5 => {
-            let delta = rest[0]
-                .parse()
-                .map_err(|_| format!("{}: expected an integer from 1 to 200", rest[0]))?;
-            let mut ages = [0u16; 4];
-
-            for (value, arg) in ages.iter_mut().zip(&rest[1..]) {
-                *value = arg
-                    .parse()
-                    .map_err(|_| format!("{arg}: expected an integer from 1 to 100"))?;
-            }
-
-            (delta, ages)
-        }
-        _ => return Err(usage()),
-    };
+    let delta = delta.unwrap_or(1);
+    let growth_age = growth_age.unwrap_or(24);
+    let ninety_age = ninety_age.unwrap_or(22);
+    let eighty_age = eighty_age.unwrap_or(20);
+    let seventy_age = seventy_age.unwrap_or(18);
 
     let ages = validate_boost(
         delta,
@@ -60,8 +106,13 @@ pub(crate) fn config() -> Result<Config, String> {
     })
 }
 
+fn parse_u16(text: &str, name: &str) -> Result<u16, String> {
+    text.parse::<u16>()
+        .map_err(|_| format!("{name}: {text}: expected an integer"))
+}
+
 pub(crate) fn usage() -> String {
-    "usage: fm27-month-ca [--preview] [delta growth_age ninety_age eighty_age seventy_age]\n\
+    "usage: fm27-month-ca [--preview] [--delta=N] [--growth-age=N] [--ninety-age=N] [--eighty-age=N] [--seventy-age=N]\n\
      --preview: only print which players would be changed and by how much, do not write;\n\
      can be placed before or after the other arguments\n\
      defaults: delta 1, ages 24 22 20 18; delta is 1..=200, ages are 1..=100; the game is checked every 10 seconds"
