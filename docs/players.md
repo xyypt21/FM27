@@ -1,6 +1,6 @@
 # `players.rs`
 
-把一个球员对象地址变成工具需要的字段：UID、姓名、生日、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../src/upstream.rs)。
+把一个球员对象地址变成工具需要的字段：UID、姓名、年龄、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../src/upstream.rs)。
 
 ## `Player`
 
@@ -8,13 +8,15 @@
 pub struct Player {
     pub name: String,
     pub uid: u32,
-    pub date_of_birth: FmDate,
+    pub age: u32,
     pub current_ability: u16,
     pub potential_ability: u16,
 }
 ```
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
+
+`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁；`Player::age_label` 返回 `23.0` 这样的显示文本。
 
 `Player` 同时是库对外的球员类型，`squad` 直接返回它，不再另建一套字段相同的输出结构。
 
@@ -119,14 +121,27 @@ let last_name = read_name_entry(process, read_u64(process, at(p.last_name))?)
 
 两个名字读完后，在返回 `Player` 时用空格连接成 `name`。
 
-生日：
+生日和年龄：
 
 ```rust
 let date_of_birth = FmDate::from_raw(birth_day, birth_year)
     .ok_or_else(|| format!("player object {object:#x}: the date of birth is empty"))?;
+let today = session
+    .game_date()
+    .ok_or("the in-game date was not found")?;
+let age = age_in_tenths(date_of_birth, today)
+    .map_err(|error| format!("player {uid}: {error}"))?;
 ```
 
-`FmDate::from_raw` 返回 `Option`，游戏没设置日期时按错误处理。
+`FmDate::from_raw` 返回 `Option`，游戏没设置日期时按错误处理。出生日期不会出现在 `Player` 里，只在这里参与年龄计算。
+
+### `age_in_tenths`
+
+```rust
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u32, String>
+```
+
+年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。年龄不在 10.0 到 100.0 之间时返回错误，出生日期晚于游戏日期也会落在这个范围外并报错。错误信息前会补上球员 UID。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
 
 PA：
 
@@ -159,4 +174,4 @@ write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。
 
-这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、读取 PA。类名不对或字段读不出都返回 `Err`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。
+这里只做上游没有提供的部分：用 RTTI 类名确认对象类型并选偏移，再按字段定位、读取 PA 和计算年龄。类名不对或字段读不出都返回 `Err`。上游如果以后提供不需要全表的公开单球员读取，可以删掉本文件的字段读取，保留 `Player` 作为输出类型。

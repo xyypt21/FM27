@@ -8,7 +8,7 @@
 | --- | --- |
 | [boost.md](boost.md) | 按年龄增加球员 CA、CA/PA 上限与写回 |
 | [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
-| [players.md](players.md) | 单个球员对象 → 姓名、生日、CA、PA |
+| [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
 | [squad.md](squad.md) | 俱乐部 → 所有球队 → 球员名单 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
@@ -26,7 +26,7 @@ mod upstream;
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
 | `human` | 训练经理 → 人类俱乐部 |
-| `players` | 球员对象 → 姓名、生日、CA、PA |
+| `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 俱乐部 → 所有球队 → 球员名单 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 

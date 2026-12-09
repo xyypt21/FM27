@@ -31,8 +31,8 @@ cargo run -p fm27-team-ca -- 24 22 20 18
 运行后会先修改，再把修改后的名单打印到 stdout：
 
 ```text
-name	uid	born	ca	pa
-Alex McCarthy	8601160	1989-12-03	122	140
+name	uid	age	ca	pa
+Alex McCarthy	8601160	36.6	122	140
 ```
 
 改动的球员数输出到 stderr：
@@ -50,11 +50,11 @@ CA 已经达到所在年龄上限的球员会跳过，不会被调低。
 ```text
 训练经理（TRAINING_MANAGER）
   → keeper 列表里的俱乐部
-  → 俱乐部 + club.teams 的球队列表
+  → 俱乐部 + club.teams 的球队列表，加上 club.linked_teams 的关联球队
   → 每支球队
   → 球队 + team.players 的球员指针列表
-  → 每个球员对象：读出生日期、CA、PA
-  → 年龄（一位小数）<= 23.0 的球员：CA + 1，最多到该年龄的 PA 比例上限
+  → 每个球员对象：读出生日期算出年龄（一位小数）、CA、PA
+  → 年龄 <= 23.0 的球员：CA + 1，最多到该年龄的 PA 比例上限
 ```
 
 - 同一名球员出现在多支球队名单里时直接报错；

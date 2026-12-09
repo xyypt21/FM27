@@ -25,15 +25,15 @@ fn run() -> Result<(), String> {
     let changed = boost_human_team_abilities(&session, 1, ages)?;
     eprintln!("updated {changed} players");
 
-    println!("name\tuid\tborn\tca\tpa");
+    println!("name\tuid\tage\tca\tpa");
     for player in human_team_players(&session)? {
-        let born = format!(
-            "{:04}-{:02}-{:02}",
-            player.date_of_birth.year, player.date_of_birth.month, player.date_of_birth.day
-        );
         println!(
             "{}\t{}\t{}\t{}\t{}",
-            player.name, player.uid, born, player.current_ability, player.potential_ability
+            player.name,
+            player.uid,
+            player.age_label(),
+            player.current_ability,
+            player.potential_ability
         );
     }
     Ok(())
