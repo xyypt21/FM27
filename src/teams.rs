@@ -1,13 +1,12 @@
 //! 球队相关读取：人类经理控制的俱乐部下面的球队，以及球队自己的 UID。
 //!
 //! 人类经理控制哪些俱乐部由 [`crate::human::managed_clubs`] 决定；这里再展开每个俱乐部的
-//! 球队。俱乐部是 [`crate::clubs::Club`]，球队是本文件的 [`Team`]，两种对象分开表示。
+//! 球队。俱乐部是 [`crate::human::Club`]，球队是本文件的 [`Team`]，两种对象分开表示。
 
 use fmlibre_core::Session;
 use fmlibre_core::rtti::{class_of, mangled};
 
-use crate::clubs::Club;
-use crate::human::managed_clubs;
+use crate::human::{Club, managed_clubs};
 use crate::upstream::PointerList;
 use crate::{duplicate, read_u32};
 

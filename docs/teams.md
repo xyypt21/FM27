@@ -1,8 +1,8 @@
 # `teams.rs`
 
-球队相关读取：人类经理控制的俱乐部下面的球队，以及球队自己的 UID。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。俱乐部对象和关联俱乐部在 [clubs.md](clubs.md)。
+球队相关读取：人类经理控制的俱乐部下面的球队，以及球队自己的 UID。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。
 
-俱乐部和球队是两种对象：俱乐部是 [clubs.md](clubs.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。球队属于哪个俱乐部由读取它的函数确定，`Team` 本身只保留 UID 和地址。
+俱乐部和球队是两种对象：俱乐部是 [human.md](human.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。球队属于哪个俱乐部由读取它的函数确定，`Team` 本身只保留 UID 和地址。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |

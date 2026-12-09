@@ -7,7 +7,6 @@
 #![cfg(windows)]
 
 mod boost;
-mod clubs;
 mod human;
 mod players;
 mod squad;
@@ -18,8 +17,7 @@ use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use clubs::Club;
-pub use human::managed_clubs;
+pub use human::{Club, managed_clubs};
 pub use players::Player;
 pub use squad::human_team_players;
 pub use teams::{Team, managed_teams};
