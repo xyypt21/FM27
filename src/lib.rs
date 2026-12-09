@@ -17,10 +17,10 @@ use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use human::{GameObject, managed_teams};
+pub use human::{Club, managed_clubs};
 pub use players::Player;
 pub use squad::human_team_players;
-pub use teams::{managed_clubs, managed_team_uids, team_club};
+pub use teams::{Team, managed_team_uids};
 
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。
 pub fn connect() -> Result<Session, String> {

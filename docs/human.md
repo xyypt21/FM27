@@ -1,42 +1,38 @@
 # `human.rs`
 
-读取“人类经理（主控）控制的所有球队”，包括第一队、青年队和二队。只沿游戏自己的指针走，不扫描俱乐部总表。
-
-这个文件只决定“哪些球队归人类经理控制”，不读球员。球队所属俱乐部和球队 UID 的解析在 [teams.md](teams.md)，球员读取在 [squad.md](squad.md)。
+读取“人类经理（主控）控制的所有俱乐部”。一个俱乐部可以有多支球队（第一队、青年队、二队），所以这里只回答“控制哪些俱乐部”，不展开球队，也不读球员。球队在 [teams.md](teams.md)，球员在 [squad.md](squad.md)。全程只沿游戏自己的指针走，不扫描俱乐部总表。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
-| `managed_teams` | `Vec<GameObject>` | 人类经理控制的所有球队 |
-| `keeper_clubs` | `Vec<GameObject>` | 训练经理 keeper 列表直接记录的俱乐部，内部使用 |
+| `managed_clubs` | `Vec<Club>` | 人类经理控制的所有俱乐部 |
+| `keeper_clubs` | `Vec<Club>` | 训练经理 keeper 列表直接记录的俱乐部，内部使用 |
 
-## `GameObject`
+## `Club`
 
 ```rust
-pub struct GameObject {
+pub struct Club {
     pub uid: u32,
     pub address: u64,
 }
 ```
 
-- `uid`：对象在游戏里的 UID。
-- `address`：对象地址，只在当前进程内有效。读球队列表、球员列表时直接用它，省掉按 UID 反查对象的一步。
+- `uid`：俱乐部在游戏里的 UID，来自 `layout.club.uid`。
+- `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查对象的一步。
 
-俱乐部和球队共用一个结构，因为两者都是“有 UID、有地址的游戏对象”。`managed_teams` 返回的是球队；`keeper_clubs` 返回的是俱乐部。UID 的读取位置不同，见 [teams.md](teams.md)。
+俱乐部和球队是两种对象：俱乐部对应 `db::CLUB`，球队对应 `db::TEAM`，由 [teams.md](teams.md) 的 `Team` 表示。俱乐部没有球员列表，球员挂在球队上。
 
-## `managed_teams`
+## `managed_clubs`
 
 ```rust
-pub fn managed_teams(session: &Session) -> Result<Vec<GameObject>, String>
+pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-对训练经理 keeper 列表里的每个俱乐部，收集两类球队：
+先取训练经理 keeper 列表里直接记录的俱乐部，再对每个俱乐部读它运营的关联球队：
 
-- 俱乐部自己的球队列表，包括它的预备队、青年队；
-- 俱乐部运营的关联球队，例如 B 队。
+- keeper 列表直接记录的俱乐部，例如主控俱乐部 `899`；
+- 关联球队（例如 B 队）所属的俱乐部，例如 `876841`。
 
-两类合并后按球队地址去重。关联球队只取列表里明确指向的那几支，不会展开成“关联俱乐部名下的所有球队”。
-
-球队列表和关联球队的读取、校验都在 [teams.md](teams.md) 的 `club_team_objects` 和 `linked_team_objects`。
+两类合并后按俱乐部地址去重。关联球队只取列表里明确指向的那几支，不会展开成“关联俱乐部名下的所有球队”。
 
 流程：
 
@@ -49,17 +45,20 @@ session.layout.familiarity
   → 每个 keeper
   → keeper + familiarity.club
   → 俱乐部对象
-  → 俱乐部自己的球队 + 关联球队
-  → 按球队地址去重
+  → 俱乐部自己的关联球队
+  → 关联球队所属的俱乐部
+  → 按俱乐部地址去重
 ```
+
+关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_team_objects`；这里只取每支关联球队的 `team.club`。
 
 ## `keeper_clubs`
 
 ```rust
-fn keeper_clubs(session: &Session) -> Result<Vec<GameObject>, String>
+fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-只读训练经理 keeper 列表里直接记录的俱乐部，不含关联俱乐部，按俱乐部地址去重。列表为空时报错。
+只读训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部，按俱乐部地址去重。列表为空时报错。
 
 ### 训练经理
 
@@ -116,10 +115,10 @@ UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效�
 
 ## 必要性
 
-上游公开了 `Session::manager_place`、`FamiliarityLayout` 和 `Process::read_u64`，但没有一个公开函数直接返回“人类经理控制的球队”。剩下的这段就是把这些零件连起来：
+上游公开了 `Session::manager_place`、`FamiliarityLayout` 和 `Process::read_u64`，但没有一个公开函数直接返回“人类经理控制的俱乐部”。剩下的这段就是把这些零件连起来：
 
 ```text
-静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → 俱乐部和关联球队
+静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → 关联球队所属的俱乐部
 ```
 
 俱乐部类名校验和关联球队展开是这个项目自己的约束，不是上游 API 的一部分。

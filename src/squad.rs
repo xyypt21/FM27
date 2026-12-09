@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 
-use crate::human::managed_teams;
 use crate::players::{Player, is_virtual_player, read_player};
+use crate::teams::managed_teams;
 use crate::upstream::PointerList;
 
 /// 人类经理控制的所有球队里的所有球员，包括关联球队（例如 B 队）。

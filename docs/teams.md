@@ -1,16 +1,43 @@
 # `teams.rs`
 
-球队相关读取：俱乐部自己的球队、关联球队、球队所属俱乐部，以及球队 UID。哪些球队归人类经理控制由 [human.md](human.md) 的 `managed_teams` 决定；这里只处理球队对象本身。
+球队相关读取：俱乐部自己的球队、关联球队，以及球队自己的 UID 和所属俱乐部。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。
 
-俱乐部和球队都用 [human.md](human.md) 里的 `GameObject` 表示，区别只在 UID 的读取位置：俱乐部读 `layout.club.uid`，球队读本文件的 `TEAM_UID`。
+俱乐部和球队是两种对象：俱乐部是 [human.md](human.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。一支球队属于一个俱乐部，用 `club` 和 `index` 说明归属。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
-| `managed_team_uids` | `Vec<u32>` | 人类经理控制的所有球队 UID |
-| `managed_clubs` | `Vec<GameObject>` | 这些球队所属的俱乐部，去重 |
-| `team_club` | `GameObject` | 一支球队所属的俱乐部 |
-| `club_team_objects` | `Vec<GameObject>` | 一个俱乐部自己的球队，内部使用 |
-| `linked_team_objects` | `Vec<GameObject>` | 俱乐部运营的其他俱乐部的球队，内部使用 |
+| `managed_teams` | `Vec<Team>` | 受控俱乐部下面的所有球队，crate 内使用 |
+| `managed_team_uids` | `Vec<u32>` | 这些球队的 UID |
+| `club_team_objects` | `Vec<Team>` | 一个俱乐部自己的球队，内部使用 |
+| `linked_team_objects` | `Vec<Team>` | 俱乐部运营的其他俱乐部的球队，内部使用 |
+
+## `Team`
+
+```rust
+pub struct Team {
+    pub uid: u32,
+    pub address: u64,
+    pub club: Club,
+    pub index: usize,
+}
+```
+
+- `uid`：球队在游戏里的 UID。上游 `TeamLayout` 没有这个字段，是本项目为 `human-club` 额外读取的。
+- `address`：球队对象地址，只在当前进程内有效。
+- `club`：所属俱乐部。
+- `index`：在所属俱乐部 `teams` 列表里的位置，`0` 是第一队。上游正是用“俱乐部 + 下标”标识一支球队。
+
+球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
+
+## `managed_teams`
+
+```rust
+pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String>
+```
+
+遍历 `managed_clubs` 返回的每个俱乐部，读它自己的 `teams` 列表，再按球队地址去重。
+
+这里不需要再单独读关联球队：关联球队所属的俱乐部已经包含在 `managed_clubs` 里，它的 `teams` 列表本来就有那支球队。
 
 ## `managed_team_uids`
 
@@ -18,33 +45,15 @@
 pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String>
 ```
 
-直接取 `managed_teams` 返回的球队 UID。
-
-球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
-
-## `managed_clubs`
-
-```rust
-pub fn managed_clubs(session: &Session) -> Result<Vec<GameObject>, String>
-```
-
-对 `managed_teams` 返回的每支球队调用 `team_club`，再按俱乐部地址去重。两支球队属于同一个俱乐部时只返回一次。
-
-## `team_club`
-
-```rust
-pub fn team_club(session: &Session, team: &GameObject) -> Result<GameObject, String>
-```
-
-读 `team.address + layout.team.club` 处的俱乐部指针，再用 [human.md](human.md) 的 `read_club` 校验类名并读出俱乐部 UID。
+直接取 `managed_teams` 返回的球队 UID。`fm27-human-club` 只需要这个函数。
 
 ## `club_team_objects`
 
 ```rust
-pub(crate) fn club_team_objects(session: &Session, club: &GameObject) -> Result<Vec<GameObject>, String>
+pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String>
 ```
 
-读俱乐部对象自己的球队列表，并给每支球队读出 `TEAM_UID`，返回球队对象。
+读俱乐部对象自己的球队列表，并给每支球队读出 `TEAM_UID` 和它在列表里的下标，返回球队对象。
 
 ```rust
 let list = PointerList::read(process, club.address + c.teams)
@@ -57,9 +66,9 @@ let list = PointerList::read(process, club.address + c.teams)
 然后逐支校验并读取：
 
 ```rust
-for team in list.elements(process)? {
+for (index, team) in list.elements(process)?.into_iter().enumerate() {
     if read_u64(process, team + t.club)? != club.address { ... }
-    teams.push(read_team(session, team)?);
+    teams.push(read_team(session, team, club.clone(), index)?);
 }
 ```
 
@@ -68,7 +77,7 @@ for team in list.elements(process)? {
 ## `linked_team_objects`
 
 ```rust
-pub(crate) fn linked_team_objects(session: &Session, club: &GameObject) -> Result<Vec<GameObject>, String>
+pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String>
 ```
 
 读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
@@ -84,6 +93,14 @@ team + team.club 是另一个俱乐部
 
 ## 必要性
 
-这一层把“球队”从“控制范围”里独立出来：`human.rs` 只回答“控制哪些球队”，本文件提供球队自身的属性和关系，`squad.rs` 再按球队读球员。`fm27-human-club` 只需要 `managed_team_uids`。
+这一层把“控制哪些俱乐部”和“俱乐部有哪些球队”分开：
+
+```text
+managed_clubs       人类经理控制的俱乐部
+club_team_objects   俱乐部自己的球队列表
+managed_teams       展开后的全部球队
+```
+
+`human.rs` 只回答“控制哪些俱乐部”，本文件提供球队自身的属性和归属，`squad.rs` 再按球队读球员。`fm27-human-club` 只需要 `managed_team_uids`。
 
 球队 UID 的 `+0x0C` 不在上游 `TeamLayout` 里，是当前 build 实机确认的偏移；换 build 时和 `human.rs` 的 `CLUB_CLASS` 一起核对。

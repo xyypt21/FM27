@@ -2,7 +2,7 @@
 
 从人类经理控制的球队出发，读出这些球队的球员。CA 的年龄规则和写回在 [boost.md](boost.md)。
 
-球队范围由 [human.md](human.md) 的 `managed_teams` 提供；这里只负责“球队 → 球队名单 → 球员”。球员字段和公开类型 `Player` 由 [players.md](players.md) 定义。
+球队范围由 [teams.md](teams.md) 的 `managed_teams` 提供；这里只负责“球队 → 球队名单 → 球员”。球员字段和公开类型 `Player` 由 [players.md](players.md) 定义。
 
 ## `human_team_players`
 
@@ -21,7 +21,7 @@ managed_teams(session)
 
 ### 所有球队
 
-直接遍历 `managed_teams`，不再关心俱乐部层级。控制范围已经由 `human.rs` 算好，包含俱乐部自己的球队和明确关联的 B 队等。
+直接遍历 `managed_teams`，不再关心俱乐部层级。俱乐部已经由 `human.rs` 选出，`teams.rs` 把它们展开成第一队、青年队和关联球队。
 
 ### 不重复
 
