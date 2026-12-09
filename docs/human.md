@@ -5,7 +5,7 @@
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `managed_clubs` | `Vec<Club>` | 人类经理控制的所有俱乐部 |
-| `keeper_clubs` | `Vec<Club>` | 训练经理 keeper 列表直接记录的俱乐部，内部使用 |
+| `keeper_clubs` | `Vec<Club>` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部，内部使用 |
 
 ## `Club`
 
@@ -25,9 +25,9 @@ pub struct Club {
 pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-先取训练经理 keeper 列表里直接记录的俱乐部，再对每个俱乐部读它运营的关联球队：
+先取训练经理 keeper 列表里第一个 keeper 记录的俱乐部，再对这个俱乐部读它运营的关联球队：
 
-- keeper 列表直接记录的俱乐部，例如主控俱乐部 `899`；
+- 第一个 keeper 记录的俱乐部，例如主控俱乐部 `899`；
 - 关联球队（例如 B 队）所属的俱乐部，例如 `876841`。
 
 两类合并；同一个俱乐部出现两次时报错，不静默去重。关联球队只取列表里明确指向的那几支，不会展开成“关联俱乐部名下的所有球队”。
@@ -39,8 +39,8 @@ session.layout.familiarity
   → session.manager_place(Manager::Training)
   → plugin.base + place.rva
   → 训练经理对象
-  → 训练经理 + familiarity.managers 的 begin / end
-  → 每个 keeper
+  → 训练经理 + familiarity.managers 的 begin
+  → 第一个 keeper
   → keeper + familiarity.club
   → 俱乐部对象
   → 俱乐部自己的关联球队
@@ -56,7 +56,7 @@ session.layout.familiarity
 fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-只读训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部；同一个俱乐部出现两次时报错。列表为空时报错。
+只读训练经理 keeper 列表里第一个 keeper 记录的俱乐部，不含关联球队所属的俱乐部。
 
 ### 训练经理
 
@@ -69,25 +69,21 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String>
 
 训练经理本来就是游戏为人类经理保存记录的地方，所以从它出发比“遍历俱乐部再猜哪个是主控”更直接，也更快。
 
-### 读取列表
+### 读取第一个 keeper
 
 ```rust
 let manager = read(session.plugin.base + place.rva)?;
 let begin = read(manager + familiarity.managers)?;
-let end = read(manager + familiarity.managers + 8)?;
-for at in (begin..end).step_by(8) {
-    let keeper = read(at)?;
-    let address = read(keeper + familiarity.club)?;
-    // ...
-}
+let keeper = read(begin)?;
+let address = read(keeper + familiarity.club)?;
 ```
 
-keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。不再单独检查 `end` 的边界：每个 keeper 指向的俱乐部都会经过 `db::CLUB` 类名校验，读不到或类名不对都会报错；列表为空也会报错。
+keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。正常存档只有一个 human manager，所以只读 `begin` 处的第一个 keeper，不再读 `end`，也不遍历列表。俱乐部能不能读出来由后面的 `db::CLUB` 类名校验判断。
 
 ### keeper 读取失败也整体失败
 
 ```rust
-let keeper = read(at)?;
+let keeper = read(begin)?;
 let address = read(keeper + familiarity.club)?;
 ```
 
@@ -116,7 +112,7 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 上游公开了 `Session::manager_place`、`FamiliarityLayout` 和 `Process::read_u64`，但没有一个公开函数直接返回“人类经理控制的俱乐部”。剩下的这段就是把这些零件连起来：
 
 ```text
-静态指针 → 训练经理 → keeper 列表 → keeper 的俱乐部 → 关联球队所属的俱乐部
+静态指针 → 训练经理 → keeper 列表的 begin → 第一个 keeper 的俱乐部 → 关联球队所属的俱乐部
 ```
 
 俱乐部类名校验和关联球队展开是这个项目自己的约束，不是上游 API 的一部分。

@@ -24,8 +24,8 @@ pub struct Club {
 
 /// 人类经理控制的所有俱乐部，按发现顺序返回；同一个俱乐部出现两次时报错。
 ///
-/// 范围是训练经理 keeper 列表里直接记录的俱乐部，加上这些俱乐部运营的关联球队（例如 B 队）
-/// 所属的俱乐部。俱乐部自己的球队由 [`crate::teams::managed_teams`] 展开。
+/// 范围是训练经理 keeper 列表里第一个 keeper 记录的俱乐部，加上这个俱乐部运营的关联球队
+/// （例如 B 队）所属的俱乐部。俱乐部自己的球队由 [`crate::teams::managed_teams`] 展开。
 pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let mut clubs = keeper_clubs(session)?;
     for club in clubs.clone() {
@@ -37,7 +37,7 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
     Ok(clubs)
 }
 
-/// 只读取训练经理 keeper 列表里直接记录的俱乐部，不含关联球队所属的俱乐部。
+/// 只读训练经理 keeper 列表里的第一个俱乐部，不含关联球队所属的俱乐部。
 fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let familiarity = session
         .layout
@@ -51,23 +51,12 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
 
     let manager = read_u64(process, session.plugin.base + place.rva)?;
     let begin = read_u64(process, manager + familiarity.managers)?;
-    let end = read_u64(process, manager + familiarity.managers + 8)?;
 
+    let keeper = read_u64(process, begin)?;
+    let address = read_u64(process, keeper + familiarity.club)?;
     let club_class = mangled(CLUB_CLASS);
-    let mut clubs: Vec<Club> = Vec::new();
-    for at in (begin..end).step_by(8) {
-        let keeper = read_u64(process, at)?;
-        let address = read_u64(process, keeper + familiarity.club)?;
-        if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
-            return Err(format!("the club at {address:#x} is not a club"));
-        }
-        let club = Club { address };
-        ensure_unique(&clubs, &club, "club", None)?;
-        clubs.push(club);
+    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
+        return Err(format!("the club at {address:#x} is not a club"));
     }
-
-    if clubs.is_empty() {
-        return Err("the training manager's keeper list is empty".to_owned());
-    }
-    Ok(clubs)
+    Ok(vec![Club { address }])
 }
