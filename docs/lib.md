@@ -128,16 +128,6 @@ could not read 0x<地址>: <上游错误>
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。
 
-## 类名校验
-
-```rust
-pub(crate) fn check_class(session: &Session, address: u64, class_name: &str) -> Result<(), String>
-```
-
-读对象开头的 RTTI 类名，和 `class_name` 比较；读不出或不对都返回 `the object at 0x... is not <class_name>`。`human` 用它检查 `db::CLUB`，`teams` 用它检查 `db::TEAM`，类名常量仍留在各自模块，和 layout 一样绑定当前 build。
-
-`players` 不适用：它要同时比较球员、球员兼教练和虚拟球员三个类名，逻辑不止一次相等判断，仍直接使用 `class_of`。
-
 ## 取值范围校验
 
 CA、PA、`delta` 和读球员时的年龄范围检查放在这里，由 `players` 和 `boost` 共用：

@@ -27,13 +27,16 @@ pub struct Team {
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
-在 `team_addresses` 读出球队地址后，用 `lib::check_class` 确认每个对象是 `db::TEAM`：
+在 `team_addresses` 读出球队地址后，按 RTTI 类名确认每个对象是 `db::TEAM`：
 
 ```rust
-check_class(session, team, TEAM_CLASS)?;
+let team_class = mangled(TEAM_CLASS);
+if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
+    return Err(format!("the team at {team:#x} is not a team"));
+}
 ```
 
-类名读不出或不对都返回错误，和 `human.rs` 检查 `db::CLUB` 共用 `lib::check_class`。这个名称和 layout 一样绑定 build，版本变化时要一起核对。
+类名读不出或不对都返回错误，和 `human.rs` 检查 `db::CLUB` 的方式一致。这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
 ## `team_addresses`
 

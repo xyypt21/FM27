@@ -4,10 +4,11 @@
 //! “控制哪些俱乐部”；球队和球队 UID 的读取在 [`crate::teams`]，球员读取在 `squad`。
 //! 全程只沿游戏自己的指针走，不扫描俱乐部总表。
 
+use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
 use crate::teams::team_addresses;
-use crate::{check_class, duplicate, read_u64};
+use crate::{duplicate, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
@@ -51,7 +52,10 @@ fn keeper_club(session: &Session) -> Result<Club, String> {
 
     let keeper = read_u64(process, begin)?;
     let address = read_u64(process, keeper + familiarity.club)?;
-    check_class(session, address, CLUB_CLASS)?;
+    let club_class = mangled(CLUB_CLASS);
+    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
+        return Err(format!("the club at {address:#x} is not a club"));
+    }
     Ok(Club { address })
 }
 
@@ -70,7 +74,11 @@ fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
         };
-        check_class(session, owner_address, CLUB_CLASS)?;
+        let club_class = mangled(CLUB_CLASS);
+        if class_of(process, &session.plugin, owner_address).as_deref() != Some(club_class.as_str())
+        {
+            return Err(format!("the club at {owner_address:#x} is not a club"));
+        }
         clubs.push(Club {
             address: owner_address,
         });

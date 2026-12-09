@@ -4,10 +4,11 @@
 //! 球队。俱乐部是 [`crate::human::Club`]，球队是本文件的 [`Team`]，两种对象分开表示。
 
 use fmlibre_core::Session;
+use fmlibre_core::rtti::{class_of, mangled};
 
 use crate::human::{Club, managed_clubs};
 use crate::upstream::PointerList;
-use crate::{check_class, duplicate, read_u32};
+use crate::{duplicate, read_u32};
 
 /// 球队对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const TEAM_CLASS: &str = "db::TEAM";
@@ -63,8 +64,11 @@ pub(crate) fn team_addresses(
         })?
         .elements(process)
         .map_err(|error| error.to_string())?;
+    let team_class = mangled(TEAM_CLASS);
     for &team in &teams {
-        check_class(session, team, TEAM_CLASS)?;
+        if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
+            return Err(format!("the team at {team:#x} is not a team"));
+        }
     }
     Ok(teams)
 }
