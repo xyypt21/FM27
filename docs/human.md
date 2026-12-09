@@ -14,27 +14,15 @@ pub struct Club {
 - `uid`：俱乐部在游戏里的 UID。
 - `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查俱乐部的一步。
 
-## `Team`
-
-```rust
-pub struct Team {
-    pub uid: u32,
-    pub club_uid: u32,
-}
-```
-
-- `uid`：球队自己的 UID，当前 build 位于球队对象 `+0x0C`；第一队和二队通常与俱乐部 UID 相同，青年队可以有独立 UID。
-- `club_uid`：所属俱乐部的 UID。
-
 ## `human_teams`
 
 ```rust
-pub fn human_teams(session: &Session) -> Result<Vec<Team>, String>
+pub fn human_teams(session: &Session) -> Result<Vec<u32>, String>
 ```
 
-遍历 `human_clubs` 返回的每个俱乐部，再用 `club_teams` 读它自己的全部球队，包括青年队。关联俱乐部已经在 `human_clubs` 里补齐，所以二队也只出现一次。
+遍历 `human_clubs` 返回的每个俱乐部，再用 `club_teams` 读它自己的全部球队，包括青年队，只返回每支球队自己的 UID。关联俱乐部已经在 `human_clubs` 里补齐，所以二队也只出现一次。
 
-球队 UID 也不在上游 `TeamLayout` 里。当前 build 在球队对象 `+0x0C` 处放置了 `u32` UID，`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。
+球队 UID 当前 build 位于球队对象 `+0x0C`；第一队和二队通常与俱乐部 UID 相同，青年队可以有独立 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
 ## `human_clubs`
 

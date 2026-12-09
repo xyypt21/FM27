@@ -40,7 +40,7 @@ human_clubs ──► Club
    ├─ club_teams ──► PointerList
    └─ linked_teams ──► club_teams
    │
-   ├─ human_teams ──► Team + club_teams
+   ├─ human_teams ──► club_teams，返回球队 UID
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player
@@ -53,7 +53,7 @@ human_team_objects ──► PointerList
 
 ```rust
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use human::{Club, Team, human_clubs, human_teams};
+pub use human::{Club, human_clubs, human_teams};
 pub use players::Player;
 pub use squad::human_team_players;
 ```

@@ -21,13 +21,6 @@ pub struct Club {
     pub address: u64,
 }
 
-/// 人类经理控制的一支球队；`uid` 是球队自己的 UID，俱乐部 UID 在 `club_uid`。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Team {
-    pub uid: u32,
-    pub club_uid: u32,
-}
-
 /// 按对象地址读取俱乐部：先确认类名，再读 UID。
 fn read_club(session: &Session, address: u64) -> Result<Club, String> {
     let process = &session.process;
@@ -58,16 +51,12 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
     Ok(clubs)
 }
 
-/// 人类经理控制的所有球队，包括青年队和二队；每支球队都有自己的 UID。
-pub fn human_teams(session: &Session) -> Result<Vec<Team>, String> {
+/// 人类经理控制的所有球队 UID，包括青年队和二队；每支球队都有自己的 UID。
+pub fn human_teams(session: &Session) -> Result<Vec<u32>, String> {
     let mut teams = Vec::new();
     for club in human_clubs(session)? {
         for address in club_teams(session, &club)? {
-            let uid = read_u32(&session.process, address + TEAM_UID)?;
-            teams.push(Team {
-                uid,
-                club_uid: club.uid,
-            });
+            teams.push(read_u32(&session.process, address + TEAM_UID)?);
         }
     }
     if teams.is_empty() {

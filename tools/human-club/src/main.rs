@@ -8,13 +8,13 @@
 
 use std::process::ExitCode;
 
-use fm27_read::{Team, connect, human_teams};
+use fm27_read::{connect, human_teams};
 
 fn main() -> ExitCode {
     match run() {
         Ok(teams) => {
-            for team in teams {
-                println!("{}", team.uid);
+            for uid in teams {
+                println!("{uid}");
             }
             ExitCode::SUCCESS
         }
@@ -25,6 +25,6 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<Vec<Team>, String> {
+fn run() -> Result<Vec<u32>, String> {
     human_teams(&connect()?)
 }
