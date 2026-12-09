@@ -81,10 +81,23 @@ fn observe() -> Result<Observation, String> {
     })
 }
 
-/// 以读写方式打开游戏，并按月份差增加 CA。
-fn boost(delta: u16, ages: AbilityAges) -> Result<usize, String> {
+/// 以读写方式打开游戏，并在确认状态没变后按月份差增加 CA。
+///
+/// `observe` 和这里打开读写会话之间可能发生了读档；重新读一次日期和存档计数，
+/// 和 `expected` 不一致时返回 `None`，由调用方重置基线并跳过这次写入。
+fn boost(expected: Observation, delta: u16, ages: AbilityAges) -> Result<Option<usize>, String> {
     let session = connect_writable()?;
-    boost_human_team_abilities(&session, delta, ages)
+    let date = session
+        .game_date()
+        .ok_or("the in-game date was not found")?;
+    let current = Observation {
+        month: Month::of(date.year, date.month),
+        loads: session.loads(),
+    };
+    if current != expected {
+        return Ok(None);
+    }
+    boost_human_team_abilities(&session, delta, ages).map(Some)
 }
 
 pub(crate) fn watch(config: Config) -> Result<(), String> {
@@ -92,34 +105,49 @@ pub(crate) fn watch(config: Config) -> Result<(), String> {
 
     loop {
         match observe() {
-            Ok(now) => match baseline {
-                None => {
-                    println!("watching from {}", now.month.label());
-                    baseline = Some(now);
-                }
-                Some(previous) => match step(&previous, &now) {
-                    Ok(Step::SaveLoaded) => {
-                        println!("save loaded; baseline reset to {}", now.month.label());
-                        baseline = Some(now);
-                    }
-                    Ok(Step::SameMonth) => {}
-                    Ok(Step::Boost) => match boost(config.delta, config.ages) {
-                        Ok(changed) => {
-                            println!(
-                                "{}: month advanced; added up to {} CA to {changed} players",
-                                now.month.label(),
-                                config.delta
-                            );
-                            baseline = Some(now);
-                        }
-                        Err(error) => eprintln!("{}: {error}", now.month.label()),
-                    },
-                    Err(error) => return Err(error),
-                },
-            },
+            Ok(now) => baseline = tick(baseline, now, &config)?,
             Err(error) => eprintln!("{error}"),
         }
         sleep(POLL_INTERVAL);
+    }
+}
+
+/// 处理一次观察结果，返回下一次比较用的基线。
+///
+/// 加 CA 失败时直接返回错误并退出，避免下一轮重试时把已经加过的球员再加一次。
+fn tick(
+    baseline: Option<Observation>,
+    now: Observation,
+    config: &Config,
+) -> Result<Option<Observation>, String> {
+    let Some(previous) = baseline else {
+        println!("watching from {}", now.month.label());
+        return Ok(Some(now));
+    };
+
+    match step(&previous, &now)? {
+        Step::SameMonth => Ok(Some(now)),
+        Step::SaveLoaded => {
+            println!("save loaded; baseline reset to {}", now.month.label());
+            Ok(Some(now))
+        }
+        Step::Boost => match boost(now, config.delta, config.ages)? {
+            Some(changed) => {
+                println!(
+                    "{}: month advanced; added up to {} CA to {changed} players",
+                    now.month.label(),
+                    config.delta
+                );
+                Ok(Some(now))
+            }
+            None => {
+                println!(
+                    "{}: game state changed before boosting; baseline reset",
+                    now.month.label()
+                );
+                Ok(None)
+            }
+        },
     }
 }
 

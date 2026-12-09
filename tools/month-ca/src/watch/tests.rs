@@ -21,6 +21,20 @@ fn advances_by_one_month() {
 }
 
 #[test]
+fn advances_across_the_year_boundary() {
+    let previous = observation(2026, 12, Some(3));
+    let current = observation(2027, 1, Some(3));
+    assert_eq!(step(&previous, &current), Ok(Step::Boost));
+}
+
+#[test]
+fn an_unreadable_save_counter_does_not_block_a_month() {
+    let previous = observation(2026, 7, None);
+    let current = observation(2026, 8, None);
+    assert_eq!(step(&previous, &current), Ok(Step::Boost));
+}
+
+#[test]
 fn a_save_load_resets_before_the_month_comparison() {
     let previous = observation(2026, 7, Some(3));
     let current = observation(2026, 9, Some(4));
