@@ -16,7 +16,7 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 managed_teams(session)
   → 每支球队
   → human_team_objects   收集对象并检查重复
-  → read_player          逐个读字段
+  → read_player          逐个读字段（灰人返回 None，跳过）
 ```
 
 ### 所有球队
@@ -57,8 +57,8 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 
 1. 遍历 `managed_teams` 返回的每支球队；
 2. 直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
-3. 按对象地址检查重复，第二次出现即报错；`players::player_kind` 识别出的灰人没有真实能力字段，跳过；
-4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
+3. 按对象地址检查重复，第二次出现即报错；
+4. 返回全部对象；`human_team_players` 用 `read_player` 读取字段，灰人返回 `None` 时跳过。
 
 `boost.rs` 也通过它拿到要写回的球员对象。
 

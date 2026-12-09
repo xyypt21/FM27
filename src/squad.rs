@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use fmlibre_core::Session;
 
-use crate::players::{Player, player_kind, read_player};
+use crate::players::{Player, read_player};
 use crate::teams::managed_teams;
 use crate::upstream::PointerList;
 
@@ -14,7 +14,9 @@ use crate::upstream::PointerList;
 pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
     for object in human_team_objects(session)? {
-        roster.push(read_player(session, object)?);
+        if let Some(player) = read_player(session, object)? {
+            roster.push(player);
+        }
     }
     if roster.is_empty() {
         return Err("the human manager's teams have no readable players".to_owned());
@@ -39,9 +41,6 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> 
             .elements(&session.process)
             .map_err(|error| error.to_string())?
         {
-            if player_kind(session, object)?.is_virtual() {
-                continue;
-            }
             if !seen.insert(object) {
                 return Err(format!(
                     "player object {object:#x} appears in more than one team (again in team {:#x})",

@@ -45,20 +45,13 @@ pub(crate) enum PlayerKind {
 }
 
 impl PlayerKind {
-    /// 人员区块偏移；虚拟球员没有可读字段，返回错误。
-    fn shift(self, object: u64) -> Result<u64, String> {
+    /// 人员区块偏移；虚拟球员没有可读字段，返回 `None`。
+    fn shift(self) -> Option<u64> {
         match self {
-            Self::Actual => Ok(0),
-            Self::Coach => Ok(0xF8),
-            Self::Virtual => Err(format!(
-                "player object {object:#x}: virtual players have no ability fields"
-            )),
+            Self::Actual => Some(0),
+            Self::Coach => Some(0xF8),
+            Self::Virtual => None,
         }
-    }
-
-    /// 是否是虚拟球员（灰人）。
-    pub(crate) fn is_virtual(self) -> bool {
-        matches!(self, Self::Virtual)
     }
 }
 
@@ -82,10 +75,12 @@ pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, 
 
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
-/// 类名不是这两种球员、或任一字段读不出时返回错误。
-pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, String> {
+/// 灰人没有真实能力字段，直接返回 `None`；其他类名不对或字段读不出时返回错误。
+pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
-    let shift = player_kind(session, object)?.shift(object)?;
+    let Some(shift) = player_kind(session, object)?.shift() else {
+        return Ok(None);
+    };
     let at = |offset: u64| object + p.at(offset, shift);
     let uid = read_u32(process, at(p.uid))?;
     let first_name = read_name_entry(process, read_u64(process, at(p.first_name))?)
@@ -108,13 +103,13 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
         potential_ability,
     )
     .map_err(|error| format!("player {uid}: {error}"))?;
-    Ok(Player {
+    Ok(Some(Player {
         name: format!("{first_name} {last_name}"),
         uid,
         age,
         current_ability,
         potential_ability,
-    })
+    }))
 }
 
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
@@ -165,7 +160,11 @@ pub(crate) fn write_current_ability(
     ability: u16,
 ) -> Result<(), String> {
     let p = &session.layout.player;
-    let shift = player_kind(session, object)?.shift(object)?;
+    let Some(shift) = player_kind(session, object)?.shift() else {
+        return Err(format!(
+            "player object {object:#x}: virtual players have no ability fields"
+        ));
+    };
     write_u16(
         &session.process,
         object + p.at(p.current_ability, shift),

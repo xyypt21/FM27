@@ -23,10 +23,10 @@ pub struct Player {
 ## `read_player`
 
 ```rust
-pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, String>
+pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String>
 ```
 
-类名不对、类名读不出、任一字段读不出，都返回 `Err`。`read_u16` / `read_u32` / `read_u64` 已经带地址信息，直接 `?` 向上传，不再为每个字段包一层错误文本。
+类名不对、类名读不出、任一字段读不出，都返回 `Err`。灰人返回 `Ok(None)`，由调用方跳过。`read_u16` / `read_u32` / `read_u64` 已经带地址信息，直接 `?` 向上传，不再为每个字段包一层错误文本。
 
 ### 按类名归类
 
@@ -53,10 +53,12 @@ pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, 
 `read_player` 和 `write_current_ability` 都先调用它：
 
 ```rust
-let shift = player_kind(session, object)?.shift(object)?;
+let Some(shift) = player_kind(session, object)?.shift() else {
+    return Ok(None);
+};
 ```
 
-`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回错误，所以虚拟球员不能走字段读取。
+`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回 `None`。`read_player` 遇到 `None` 直接返回 `Ok(None)`，所以灰人不会读字段；`write_current_ability` 不应收到灰人，收到时返回错误。
 
 类名读不出、或其他类，`player_kind` 返回 `Err`，错误文本带上对象地址和实际类名。名单里出现非球员对象说明名单和读取逻辑不匹配，应当让工具报错，而不是悄悄少人。
 
@@ -64,15 +66,15 @@ let shift = player_kind(session, object)?.shift(object)?;
 
 ### 虚拟球员
 
-关联球队名单里可能出现 `db::VIRTUAL_PLAYER`（灰人）。`player_kind` 把它归为 `PlayerKind::Virtual`，`squad` 用 `is_virtual` 在读取字段前跳过：
+关联球队名单里可能出现 `db::VIRTUAL_PLAYER`（灰人）。`player_kind` 把它归为 `PlayerKind::Virtual`，`PlayerKind::shift` 返回 `None`，`read_player` 直接返回 `Ok(None)`：
 
 ```rust
-if player_kind(session, object)?.is_virtual() {
-    continue;
-}
+let Some(shift) = player_kind(session, object)?.shift() else {
+    return Ok(None);
+};
 ```
 
-类名检测集中在 `players.rs`，`squad` 不需要知道具体类名；`read_player` 仍然对真正的未知类报错。
+跳过逻辑集中在 `players.rs`，`squad` 和 `boost` 只需要处理 `read_player` 返回的 `Option`。`read_player` 仍然对真正的未知类报错。
 
 ### `at`
 
@@ -166,7 +168,11 @@ pub(crate) fn write_current_ability(
 ```
 
 ```rust
-let shift = player_kind(session, object)?.shift(object)?;
+let Some(shift) = player_kind(session, object)?.shift() else {
+    return Err(format!(
+        "player object {object:#x}: virtual players have no ability fields"
+    ));
+};
 write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
 ```
 

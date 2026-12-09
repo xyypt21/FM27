@@ -78,7 +78,9 @@ pub fn boost_human_team_abilities(
 
     let mut changed = 0;
     for object in human_team_objects(session)? {
-        let player = read_player(session, object)?;
+        let Some(player) = read_player(session, object)? else {
+            continue;
+        };
         let Some(ceiling) = ages.ceiling(player.age, player.potential_ability) else {
             continue;
         };
