@@ -9,6 +9,14 @@ use crate::{read_u32, read_u64};
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
 
+/// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；第一队和
+/// 二队通常与俱乐部 UID 相同，青年队可以有独立 UID。
+const TEAM_UID: u64 = 0x0C;
+
+/// 球队名称的 FM string 指针。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的
+/// 偏移；第一队这里是空指针，仍然使用俱乐部名。读不出时回退到俱乐部简称加球队类型。
+const TEAM_NAME: u64 = 0x18;
+
 /// 人类经理执教的俱乐部：UID、名字和对象地址。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Club {
@@ -71,28 +79,27 @@ pub fn human_clubs(session: &Session) -> Result<Vec<Club>, String> {
 
 /// 人类经理控制的所有球队，包括青年队和二队；每支球队都有自己的 UID。
 pub fn human_teams(session: &Session) -> Result<Vec<Team>, String> {
-    let team_id = session
-        .layout
-        .tactics
-        .as_ref()
-        .map(|tactics| tactics.team_id)
-        .ok_or("this build does not place team ids")?;
     let mut teams = Vec::new();
     for club in human_clubs(session)? {
         for address in club_teams(session, &club)? {
             let t = &session.layout.team;
             let kind = read_u8(&session.process, address + t.kind)?;
             let age_limit = read_u8(&session.process, address + t.age_limit)?;
-            let uid = read_u32(&session.process, address + team_id)?;
+            let uid = read_u32(&session.process, address + TEAM_UID)?;
             let name = if kind == 0 {
                 club.name.clone()
             } else {
-                let base = club.short_name.as_deref().unwrap_or(&club.name);
-                if age_limit < 100 {
-                    format!("{base} U{age_limit}")
-                } else {
-                    format!("{base} kind {kind}")
-                }
+                read_u64(&session.process, address + TEAM_NAME)
+                    .ok()
+                    .and_then(|ptr| read_fm_string(&session.process, ptr))
+                    .unwrap_or_else(|| {
+                        let base = club.short_name.as_deref().unwrap_or(&club.name);
+                        if age_limit < 100 {
+                            format!("{base} U{age_limit}")
+                        } else {
+                            format!("{base} kind {kind}")
+                        }
+                    })
             };
             teams.push(Team {
                 uid,

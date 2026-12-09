@@ -28,9 +28,9 @@ pub struct Team {
 }
 ```
 
-- `uid`：球队自己的 UID，位于球队对象 `layout.tactics.team_id` 处；同一俱乐部的第一队、U19、二队各有不同的 UID。
+- `uid`：球队自己的 UID，当前 build 位于球队对象 `+0x0C`；第一队和二队通常与俱乐部 UID 相同，青年队可以有独立 UID。
 - `club_uid`：所属俱乐部的 UID。
-- `name`：显示名；第一队用俱乐部全名，其他球队用俱乐部简称加年龄档，例如 `纽伦堡一队 U19`。
+- `name`：显示名；第一队用俱乐部全名，其他球队优先读球队对象里的完整名称，例如 `纽伦堡第一足球俱乐部19岁以下`。
 
 ## `human_teams`
 
@@ -40,7 +40,9 @@ pub fn human_teams(session: &Session) -> Result<Vec<Team>, String>
 
 遍历 `human_clubs` 返回的每个俱乐部，再用 `club_teams` 读它自己的全部球队，包括青年队。关联俱乐部已经在 `human_clubs` 里补齐，所以二队也只出现一次。
 
-球队 UID 从 `layout.tactics.team_id` 读取。这个 layout 没放置时直接报错，因为工具需要稳定的独立 UID，不能退回俱乐部 UID。
+球队 UID 也不在上游 `TeamLayout` 里。当前 build 在球队对象 `+0x0C` 处放置了 `u32` UID，`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。
+
+球队名称同理，当前 build 在球队对象 `+0x18` 处放置了 FM string 指针，第一队为空，青年队和二队则是游戏里的完整名称，例如 `纽伦堡第一足球俱乐部19岁以下`。读不出时回退到俱乐部简称加年龄档，例如 `纽伦堡一队 U19`。
 
 ## `human_clubs`
 
