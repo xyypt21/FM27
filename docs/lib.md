@@ -138,14 +138,14 @@ pub(crate) const AGE_MAX: u16 = 100;
 
 pub(crate) fn check_ability(value: u16) -> Result<(), String>
 pub(crate) fn check_age(age: u16) -> Result<u16, String>
-pub(crate) fn check_player(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String>
+pub(crate) fn check_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String>
 ```
 
 - `check_ability`：范围 `1..=200`，用于 CA、PA 和单次 `delta`；
 - `check_age`：`age` 是十分之一年，检查 `1.0..=100.0`，通过后返回 `u16`；
-- `check_player`：一次检查读出的年龄、CA 和 PA，并要求 CA 不高于 PA，通过后返回十分之一年的年龄。
+- `check_abilities`：检查 CA 和 PA，并要求 CA 不高于 PA。
 
-`players::read_player` 用它检查读出的年龄、CA、PA；`boost::validate_boost` 用 `check_ability` 和 `check_age` 检查 `delta`，并把四个整年年龄乘 10 后交给 `check_age`。两个模块共用同一套范围判断，错误信息只说明哪个值超出范围，不再带字段名。
+`players::read_player` 用 `check_age`（在 `age_in_tenths` 里）检查年龄、用 `check_abilities` 检查 CA/PA；`boost::validate_boost` 用 `check_ability` 和 `check_age` 检查 `delta`，并把四个整年年龄乘 10 后交给 `check_age`。两个模块共用同一套范围判断，错误信息只说明哪个值超出范围，不再带字段名。
 
 ## 重复检测
 

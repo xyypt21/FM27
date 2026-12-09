@@ -10,7 +10,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 
-use crate::{check_player, read_u16, read_u32, read_u64, write_u16};
+use crate::{check_abilities, check_age, read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -97,12 +97,10 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         .ok_or("the in-game date was not found")?;
     let current_ability = read_u16(process, at(p.current_ability))?;
     let potential_ability = read_u16(process, at(p.potential_ability))?;
-    let age = check_player(
-        age_in_tenths(date_of_birth, today),
-        current_ability,
-        potential_ability,
-    )
-    .map_err(|error| format!("player {uid}: {error}"))?;
+    let age =
+        age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
+    check_abilities(current_ability, potential_ability)
+        .map_err(|error| format!("player {uid}: {error}"))?;
     Ok(Some(Player {
         name: format!("{first_name} {last_name}"),
         uid,
@@ -115,8 +113,8 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
-/// 返回值可能为负（出生日期晚于游戏日期），取值范围由 [`check_player`] 检查。
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
+/// 出生日期晚于游戏日期时算出的负数会交给 [`check_age`] 拒绝。
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
     let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
     let years = i32::from(today.year) - i32::from(date_of_birth.year) - i32::from(!birthday_passed);
     let birthday = FmDate {
@@ -134,7 +132,8 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
     );
     let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + year_days } else { days };
-    years * 10 + elapsed * 10 / year_days
+    let tenths = years * 10 + elapsed * 10 / year_days;
+    check_age(u16::try_from(tenths).unwrap_or(0))
 }
 
 /// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，
