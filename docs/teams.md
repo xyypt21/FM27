@@ -70,7 +70,10 @@ let list = PointerList::read(process, club.address + c.teams)
 ```rust
 for team in list.elements(process)?.into_iter() {
     if read_u64(process, team + t.club)? != club.address { ... }
-    teams.push(read_team(session, team)?);
+    teams.push(Team {
+        uid: read_u32(process, team + TEAM_UID)?,
+        address: team,
+    });
 }
 ```
 

@@ -44,12 +44,6 @@ pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     Ok(teams)
 }
 
-/// 按对象地址读取一支球队：读 `TEAM_UID`。
-fn read_team(session: &Session, address: u64) -> Result<Team, String> {
-    let uid = read_u32(&session.process, address + TEAM_UID)?;
-    Ok(Team { uid, address })
-}
-
 /// 读取属于 `club` 自己的球队；每支球队都必须指回该俱乐部。
 pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
@@ -74,7 +68,10 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
                 club.address
             ));
         }
-        teams.push(read_team(session, team)?);
+        teams.push(Team {
+            uid: read_u32(process, team + TEAM_UID)?,
+            address: team,
+        });
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
     duplicate(&addresses)?;
