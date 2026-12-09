@@ -37,9 +37,7 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
         teams.extend(club_team_objects(session, &club)?);
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
-    if let Some(address) = duplicate(&addresses) {
-        return Err(format!("team {address:#x} appears more than once"));
-    }
+    duplicate(&addresses, "team", None)?;
 
     if teams.is_empty() {
         return Err("the human manager's clubs have no teams".to_owned());
@@ -94,12 +92,7 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
         teams.push(read_team(session, team, club.clone(), index)?);
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
-    if let Some(address) = duplicate(&addresses) {
-        return Err(format!(
-            "club {:#x}: team {address:#x} is listed twice",
-            club.address
-        ));
-    }
+    duplicate(&addresses, "team", Some(club.address))?;
     Ok(teams)
 }
 
@@ -140,12 +133,7 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         linked.push(team);
     }
     let addresses: Vec<u64> = linked.iter().map(|team| team.address).collect();
-    if let Some(address) = duplicate(&addresses) {
-        return Err(format!(
-            "club {:#x}: team {address:#x} is listed twice",
-            club.address
-        ));
-    }
+    duplicate(&addresses, "team", Some(club.address))?;
     Ok(linked)
 }
 

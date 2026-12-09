@@ -75,14 +75,19 @@ pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), St
         .map_err(|error| format!("could not write {at:#x}: {error}"))
 }
 
-/// 返回列表里第一个重复出现的地址；没有重复时返回 `None`。
+/// 检查地址列表里有没有重复；第二次出现就报错，不静默去重。
 ///
-/// 只接收地址，调用方自己决定错误文本。俱乐部和球队都是先收集完，再各调用一次。
-pub(crate) fn duplicate(addresses: &[u64]) -> Option<u64> {
+/// 只接收地址，调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。
+/// `owner` 是包含这个列表的俱乐部地址：给出时错误里会带上“哪个俱乐部的列表重复”，
+/// 用于俱乐部自己的球队列表和关联球队列表。
+pub(crate) fn duplicate(addresses: &[u64], kind: &str, owner: Option<u64>) -> Result<(), String> {
     for (index, address) in addresses.iter().enumerate() {
         if addresses[..index].contains(address) {
-            return Some(*address);
+            return Err(match owner {
+                Some(owner) => format!("club {owner:#x}: {kind} {address:#x} is listed twice"),
+                None => format!("{kind} {address:#x} appears more than once"),
+            });
         }
     }
-    None
+    Ok(())
 }
