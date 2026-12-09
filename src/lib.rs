@@ -92,13 +92,14 @@ impl Addressed for teams::Team {
     }
 }
 
-/// 加入条目；同一地址出现两次就报错，不静默去重。
+/// 检查条目是否已经出现在列表里；同一地址出现两次就报错，不静默去重。
 ///
+/// 只做检测，不加入列表；调用方确认后再自己 `push`。
 /// `owner` 是包含这个列表的俱乐部地址：给出时错误里会带上“哪个俱乐部的列表重复”，
 /// 用于俱乐部自己的球队列表和关联球队列表。
-pub(crate) fn push_checked<T: Addressed>(
-    items: &mut Vec<T>,
-    item: T,
+pub(crate) fn ensure_unique<T: Addressed>(
+    items: &[T],
+    item: &T,
     kind: &str,
     owner: Option<u64>,
 ) -> Result<(), String> {
@@ -109,6 +110,5 @@ pub(crate) fn push_checked<T: Addressed>(
             None => format!("{kind} {address:#x} appears more than once"),
         });
     }
-    items.push(item);
     Ok(())
 }

@@ -138,13 +138,15 @@ pub(crate) trait Addressed {
     fn address(&self) -> u64;
 }
 
-pub(crate) fn push_checked<T: Addressed>(
-    items: &mut Vec<T>,
-    item: T,
+pub(crate) fn ensure_unique<T: Addressed>(
+    items: &[T],
+    item: &T,
     kind: &str,
     owner: Option<u64>,
 ) -> Result<(), String>
 ```
+
+`ensure_unique` 只检查、不插入；调用方确认后再自己 `push`。
 
 - `human::managed_clubs` 用它检查重复俱乐部；
 - `teams::managed_teams` 用它检查重复球队；

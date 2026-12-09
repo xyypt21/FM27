@@ -8,7 +8,7 @@ use fmlibre_core::Session;
 
 use crate::human::{Club, managed_clubs, read_club};
 use crate::upstream::PointerList;
-use crate::{push_checked, read_u32, read_u64};
+use crate::{ensure_unique, read_u32, read_u64};
 
 /// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
 /// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
@@ -35,7 +35,8 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut teams: Vec<Team> = Vec::new();
     for club in managed_clubs(session)? {
         for team in club_team_objects(session, &club)? {
-            push_checked(&mut teams, team, "team", None)?;
+            ensure_unique(&teams, &team, "team", None)?;
+            teams.push(team);
         }
     }
 
@@ -90,7 +91,8 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
             ));
         }
         let team = read_team(session, team, club.clone(), index)?;
-        push_checked(&mut teams, team, "team", Some(club.address))?;
+        ensure_unique(&teams, &team, "team", Some(club.address))?;
+        teams.push(team);
     }
     Ok(teams)
 }
@@ -129,7 +131,8 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         let Some(team) = owner_teams.into_iter().find(|other| other.address == team) else {
             continue;
         };
-        push_checked(&mut linked, team, "team", Some(club.address))?;
+        ensure_unique(&linked, &team, "team", Some(club.address))?;
+        linked.push(team);
     }
     Ok(linked)
 }
