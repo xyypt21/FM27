@@ -104,7 +104,7 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 1. 遍历每个主控俱乐部；
 2. 合并 `club_teams` 和 `linked_teams`，按球队地址排序去重；
 3. 对每支球队直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
-4. 按对象地址检查重复，第二次出现即报错；`db::VIRTUAL_PLAYER`（灰人）没有真实能力字段，跳过；
+4. 按对象地址检查重复，第二次出现即报错；`players::is_virtual_player` 识别出的灰人没有真实能力字段，跳过；
 5. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
 
 `boost.rs` 也通过它拿到要写回的球员对象。

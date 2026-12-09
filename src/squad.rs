@@ -3,15 +3,11 @@
 use std::collections::HashSet;
 
 use fmlibre_core::Session;
-use fmlibre_core::rtti::{class_of, mangled};
 
 use crate::human::{Club, human_clubs};
-use crate::players::{Player, read_player};
+use crate::players::{Player, is_virtual_player, read_player};
 use crate::upstream::PointerList;
 use crate::{read_u32, read_u64};
-
-/// 虚拟球员（灰人）的类名；关联球队名单里可能出现，但没有真实能力字段。
-const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
 
 /// 人类经理执教俱乐部的所有球队里的所有球员，包括关联球队（例如 B 队）。
 ///
@@ -31,7 +27,6 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
 pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> {
     let mut seen = HashSet::new();
     let mut objects = Vec::new();
-    let virtual_player = mangled(VIRTUAL_PLAYER_CLASS);
     for club in human_clubs(session)? {
         let mut teams = club_teams(session, &club)?;
         teams.extend(linked_teams(session, &club)?);
@@ -45,9 +40,7 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String> 
                 .elements(&session.process)
                 .map_err(|error| error.to_string())?
             {
-                if class_of(&session.process, &session.plugin, object).as_deref()
-                    == Some(virtual_player.as_str())
-                {
+                if is_virtual_player(session, object) {
                     continue;
                 }
                 if !seen.insert(object) {

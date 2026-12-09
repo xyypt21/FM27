@@ -59,6 +59,16 @@ Err(format!("player object {object:#x} has an unexpected class {class}"))
 
 类和 layout 一样绑定当前 build，版本变化时要一起核对。`shift` 来自 layout 的 `person_block_shifts = [0x0, 0xF8]`，不是写死的猜测。
 
+### 虚拟球员
+
+```rust
+pub(crate) fn is_virtual_player(session: &Session, object: u64) -> bool
+```
+
+关联球队名单里可能出现 `db::VIRTUAL_PLAYER`（灰人）。这类对象没有真实能力字段，不能走 `read_player`，但它不是“未知类”，所以用这个函数单独识别，由 `squad` 在读取字段前跳过。
+
+类名检测集中在 `players.rs`，`squad` 不需要知道具体类名；`read_player` 仍然对真正的未知类报错。
+
 ### `at`
 
 ```rust
