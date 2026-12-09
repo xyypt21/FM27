@@ -101,10 +101,13 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
     Ok(age)
 }
 
-/// 检查地址列表里有没有重复；第二次出现就报错，不静默去重。
+/// 检查地址列表：空列表和重复地址都报错。
 ///
 /// 调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。
 pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String> {
+    if addresses.is_empty() {
+        return Err("the address list is empty".to_owned());
+    }
     for (index, address) in addresses.iter().enumerate() {
         if addresses[..index].contains(address) {
             return Err(format!("{address:#x} appears more than once"));

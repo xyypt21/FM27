@@ -43,7 +43,7 @@ if class_of(process, &session.plugin, team).as_deref() != Some(mangled("db::TEAM
 pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String>
 ```
 
-遍历 `managed_clubs` 返回的每个俱乐部，读它自己的 `teams` 列表；同一支球队出现两次时报错。
+遍历 `managed_clubs` 返回的每个俱乐部，读它自己的 `teams` 列表。结果为空或同一支球队出现两次都由 `duplicate` 报错。
 
 这里不需要再单独读关联球队：关联球队所属的俱乐部已经包含在 `managed_clubs` 里，它的 `teams` 列表本来就有那支球队。
 
@@ -94,7 +94,7 @@ team + team.club 是另一个俱乐部
   → team 出现在所属俱乐部自己的球队列表里
 ```
 
-两项都成立才保留；同一支球队出现两次时报错。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
+两项都成立才保留；同一支球队出现两次时报错。没有关联球队时返回空列表，这是正常情况，不算错误，所以空列表不交给 `duplicate`。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
 
 这里不单独做 `db::CLUB` 类名校验；所属俱乐部是否真的可读，由 `club_team_objects` 的球队列表和归属校验兜底。
 
