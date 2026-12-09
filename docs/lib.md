@@ -7,10 +7,10 @@
 | 文档 | 内容 |
 | --- | --- |
 | [boost.md](boost.md) | 按年龄增加球员 CA、CA/PA 上限与写回 |
-| [human.md](human.md) | 训练经理 → 人类经理执教的俱乐部 |
+| [human.md](human.md) | 训练经理 → 人类经理控制的球队 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
-| [squad.md](squad.md) | 俱乐部 → 所有球队 → 球员名单 |
-| [teams.md](teams.md) | 俱乐部 → 它自己的球队和关联球队 |
+| [squad.md](squad.md) | 受控球队 → 球员名单 |
+| [teams.md](teams.md) | 球队、球队所属俱乐部、俱乐部自己的球队和关联球队 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
 ## 模块
@@ -27,10 +27,10 @@ mod upstream;
 | 模块 | 内容 |
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
-| `human` | 训练经理 → 人类经理执教的俱乐部，含关联俱乐部 |
+| `human` | 训练经理 → 人类经理控制的球队 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
-| `squad` | 俱乐部 → 所有球队 → 球员名单 |
-| `teams` | 俱乐部 → 它自己的球队和关联球队 |
+| `squad` | 受控球队 → 球员名单 |
+| `teams` | 球队 → 所属俱乐部；俱乐部 → 球队列表 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 调用关系是单向的：
@@ -39,30 +39,32 @@ mod upstream;
 connect / connect_writable
    │
    ▼
-managed_clubs ──► GameObject
+managed_teams ──► GameObject
    │
    ├─ club_team_objects ──► PointerList
-   ├─ linked_team_objects ──► club_team_objects
-   └─ managed_team_uids ──► club_team_objects，返回球队 UID
+   └─ linked_team_objects ──► club_team_objects
+   │
+   ├─ managed_team_uids ──► 球队 UID
+   └─ managed_clubs ──► team_club ──► 俱乐部
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player
    └─ boost_human_team_abilities ──► read_player + write_current_ability
 ```
 
-`teams` 使用 `human` 读到的俱乐部，`squad` 再使用两者的结果；`human` 只依赖 `teams` 的关联球队来展开关联俱乐部。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
+`human` 用 `teams` 读取俱乐部自己的球队和关联球队；`teams` 再用 `human` 的 `managed_teams` 派生球队 UID 和俱乐部。`squad` 直接遍历 `managed_teams` 读球员。`boost` 只依赖 `squad` 的名单遍历和 `players` 的读写；`upstream` 只提供上游代码，不包含本仓库的业务组合。
 
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
 pub use boost::{AbilityAges, boost_human_team_abilities, validate_boost};
-pub use human::{GameObject, managed_clubs};
+pub use human::{GameObject, managed_teams};
 pub use players::Player;
 pub use squad::human_team_players;
-pub use teams::managed_team_uids;
+pub use teams::{managed_clubs, managed_team_uids, team_club};
 ```
 
-这样工具看到的是“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
+这样工具看到的是“球队”“俱乐部”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
 
 ## `#![cfg(windows)]`
 

@@ -1,11 +1,10 @@
-//! 从俱乐部对象读取它自己的球队和关联球队，再取出球队 UID。
+//! 球队相关读取：俱乐部自己的球队、关联球队、球队所属俱乐部，以及球队 UID。
 //!
-//! 俱乐部本身由 [`crate::human`] 提供；这里只处理“俱乐部 → 球队”这一段，不扫描俱乐部
-//! 总表，也不判断哪些俱乐部归人类经理控制。
+//! 哪些球队归人类经理控制由 [`crate::human::managed_teams`] 决定；这里只处理球队对象本身。
 
 use fmlibre_core::Session;
 
-use crate::human::GameObject;
+use crate::human::{GameObject, managed_teams, read_club};
 use crate::upstream::PointerList;
 use crate::{read_u32, read_u64};
 
@@ -13,18 +12,30 @@ use crate::{read_u32, read_u64};
 /// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
 const TEAM_UID: u64 = 0x0C;
 
-/// 人类经理控制的所有球队 UID，包括青年队、二队等关联俱乐部；每支球队都有自己的 UID。
+/// 人类经理控制的所有球队 UID，包括青年队、二队等关联球队；每支球队都有自己的 UID。
 pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String> {
-    let mut uids = Vec::new();
-    for club in crate::human::managed_clubs(session)? {
-        for team in club_team_objects(session, &club)? {
-            uids.push(team.uid);
+    Ok(managed_teams(session)?
+        .into_iter()
+        .map(|team| team.uid)
+        .collect())
+}
+
+/// 人类经理控制的所有球队所属的俱乐部，按俱乐部地址去重。
+pub fn managed_clubs(session: &Session) -> Result<Vec<GameObject>, String> {
+    let mut clubs: Vec<GameObject> = Vec::new();
+    for team in managed_teams(session)? {
+        let club = team_club(session, &team)?;
+        if !clubs.iter().any(|seen| seen.address == club.address) {
+            clubs.push(club);
         }
     }
-    if uids.is_empty() {
-        return Err("the human manager's clubs have no teams".to_owned());
-    }
-    Ok(uids)
+    Ok(clubs)
+}
+
+/// 按球队对象解析它所属的俱乐部。
+pub fn team_club(session: &Session, team: &GameObject) -> Result<GameObject, String> {
+    let owner = read_u64(&session.process, team.address + session.layout.team.club)?;
+    read_club(session, owner)
 }
 
 /// 按对象地址读取球队：UID 在 `TEAM_UID`，不在上游 `TeamLayout` 里。
@@ -85,7 +96,7 @@ pub(crate) fn linked_team_objects(
         if owner_address == club.address {
             continue;
         }
-        let Ok(owner) = crate::human::read_club(session, owner_address) else {
+        let Ok(owner) = read_club(session, owner_address) else {
             continue;
         };
         let Ok(owner_teams) = club_team_objects(session, &owner) else {
