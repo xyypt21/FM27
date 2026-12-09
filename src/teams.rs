@@ -55,29 +55,33 @@ fn team_pointers(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>
         .map_err(|error| error.to_string())
 }
 
+/// 确认 `team` 指向的对象是 `db::TEAM`。
+fn check_team_class(session: &Session, team: u64) -> Result<(), String> {
+    let team_class = mangled(TEAM_CLASS);
+    if class_of(&session.process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
+        return Err(format!("the team at {team:#x} is not a team"));
+    }
+    Ok(())
+}
+
 /// 读取 `club` 的 `teams` 列表里的球队，按列表顺序返回。
 pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
     let (process, c) = (&session.process, &session.layout.club);
     let mut teams = Vec::new();
     for team in team_pointers(session, club, c.teams)? {
-        let team_class = mangled(TEAM_CLASS);
-        if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
-            return Err(format!("the team at {team:#x} is not a team"));
-        }
+        check_team_class(session, team)?;
         teams.push(Team {
             uid: read_u32(process, team + TEAM_UID)?,
             address: team,
         });
     }
-    let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
-    duplicate(&addresses)?;
     Ok(teams)
 }
 
 /// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
 ///
-/// 关联球队列表只是一个指针列表，可能包含当前俱乐部自己的球队或失效对象。每条都要先确认
-/// 它指向另一个俱乐部，并且出现在那个俱乐部自己的球队列表里；没有关联球队时返回空列表。
+/// 关联球队列表只是一个指针列表，可能包含当前俱乐部自己的球队或失效对象；没有关联球队时
+/// 返回空列表。每条只确认是 `db::TEAM`，再读它指向的俱乐部。
 pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
@@ -85,26 +89,16 @@ pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, 
     };
     let mut clubs: Vec<Club> = Vec::new();
     for team in team_pointers(session, club, offset)? {
+        check_team_class(session, team)?;
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
         };
         if owner_address == club.address {
             continue;
         }
-        let owner = Club {
+        clubs.push(Club {
             address: owner_address,
-        };
-        let Ok(owner_teams) = club_team_objects(session, &owner) else {
-            continue;
-        };
-        if !owner_teams.iter().any(|other| other.address == team) {
-            continue;
-        }
-        clubs.push(owner);
-    }
-    let addresses: Vec<u64> = clubs.iter().map(|club| club.address).collect();
-    if !addresses.is_empty() {
-        duplicate(&addresses)?;
+        });
     }
     Ok(clubs)
 }

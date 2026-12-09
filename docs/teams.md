@@ -24,7 +24,7 @@ pub struct Team {
 - `uid`：球队在游戏里的 UID。上游 `TeamLayout` 没有这个字段，是本项目为 `human-club` 额外读取的。
 - `address`：球队对象地址，只在当前进程内有效。
 
-球队的所属俱乐部只在读取和归属校验时使用，不存进 `Team`。
+球队的所属俱乐部只在 `linked_clubs` 里使用，不存进 `Team`。
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
@@ -70,7 +70,7 @@ for team in team_pointers(session, club, c.teams)? {
 }
 ```
 
-只做 `db::TEAM` 类名校验、UID 读取和重复检测，不再检查每支球队是否指回 `club`。也不再回读俱乐部的 UID，也不再限制球队数量。
+只做 `db::TEAM` 类名校验和 UID 读取，不再检查每支球队是否指回 `club`，也不在单个俱乐部的列表里检测重复。跨俱乐部的重复由 `managed_teams` 统一检查。也不再回读俱乐部的 UID，也不再限制球队数量。
 
 ## `linked_clubs`
 
@@ -80,18 +80,17 @@ pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, 
 
 读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
 
-这个列表只是指针，可能包含当前俱乐部自己的球队、失效对象或重复项，所以每条都要校验：
+每条只做两项处理：
 
 ```text
-team + team.club 是另一个俱乐部
-  → team 出现在所属俱乐部自己的球队列表里
+确认指针是 db::TEAM
+  → 读 team + layout.team.club
+  → 跳过当前俱乐部自己的球队
 ```
 
-两项都成立才保留该俱乐部；同一俱乐部出现两次时报错。没有关联球队时返回空列表，这是正常情况，不算错误，所以空列表不交给 `duplicate`。这样能避免把碰巧可读的指针当成关联俱乐部，进而把无关球队算进名单。
+不再去对方的球队列表里核对这支球队，也不在这里检测重复；没有关联球队时返回空列表。`human.rs` 的 `managed_clubs` 最后会对合并后的俱乐部列表统一检测重复。
 
-这里不单独做 `db::CLUB` 类名校验；所属俱乐部是否真的可读，由 `club_team_objects` 的球队列表和归属校验兜底。
-
-`human.rs` 的 `managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。球队指针、归属和重复校验都留在本文件。
+`human.rs` 的 `managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。
 
 ## 必要性
 
