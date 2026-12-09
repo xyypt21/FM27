@@ -8,7 +8,7 @@
 pub struct Player {
     pub name: String,
     pub uid: u32,
-    pub age: u32,
+    pub age: u16,
     pub current_ability: u16,
     pub potential_ability: u16,
 }
@@ -94,7 +94,7 @@ let potential_ability = read_u16(process, at(p.potential_ability))?;
 ### 取值范围
 
 ```rust
-fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u32, String>
+fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u16, String>
 ```
 
 - 年龄必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；

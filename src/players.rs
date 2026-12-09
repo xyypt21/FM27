@@ -28,7 +28,7 @@ pub struct Player {
     pub name: String,
     pub uid: u32,
     /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
-    pub age: u32,
+    pub age: u16,
     pub current_ability: u16,
     pub potential_ability: u16,
 }
@@ -120,7 +120,7 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64 {
 /// 校验读出的年龄、CA 和 PA：年龄 1.0 到 100.0 岁，CA/PA 1 到 200，且 CA 不能高于 PA。
 ///
 /// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
-fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u32, String> {
+fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u16, String> {
     if !(10..=1000).contains(&age) {
         let sign = if age < 0 { "-" } else { "" };
         return Err(format!(
@@ -144,7 +144,7 @@ fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u3
             "current ability {current_ability} is higher than potential ability {potential_ability}"
         ));
     }
-    Ok(age as u32)
+    Ok(age as u16)
 }
 
 /// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，

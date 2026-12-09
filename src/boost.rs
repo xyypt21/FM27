@@ -20,19 +20,19 @@ pub struct AbilityAges {
 
 impl AbilityAges {
     /// 返回这个年龄的 CA 上限；`age` 是十分之一年，超过 `growth_age` 返回 `None`。
-    fn ceiling(self, age: u32, potential: u16) -> Option<u16> {
-        let percent = if age <= u32::from(self.seventy_age) * 10 {
+    fn ceiling(self, age: u16, potential: u16) -> Option<u16> {
+        let percent = if age <= self.seventy_age * 10 {
             70
-        } else if age <= u32::from(self.eighty_age) * 10 {
+        } else if age <= self.eighty_age * 10 {
             80
-        } else if age <= u32::from(self.ninety_age) * 10 {
+        } else if age <= self.ninety_age * 10 {
             90
-        } else if age <= u32::from(self.growth_age) * 10 {
+        } else if age <= self.growth_age * 10 {
             100
         } else {
             return None;
         };
-        Some((u32::from(potential) * percent / 100) as u16)
+        Some(potential * percent / 100)
     }
 }
 
