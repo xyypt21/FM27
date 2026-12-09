@@ -58,7 +58,7 @@ fn ability_ages() -> Result<AbilityAges, String> {
     for (value, arg) in values.iter_mut().zip(&args) {
         *value = arg
             .parse()
-            .map_err(|_| format!("{arg}: age must be an integer from 1 to 100"))?;
+            .map_err(|_| format!("{arg}: age must be an integer"))?;
     }
     validate_boost(
         1,
@@ -73,6 +73,6 @@ fn ability_ages() -> Result<AbilityAges, String> {
 
 fn usage() -> String {
     "usage: fm27-team-ca [growth_age ninety_age eighty_age seventy_age]\n\
-     ages are 1..=100"
+     ages must be given from the largest tier to the smallest"
         .to_owned()
 }

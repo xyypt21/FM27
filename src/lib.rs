@@ -102,11 +102,6 @@ pub(crate) fn check_age(age: i32, label: &str) -> Result<u16, String> {
     Ok(age as u16)
 }
 
-/// 校验整年年龄：先换算成十分之一年，再走同一个 [`check_age`]。
-pub(crate) fn check_age_years(age: u16, label: &str) -> Result<(), String> {
-    check_age(i32::from(age) * 10, label).map(|_| ())
-}
-
 /// 检查地址列表里有没有重复；第二次出现就报错，不静默去重。
 ///
 /// 调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。

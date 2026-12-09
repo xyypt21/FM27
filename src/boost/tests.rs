@@ -36,22 +36,9 @@ fn accepts_delta_from_one_to_two_hundred() {
 }
 
 #[test]
-fn accepts_ages_from_one_to_one_hundred() {
+fn rejects_age_tiers_out_of_order() {
     let valid = valid_ages();
     assert!(validate_boost(1, valid).is_ok());
-    for bad in [0, 101] {
-        assert!(
-            validate_boost(
-                1,
-                AbilityAges {
-                    seventy_age: bad,
-                    ..valid
-                }
-            )
-            .is_err(),
-            "{bad} is outside 1..=100"
-        );
-    }
     assert!(
         validate_boost(
             1,

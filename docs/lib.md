@@ -131,7 +131,7 @@ could not read 0x<地址>: <上游错误>
 
 ## 取值范围校验
 
-CA、PA、`delta` 和年龄的范围检查也放在这里，由 `players` 和 `boost` 共用：
+CA、PA、`delta` 和读球员时的年龄范围检查放在这里，由 `players` 和 `boost` 共用：
 
 ```rust
 pub(crate) const ABILITY_MAX: u16 = 200;
@@ -139,14 +139,12 @@ pub(crate) const AGE_MAX: u16 = 100;
 
 pub(crate) fn check_ability(value: u16, label: &str) -> Result<(), String>
 pub(crate) fn check_age(age: i32, label: &str) -> Result<u16, String>
-pub(crate) fn check_age_years(age: u16, label: &str) -> Result<(), String>
 ```
 
 - `check_ability`：范围 `1..=200`，用于 CA、PA 和单次 `delta`；
-- `check_age`：`age` 是十分之一年，检查 `1.0..=100.0`，通过后返回 `u16`；
-- `check_age_years`：整年年龄先乘 10，再走同一个 `check_age`。
+- `check_age`：`age` 是十分之一年，检查 `1.0..=100.0`，通过后返回 `u16`。
 
-`players::validate` 用它检查读出的年龄、CA、PA；`boost::validate_boost` 用它检查 `delta` 和四个年龄档。两个模块不再各写一份范围判断。
+`players::validate` 用它检查读出的年龄、CA、PA；`boost::validate_boost` 用它检查 `delta`。四个整年年龄档只检查先后顺序，不做范围校验。
 
 ## 重复检测
 
