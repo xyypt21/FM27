@@ -1,4 +1,4 @@
-use super::AbilityAges;
+use super::{AbilityAges, validate_delta};
 
 #[test]
 fn uses_age_tiers_on_the_decimal_age() {
@@ -16,6 +16,14 @@ fn uses_age_tiers_on_the_decimal_age() {
     assert_eq!(ages.ceiling(211, 100), Some(100));
     assert_eq!(ages.ceiling(230, 100), Some(100));
     assert_eq!(ages.ceiling(231, 100), None);
+}
+
+#[test]
+fn accepts_delta_from_one_to_two_hundred() {
+    assert!(validate_delta(1).is_ok());
+    assert!(validate_delta(200).is_ok());
+    assert!(validate_delta(0).is_err());
+    assert!(validate_delta(201).is_err());
 }
 
 #[test]

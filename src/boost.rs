@@ -61,9 +61,18 @@ impl AbilityAges {
     }
 }
 
+/// 校验 CA 增量：`delta` 必须在 `1..=200`。
+fn validate_delta(delta: u16) -> Result<(), String> {
+    if (1..=200).contains(&delta) {
+        Ok(())
+    } else {
+        Err(format!("delta {delta} is outside 1..=200"))
+    }
+}
+
 /// 把人类经理执教的所有 23 岁及以下球员的 CA 增加 `delta`，按年龄限制不超过 PA 的固定比例。
 ///
-/// `delta` 是正整数。`ages` 可以调整各年龄上限，百分比固定。`session` 必须以读写方式打开，
+/// `delta` 是 `1..=200` 的整数。`ages` 可以调整各年龄上限，百分比固定。`session` 必须以读写方式打开，
 /// 见 [`connect_writable`](crate::connect_writable)。返回实际改动的球员数。
 pub fn boost_human_team_abilities(
     session: &Session,
@@ -73,6 +82,7 @@ pub fn boost_human_team_abilities(
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
+    validate_delta(delta)?;
     let ages = ages.validate()?;
 
     let mut changed = 0;
