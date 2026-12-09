@@ -7,10 +7,10 @@
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `managed_teams` | `Vec<Team>` | 受控俱乐部下面的所有球队 |
-| `club_team_objects` | `Vec<Team>` | 一个俱乐部自己的球队，内部使用 |
+| `team_addresses` | `Vec<u64>` | 一个俱乐部某个球队列表里的球队地址，内部使用 |
 | `linked_clubs` | `Vec<Club>` | 关联球队所属的俱乐部，内部使用 |
 
-`club_team_objects` 和 `linked_clubs` 共用 `team_pointers` 读取 `teams` / `linked_teams` 列表；列表读取、头部全零按空列表处理和元素读取的错误转换只有一份。
+`managed_teams` 和 `linked_clubs` 都通过 `team_addresses` 读取球队列表；列表读取、头部全零按空列表处理、元素读取的错误转换和 `db::TEAM` 类名校验只有一份。
 
 ## `Team`
 
@@ -28,7 +28,7 @@ pub struct Team {
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
-在 `club_team_objects` 遍历球队列表时，先按 RTTI 类名确认对象是 `db::TEAM`，再读 UID：
+在 `team_addresses` 读出球队地址后，按 RTTI 类名确认每个对象是 `db::TEAM`：
 
 ```rust
 if class_of(process, &session.plugin, team).as_deref() != Some(mangled("db::TEAM").as_str()) {
@@ -38,31 +38,24 @@ if class_of(process, &session.plugin, team).as_deref() != Some(mangled("db::TEAM
 
 类名读不出或不对都返回错误，和 `human.rs` 检查 `db::CLUB` 的方式一致。这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
+## `team_addresses`
+
+```rust
+fn team_addresses(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>, String>
+```
+
+读 `club` 在 `offset` 处的球队指针列表，逐项做 `db::TEAM` 类名校验，返回球队对象地址。`layout.club.teams` 和 `layout.club.linked_teams` 都走这个函数，区别只在传入的偏移。
+
 ## `managed_teams`
 
 ```rust
 pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String>
 ```
 
-遍历 `managed_clubs` 返回的每个俱乐部，读它自己的 `teams` 列表。结果为空或同一支球队出现两次都由 `duplicate` 报错。
-
-这里不需要再单独读关联球队：关联球队所属的俱乐部已经包含在 `managed_clubs` 里，它的 `teams` 列表本来就有那支球队。
-
-`fm27-human-club` 自己把这个列表映射成 UID，库不再提供 `managed_team_uids`。
-
-## `club_team_objects`
+遍历 `managed_clubs` 返回的每个俱乐部，用 `team_addresses` 读它自己的 `teams` 列表，再为每支球队读出 `TEAM_UID`：
 
 ```rust
-pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String>
-```
-
-读俱乐部对象自己的球队列表，并给每支球队读出 `TEAM_UID`，返回球队对象。
-
-列表通过共用的 `team_pointers` 读取：
-
-```rust
-for team in team_pointers(session, club, c.teams)? {
-    // db::TEAM 类名校验
+for team in team_addresses(session, &club, c.teams)? {
     teams.push(Team {
         uid: read_u32(process, team + TEAM_UID)?,
         address: team,
@@ -70,7 +63,9 @@ for team in team_pointers(session, club, c.teams)? {
 }
 ```
 
-只做 `db::TEAM` 类名校验和 UID 读取，不再检查每支球队是否指回 `club`，也不在单个俱乐部的列表里检测重复。跨俱乐部的重复由 `managed_teams` 统一检查。也不再回读俱乐部的 UID，也不再限制球队数量。
+结果为空或同一支球队出现两次都由 `duplicate` 报错。这里只在单个俱乐部自己的列表里读 UID，关联球队所属的俱乐部已经包含在 `managed_clubs` 里，它的 `teams` 列表本来就有那支球队。
+
+`fm27-human-club` 自己把这个列表映射成 UID，库不再提供 `managed_team_uids`。
 
 ## `linked_clubs`
 
@@ -80,11 +75,10 @@ pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, 
 
 读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
 
-每条只做两项处理：
+列表通过 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条只做两项处理：
 
 ```text
-确认指针是 db::TEAM
-  → 读 team + layout.team.club
+读 team + layout.team.club
   → 跳过当前俱乐部自己的球队
 ```
 
@@ -99,7 +93,7 @@ pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, 
 ```text
 managed_clubs       人类经理控制的俱乐部
 linked_clubs        关联球队所属的俱乐部
-club_team_objects   俱乐部自己的球队列表
+team_addresses      某个球队列表里的球队地址
 managed_teams       展开后的全部球队
 ```
 

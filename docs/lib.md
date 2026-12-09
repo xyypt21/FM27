@@ -44,10 +44,10 @@ managed_clubs ──► Club
    └─ linked_clubs ──► 关联球队所属的俱乐部
    │
    ▼
-club_team_objects ──► PointerList
+managed_teams ──► team_addresses ──► PointerList
    │
    ▼
-managed_teams ──► Team
+   Team
    ▼
 human_team_objects ──► PointerList
    ├─ human_team_players ──► read_player

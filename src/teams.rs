@@ -31,19 +31,26 @@ pub struct Team {
 /// 人类经理控制的所有俱乐部下面的所有球队，包括第一队、青年队和二队。
 /// 同一支球队出现两次时报错。
 pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
+    let (process, c) = (&session.process, &session.layout.club);
     let mut teams: Vec<Team> = Vec::new();
     for club in managed_clubs(session)? {
-        teams.extend(club_team_objects(session, &club)?);
+        for team in team_addresses(session, &club, c.teams)? {
+            teams.push(Team {
+                uid: read_u32(process, team + TEAM_UID)?,
+                address: team,
+            });
+        }
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
     duplicate(&addresses)?;
     Ok(teams)
 }
 
-/// 读 `club` 在 `offset` 处的球队指针列表；头部全零时按空列表处理。
-fn team_pointers(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>, String> {
+/// 读 `club` 在 `offset` 处的球队指针列表，并确认每一项都是 `db::TEAM`。
+/// 头部全零时按空列表处理。
+fn team_addresses(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>, String> {
     let process = &session.process;
-    PointerList::read_or_empty(process, club.address + offset)
+    let teams = PointerList::read_or_empty(process, club.address + offset)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| {
             format!(
@@ -52,28 +59,12 @@ fn team_pointers(session: &Session, club: &Club, offset: u64) -> Result<Vec<u64>
             )
         })?
         .elements(process)
-        .map_err(|error| error.to_string())
-}
-
-/// 确认 `team` 指向的对象是 `db::TEAM`。
-fn check_team_class(session: &Session, team: u64) -> Result<(), String> {
+        .map_err(|error| error.to_string())?;
     let team_class = mangled(TEAM_CLASS);
-    if class_of(&session.process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
-        return Err(format!("the team at {team:#x} is not a team"));
-    }
-    Ok(())
-}
-
-/// 读取 `club` 的 `teams` 列表里的球队，按列表顺序返回。
-pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String> {
-    let (process, c) = (&session.process, &session.layout.club);
-    let mut teams = Vec::new();
-    for team in team_pointers(session, club, c.teams)? {
-        check_team_class(session, team)?;
-        teams.push(Team {
-            uid: read_u32(process, team + TEAM_UID)?,
-            address: team,
-        });
+    for &team in &teams {
+        if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str()) {
+            return Err(format!("the team at {team:#x} is not a team"));
+        }
     }
     Ok(teams)
 }
@@ -81,15 +72,15 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
 /// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
 ///
 /// 关联球队列表只是一个指针列表，可能包含当前俱乐部自己的球队或失效对象；没有关联球队时
-/// 返回空列表。每条只确认是 `db::TEAM`，再读它指向的俱乐部。
+/// 返回空列表。列表里的对象已经由 [`team_addresses`] 确认是 `db::TEAM`，这里只读它指向的
+/// 俱乐部。
 pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let Some(offset) = c.linked_teams else {
         return Ok(Vec::new());
     };
     let mut clubs: Vec<Club> = Vec::new();
-    for team in team_pointers(session, club, offset)? {
-        check_team_class(session, team)?;
+    for team in team_addresses(session, club, offset)? {
         let Ok(owner_address) = read_u64(process, team + t.club) else {
             continue;
         };
