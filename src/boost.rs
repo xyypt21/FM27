@@ -85,12 +85,8 @@ pub fn boost_human_team_abilities(
         let Some(ceiling) = ages.ceiling(player.age, player.potential_ability) else {
             continue;
         };
-        let after = player
-            .current_ability
-            .saturating_add(delta)
-            .min(ceiling)
-            .max(player.current_ability);
-        if after != player.current_ability {
+        let after = player.current_ability.saturating_add(delta).min(ceiling);
+        if after > player.current_ability {
             write_current_ability(session, object, after)?;
             changed += 1;
         }
