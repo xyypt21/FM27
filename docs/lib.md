@@ -40,7 +40,7 @@ connect / connect_writable
    │
    ▼
 managed_clubs ──► Club
-   ├─ keeper_clubs ──► 训练经理的第一个 keeper
+   ├─ keeper_club ──► 训练经理的第一个 keeper
    └─ linked_clubs ──► linked_team_objects
    │
    ▼

@@ -27,18 +27,17 @@ pub struct Club {
 /// 范围是训练经理 keeper 列表里第一个 keeper 记录的俱乐部，加上这个俱乐部运营的关联球队
 /// （例如 B 队）所属的俱乐部。俱乐部自己的球队由 [`crate::teams::managed_teams`] 展开。
 pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String> {
-    let mut clubs = keeper_clubs(session)?;
-    for club in clubs.clone() {
-        for linked in linked_clubs(session, &club)? {
-            ensure_unique(&clubs, &linked, "club", None)?;
-            clubs.push(linked);
-        }
+    let club = keeper_club(session)?;
+    let mut clubs = vec![club.clone()];
+    for linked in linked_clubs(session, &club)? {
+        ensure_unique(&clubs, &linked, "club", None)?;
+        clubs.push(linked);
     }
     Ok(clubs)
 }
 
 /// 只读训练经理 keeper 列表里的第一个俱乐部，不含关联球队所属的俱乐部。
-fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
+fn keeper_club(session: &Session) -> Result<Club, String> {
     let familiarity = session
         .layout
         .familiarity
@@ -58,5 +57,5 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
         return Err(format!("the club at {address:#x} is not a club"));
     }
-    Ok(vec![Club { address }])
+    Ok(Club { address })
 }

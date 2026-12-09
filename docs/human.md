@@ -5,7 +5,7 @@
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `managed_clubs` | `Vec<Club>` | 人类经理控制的所有俱乐部 |
-| `keeper_clubs` | `Vec<Club>` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部，内部使用 |
+| `keeper_club` | `Club` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部，内部使用 |
 
 ## `Club`
 
@@ -50,10 +50,10 @@ session.layout.familiarity
 
 关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_team_objects`；`managed_clubs` 通过 `linked_clubs` 拿到这些球队所属的俱乐部，不直接处理 `Team`。
 
-## `keeper_clubs`
+## `keeper_club`
 
 ```rust
-fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String>
+fn keeper_club(session: &Session) -> Result<Club, String>
 ```
 
 只读训练经理 keeper 列表里第一个 keeper 记录的俱乐部，不含关联球队所属的俱乐部。
@@ -99,7 +99,7 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 
 `class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
-校验直接放在 `keeper_clubs` 的循环里，不再单独保留一个读取俱乐部的函数。关联球队那条路径不做类名校验，它靠 `club_team_objects` 的球队列表和归属校验兜底。
+校验直接放在 `keeper_club` 里，不再单独保留一个读取俱乐部的函数。关联球队那条路径不做类名校验，它靠 `club_team_objects` 的球队列表和归属校验兜底。
 
 ### 地址
 
