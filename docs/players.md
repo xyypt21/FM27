@@ -94,21 +94,23 @@ let current_ability = read_u16(process, at(p.current_ability))?;
 let potential_ability = read_u16(process, at(p.potential_ability))?;
 ```
 
-这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA、PA 和年龄集中在 `validate` 里一起检查；范围判断本身来自 `lib` 的 `check_ability` 和 `check_age`。
+这些字段读不出时 `read_player` 直接返回 `Err`，整次读取终止。CA、PA 和年龄一起交给 `lib` 的 `check_player` 检查。
 
 ### 取值范围
 
 ```rust
-fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String>
+pub(crate) fn check_player(
+    age: i32,
+    current_ability: u16,
+    potential_ability: u16,
+) -> Result<u16, String>
 ```
 
 - 年龄必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；
 - CA 和 PA 必须在 `1..=200`；
 - CA 不能高于 PA。
 
-范围和 CA/PA 的判断由 `lib` 的 `check_age`、`check_ability` 完成，这里只负责 `CA <= PA` 这一条组合约束。
-
-任一条不满足都返回错误，错误信息前会补上球员 UID。超出范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
+`check_player` 在 `lib.rs`，由 `check_age`、`check_ability` 组成，`players` 不再自己保留校验函数。任一条不满足都返回错误，错误信息前会补上球员 UID。超出范围说明对象布局或字段偏移不对，继续显示或写入会把错误的数据当成能力值。
 
 姓名：
 
@@ -131,7 +133,7 @@ let date_of_birth = FmDate::from_raw(birth_day, birth_year)
 let today = session
     .game_date()
     .ok_or("the in-game date was not found")?;
-let age = validate(
+let age = check_player(
     age_in_tenths(date_of_birth, today),
     current_ability,
     potential_ability,
@@ -147,7 +149,7 @@ let age = validate(
 fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32
 ```
 
-年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。这里只负责计算，返回 `i32`：出生日期晚于游戏日期时年龄为负，需要用有符号类型；年份是 `u16`，最大差值的十倍放进 `u16` 会溢出，`i32` 足够。范围由 `validate` 统一检查。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
+年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。这里只负责计算，返回 `i32`：出生日期晚于游戏日期时年龄为负，需要用有符号类型；年份是 `u16`，最大差值的十倍放进 `u16` 会溢出，`i32` 足够。范围由 `check_player` 统一检查。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
 
 PA：
 

@@ -101,6 +101,25 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
     Ok(age)
 }
 
+/// 校验读出的年龄、CA 和 PA：年龄 `1.0..=100.0` 岁，CA/PA `1..=200`，且 CA 不能高于 PA。
+///
+/// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
+pub(crate) fn check_player(
+    age: i32,
+    current_ability: u16,
+    potential_ability: u16,
+) -> Result<u16, String> {
+    let age = check_age(u16::try_from(age).unwrap_or(0))?;
+    check_ability(current_ability)?;
+    check_ability(potential_ability)?;
+    if current_ability > potential_ability {
+        return Err(format!(
+            "current ability {current_ability} is higher than potential ability {potential_ability}"
+        ));
+    }
+    Ok(age)
+}
+
 /// 检查地址列表：空列表和重复地址都报错。
 ///
 /// 调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。

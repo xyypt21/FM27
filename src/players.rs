@@ -10,7 +10,7 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 
-use crate::{check_ability, check_age, read_u16, read_u32, read_u64, write_u16};
+use crate::{check_player, read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -97,7 +97,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         .ok_or("the in-game date was not found")?;
     let current_ability = read_u16(process, at(p.current_ability))?;
     let potential_ability = read_u16(process, at(p.potential_ability))?;
-    let age = validate(
+    let age = check_player(
         age_in_tenths(date_of_birth, today),
         current_ability,
         potential_ability,
@@ -115,7 +115,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
-/// 返回值可能为负（出生日期晚于游戏日期），取值范围由 [`validate`] 检查。
+/// 返回值可能为负（出生日期晚于游戏日期），取值范围由 [`check_player`] 检查。
 fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
     let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
     let years = i32::from(today.year) - i32::from(date_of_birth.year) - i32::from(!birthday_passed);
@@ -135,21 +135,6 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
     let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + year_days } else { days };
     years * 10 + elapsed * 10 / year_days
-}
-
-/// 校验读出的年龄、CA 和 PA：年龄 1.0 到 100.0 岁，CA/PA 1 到 200，且 CA 不能高于 PA。
-///
-/// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
-fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String> {
-    let age = check_age(u16::try_from(age).unwrap_or(0))?;
-    check_ability(current_ability)?;
-    check_ability(potential_ability)?;
-    if current_ability > potential_ability {
-        return Err(format!(
-            "current ability {current_ability} is higher than potential ability {potential_ability}"
-        ));
-    }
-    Ok(age)
 }
 
 /// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，

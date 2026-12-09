@@ -1,4 +1,5 @@
-use super::{age_in_tenths, validate};
+use super::age_in_tenths;
+use crate::check_player;
 use fmlibre_core::FmDate;
 
 fn date(year: u16, month: u8, day: u8) -> FmDate {
@@ -35,27 +36,27 @@ fn uses_the_leap_year_length() {
 fn accepts_ages_from_one_to_one_hundred() {
     let today = date(2026, 7, 13);
     assert_eq!(
-        validate(age_in_tenths(date(2025, 7, 13), today), 100, 200),
+        check_player(age_in_tenths(date(2025, 7, 13), today), 100, 200),
         Ok(10)
     ); // 1.0
-    assert!(validate(age_in_tenths(date(2025, 7, 14), today), 100, 200).is_err()); // 0.9
+    assert!(check_player(age_in_tenths(date(2025, 7, 14), today), 100, 200).is_err()); // 0.9
     assert_eq!(
-        validate(age_in_tenths(date(1926, 7, 13), today), 100, 200),
+        check_player(age_in_tenths(date(1926, 7, 13), today), 100, 200),
         Ok(1000)
     ); // 100.0
-    assert!(validate(age_in_tenths(date(1925, 7, 12), today), 100, 200).is_err()); // 101.0
-    assert!(validate(age_in_tenths(date(2027, 1, 1), today), 100, 200).is_err()); // future
+    assert!(check_player(age_in_tenths(date(1925, 7, 12), today), 100, 200).is_err()); // 101.0
+    assert!(check_player(age_in_tenths(date(2027, 1, 1), today), 100, 200).is_err()); // future
 }
 
 #[test]
 fn accepts_abilities_from_one_to_two_hundred() {
-    assert_eq!(validate(230, 1, 1), Ok(230));
-    assert_eq!(validate(230, 100, 100), Ok(230));
-    assert_eq!(validate(230, 200, 200), Ok(230));
-    assert!(validate(230, 0, 200).is_err());
-    assert!(validate(230, 201, 200).is_err());
-    assert!(validate(230, 100, 0).is_err());
-    assert!(validate(230, 100, 201).is_err());
+    assert_eq!(check_player(230, 1, 1), Ok(230));
+    assert_eq!(check_player(230, 100, 100), Ok(230));
+    assert_eq!(check_player(230, 200, 200), Ok(230));
+    assert!(check_player(230, 0, 200).is_err());
+    assert!(check_player(230, 201, 200).is_err());
+    assert!(check_player(230, 100, 0).is_err());
+    assert!(check_player(230, 100, 201).is_err());
     // CA 不能高于 PA。
-    assert!(validate(230, 150, 100).is_err());
+    assert!(check_player(230, 150, 100).is_err());
 }
