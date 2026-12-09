@@ -136,3 +136,14 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
     }
     Ok(linked)
 }
+
+/// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
+///
+/// 关联球队本身仍由 [`linked_team_objects`] 校验；这里只把每支球队的 `club` 取出来，
+/// 让调用方看到的仍然是“俱乐部 → 关联俱乐部”，不需要处理球队。
+pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
+    Ok(linked_team_objects(session, club)?
+        .into_iter()
+        .map(|team| team.club)
+        .collect())
+}

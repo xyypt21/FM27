@@ -40,8 +40,8 @@ connect / connect_writable
    │
    ▼
 managed_clubs ──► Club
-   ├─ keeper_clubs ──► 训练经理 keeper 列表
-   └─ linked_team_objects ──► team.club
+   ├─ keeper_clubs ──► 训练经理的第一个 keeper
+   └─ linked_clubs ──► linked_team_objects
    │
    ▼
 club_team_objects ──► PointerList

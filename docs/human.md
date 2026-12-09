@@ -25,7 +25,7 @@ pub struct Club {
 pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
 ```
 
-先取训练经理 keeper 列表里第一个 keeper 记录的俱乐部，再对这个俱乐部读它运营的关联球队：
+先取训练经理 keeper 列表里第一个 keeper 记录的俱乐部，再读这个俱乐部运营的关联球队所属的俱乐部：
 
 - 第一个 keeper 记录的俱乐部，例如主控俱乐部 `899`；
 - 关联球队（例如 B 队）所属的俱乐部，例如 `876841`。
@@ -44,11 +44,11 @@ session.layout.familiarity
   → keeper + familiarity.club
   → 俱乐部对象
   → 俱乐部自己的关联球队
-  → 关联球队所属的俱乐部
+  → linked_clubs 取关联球队所属的俱乐部
   → 重复俱乐部报错
 ```
 
-关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_team_objects`；这里只取每支关联球队的 `team.club`。
+关联球队的读取和校验在 [teams.md](teams.md) 的 `linked_team_objects`；`managed_clubs` 通过 `linked_clubs` 拿到这些球队所属的俱乐部，不直接处理 `Team`。
 
 ## `keeper_clubs`
 
