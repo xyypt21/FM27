@@ -2,7 +2,7 @@
 
 球队相关读取：俱乐部自己的球队、关联球队，以及球队自己的 UID 和所属俱乐部。人类经理控制哪些俱乐部由 [human.md](human.md) 的 `managed_clubs` 决定；这里把每个俱乐部展开成球队。
 
-俱乐部和球队是两种对象：俱乐部是 [human.md](human.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。一支球队属于一个俱乐部，用 `club` 和 `index` 说明归属。
+俱乐部和球队是两种对象：俱乐部是 [human.md](human.md) 里的 `Club`，对应 `db::CLUB`；球队是本文件的 `Team`，对应 `db::TEAM`。球队属于哪个俱乐部由读取它的函数确定，`Team` 本身只保留 UID 和地址。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
@@ -18,15 +18,13 @@
 pub struct Team {
     pub uid: u32,
     pub address: u64,
-    pub club: Club,
-    pub index: usize,
 }
 ```
 
 - `uid`：球队在游戏里的 UID。上游 `TeamLayout` 没有这个字段，是本项目为 `human-club` 额外读取的。
 - `address`：球队对象地址，只在当前进程内有效。
-- `club`：所属俱乐部。
-- `index`：在所属俱乐部 `teams` 列表里的位置，`0` 是第一队。上游正是用“俱乐部 + 下标”标识一支球队。
+
+球队的所属俱乐部和它在列表里的下标都只在读取过程中使用，不存进 `Team`。
 
 球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
@@ -54,7 +52,7 @@ pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String>
 pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Team>, String>
 ```
 
-读俱乐部对象自己的球队列表，并给每支球队读出 `TEAM_UID` 和它在列表里的下标，返回球队对象。
+读俱乐部对象自己的球队列表，并给每支球队读出 `TEAM_UID`，返回球队对象。
 
 ```rust
 let list = PointerList::read(process, club.address + c.teams)
@@ -67,9 +65,9 @@ let list = PointerList::read(process, club.address + c.teams)
 然后逐支校验并读取：
 
 ```rust
-for (index, team) in list.elements(process)?.into_iter().enumerate() {
+for team in list.elements(process)?.into_iter() {
     if read_u64(process, team + t.club)? != club.address { ... }
-    teams.push(read_team(session, team, club.clone(), index)?);
+    teams.push(read_team(session, team)?);
 }
 ```
 
@@ -103,10 +101,10 @@ pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, 
 把 `linked_team_objects` 的校验结果映射成俱乐部：
 
 ```rust
-linked_team_objects(session, club)?
-    .into_iter()
-    .map(|team| team.club)
-    .collect()
+for team in linked_team_objects(session, club)? {
+    let address = read_u64(process, team.address + session.layout.team.club)?;
+    clubs.push(Club { address });
+}
 ```
 
 `human.rs` 的 `managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。球队指针、归属和重复校验都留在本文件。

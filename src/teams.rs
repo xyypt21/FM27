@@ -14,19 +14,15 @@ use crate::{duplicate, read_u32, read_u64};
 /// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
 const TEAM_UID: u64 = 0x0C;
 
-/// 一支球队，对应 `db::TEAM`；属于某个俱乐部。
+/// 一支球队，对应 `db::TEAM`。
 ///
-/// `club` 和 `index` 一起说明它是哪个俱乐部的哪一支，对应上游“俱乐部 UID + 球队下标”的
-/// 标识方式。`uid` 是本项目为 `human-club` 额外读取的字段，上游 `TeamLayout` 里没有。
+/// `uid` 是本项目为 `human-club` 额外读取的字段，上游 `TeamLayout` 里没有。球队属于哪个
+/// 俱乐部由调用方在读取时确定，不再存进 `Team`。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Team {
     pub uid: u32,
     /// 球队对象地址；只在本次进程内有效。
     pub address: u64,
-    /// 所属俱乐部。
-    pub club: Club,
-    /// 在所属俱乐部 `teams` 列表里的位置，0 是第一队。
-    pub index: usize,
 }
 
 /// 人类经理控制的所有俱乐部下面的所有球队，包括第一队、青年队和二队。
@@ -53,15 +49,10 @@ pub fn managed_team_uids(session: &Session) -> Result<Vec<u32>, String> {
         .collect())
 }
 
-/// 按对象地址读取一支球队：UID 在 `TEAM_UID`，归属由调用方传入的俱乐部和下标确定。
-fn read_team(session: &Session, address: u64, club: Club, index: usize) -> Result<Team, String> {
+/// 按对象地址读取一支球队：UID 在 `TEAM_UID`。
+fn read_team(session: &Session, address: u64) -> Result<Team, String> {
     let uid = read_u32(&session.process, address + TEAM_UID)?;
-    Ok(Team {
-        uid,
-        address,
-        club,
-        index,
-    })
+    Ok(Team { uid, address })
 }
 
 /// 读取属于 `club` 自己的球队；每支球队都必须指回该俱乐部。
@@ -76,12 +67,7 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
             )
         })?;
     let mut teams = Vec::new();
-    for (index, team) in list
-        .elements(process)
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .enumerate()
-    {
+    for team in list.elements(process).map_err(|error| error.to_string())? {
         let owner = read_u64(process, team + t.club)?;
         if owner != club.address {
             return Err(format!(
@@ -89,7 +75,7 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
                 club.address
             ));
         }
-        teams.push(read_team(session, team, club.clone(), index)?);
+        teams.push(read_team(session, team)?);
     }
     let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
     duplicate(&addresses)?;
@@ -139,11 +125,13 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
 
 /// 俱乐部运营的关联球队所属的俱乐部，按发现顺序返回。
 ///
-/// 关联球队本身仍由 [`linked_team_objects`] 校验；这里只把每支球队的 `club` 取出来，
-/// 让调用方看到的仍然是“俱乐部 → 关联俱乐部”，不需要处理球队。
+/// 关联球队本身仍由 [`linked_team_objects`] 校验；这里再按 `layout.team.club` 读出每支球队
+/// 的所属俱乐部，让调用方看到的仍然是“俱乐部 → 关联俱乐部”，不需要处理球队。
 pub(crate) fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String> {
-    Ok(linked_team_objects(session, club)?
-        .into_iter()
-        .map(|team| team.club)
-        .collect())
+    let mut clubs = Vec::new();
+    for team in linked_team_objects(session, club)? {
+        let address = read_u64(&session.process, team.address + session.layout.team.club)?;
+        clubs.push(Club { address });
+    }
+    Ok(clubs)
 }
