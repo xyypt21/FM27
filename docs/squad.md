@@ -15,7 +15,8 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 ```text
 human_clubs(session)
   → 每个主控俱乐部
-  → club_teams
+  → club_teams + linked_teams
+  → 球队地址去重
   → 每支球队
   → human_team_objects   收集对象并检查重复
   → read_player          逐个读字段
@@ -23,7 +24,7 @@ human_clubs(session)
 
 ### 所有球队
 
-上游对俱乐部 `teams` 列表的说明是“从高级队开始”。工具要的是人类经理控制的所有球队，所以遍历全部 `teams`，包括预备队、青年队和关联 B 队。
+工具要的是人类经理控制的所有球队：俱乐部自己的 `teams` 列表（含预备队、青年队），再加上 `linked_teams` 里运营的其他俱乐部高级球队（例如 B 队）。两部分合并后按地址去重，同一支球队不会读两遍。
 
 ### 不重复
 
@@ -77,16 +78,36 @@ for &team in &teams {
 
 每个球队都必须指回这个俱乐部。即使列表里混入别的指针，也能在读名单之前停下来。不再回读俱乐部的 UID，也不再限制球队数量。
 
+## `linked_teams`
+
+```rust
+fn linked_teams(session: &Session, club: &Club) -> Result<Vec<u64>, String>
+```
+
+读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队地址，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
+
+这个列表只是指针，可能包含当前俱乐部自己的球队、失效对象或重复项，所以每条都要校验：
+
+```text
+team 是用户指针
+  → team + team.club 是另一个用户指针，且不等于当前俱乐部
+  → 所属俱乐部的 UID 非 0
+  → team 出现在所属俱乐部自己的球队列表里
+```
+
+四项都成立才保留；按“所属俱乐部地址 + 球队在列表中的下标”去重。这样能避免把碰巧可读的指针当成关联球队，进而把无关球员算进名单。
+
 ## `human_team_objects`
 
 ```rust
 pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 ```
 
-1. 遍历每个主控俱乐部的每支球队；
-2. 直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
-3. 按对象地址检查重复，第二次出现即报错；
-4. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
+1. 遍历每个主控俱乐部；
+2. 合并 `club_teams` 和 `linked_teams`，按球队地址排序去重；
+3. 对每支球队直接读 `team + team.players` 的指针列表；`Ok(None)` 同样按“列表不合法”报错；
+4. 按对象地址检查重复，第二次出现即报错；`db::VIRTUAL_PLAYER`（灰人）没有真实能力字段，跳过；
+5. 返回全部对象，由 `human_team_players` 用 `read_player` 读取字段并组装 `Player`。
 
 `boost.rs` 也通过它拿到要写回的球员对象。
 
@@ -96,7 +117,7 @@ pub(crate) fn human_team_objects(session: &Session) -> Result<Vec<u64>, String>
 
 ```text
 human_clubs       人类俱乐部
-PointerList       俱乐部的球队列表、球队的球员列表
+PointerList       俱乐部的球队列表、关联球队列表、球队的球员列表
 read_player       每个球员的字段
 ```
 
