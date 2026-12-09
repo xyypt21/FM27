@@ -53,11 +53,15 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     let begin = read_u64(process, manager + familiarity.managers)?;
     let end = read_u64(process, manager + familiarity.managers + 8)?;
 
+    let club_class = mangled(CLUB_CLASS);
     let mut clubs: Vec<Club> = Vec::new();
     for at in (begin..end).step_by(8) {
         let keeper = read_u64(process, at)?;
         let address = read_u64(process, keeper + familiarity.club)?;
-        let club = read_club(session, address)?;
+        if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
+            return Err(format!("the club at {address:#x} is not a club"));
+        }
+        let club = Club { address };
         ensure_unique(&clubs, &club, "club", None)?;
         clubs.push(club);
     }
@@ -66,14 +70,4 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
         return Err("the training manager's keeper list is empty".to_owned());
     }
     Ok(clubs)
-}
-
-/// 按对象地址读取俱乐部：先确认类名。
-pub(crate) fn read_club(session: &Session, address: u64) -> Result<Club, String> {
-    let process = &session.process;
-    let club_class = mangled(CLUB_CLASS);
-    if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
-        return Err(format!("the club at {address:#x} is not a club"));
-    }
-    Ok(Club { address })
 }

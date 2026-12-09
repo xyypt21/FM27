@@ -6,7 +6,7 @@
 
 use fmlibre_core::Session;
 
-use crate::human::{Club, managed_clubs, read_club};
+use crate::human::{Club, managed_clubs};
 use crate::upstream::PointerList;
 use crate::{ensure_unique, read_u32, read_u64};
 
@@ -122,8 +122,8 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         if owner_address == club.address {
             continue;
         }
-        let Ok(owner) = read_club(session, owner_address) else {
-            continue;
+        let owner = Club {
+            address: owner_address,
         };
         let Ok(owner_teams) = club_team_objects(session, &owner) else {
             continue;
