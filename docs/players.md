@@ -94,7 +94,7 @@ let potential_ability = read_u16(process, at(p.potential_ability))?;
 ### 取值范围
 
 ```rust
-fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u16, String>
+fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String>
 ```
 
 - 年龄必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；
@@ -137,10 +137,10 @@ let age = validate(
 ### `age_in_tenths`
 
 ```rust
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32
 ```
 
-年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。这里只负责计算，返回有符号整数，出生日期晚于游戏日期时为负；范围由 `validate` 统一检查。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
+年龄以十分之一年为单位，截断到一位小数。用已满整岁加上“今年生日到今天”的天数除以当年天数（365 或 366）；生日还没到时补一整年。这里只负责计算，返回 `i32`：出生日期晚于游戏日期时年龄为负，需要用有符号类型；年份是 `u16`，最大差值的十倍放进 `u16` 会溢出，`i32` 足够。范围由 `validate` 统一检查。差一天满 23 岁算 22.9 岁，不会进位成 23.0。
 
 PA：
 

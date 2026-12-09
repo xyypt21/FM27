@@ -96,15 +96,15 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Player, Stri
 ///
 /// 用“今年生日”和“今天”在当年日历里的第几天求差；生日还没到时补一整年。
 /// 返回值可能为负（出生日期晚于游戏日期），取值范围由 [`validate`] 检查。
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64 {
+fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i32 {
     let birthday_passed = (today.month, today.day) >= (date_of_birth.month, date_of_birth.day);
-    let years = i64::from(today.year) - i64::from(date_of_birth.year) - i64::from(!birthday_passed);
+    let years = i32::from(today.year) - i32::from(date_of_birth.year) - i32::from(!birthday_passed);
     let birthday = FmDate {
         year: today.year,
         month: date_of_birth.month,
         day: date_of_birth.day,
     };
-    let year_days = i64::from(
+    let year_days = i32::from(
         FmDate {
             year: today.year,
             month: 12,
@@ -112,7 +112,7 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64 {
         }
         .day_of_year(),
     );
-    let days = i64::from(today.day_of_year()) - i64::from(birthday.day_of_year());
+    let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
     let elapsed = if days < 0 { days + year_days } else { days };
     years * 10 + elapsed * 10 / year_days
 }
@@ -120,7 +120,7 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> i64 {
 /// 校验读出的年龄、CA 和 PA：年龄 1.0 到 100.0 岁，CA/PA 1 到 200，且 CA 不能高于 PA。
 ///
 /// 通过后返回十分之一年的年龄。未来出生日期算出的负数年龄也在这里拒绝。
-fn validate(age: i64, current_ability: u16, potential_ability: u16) -> Result<u16, String> {
+fn validate(age: i32, current_ability: u16, potential_ability: u16) -> Result<u16, String> {
     if !(10..=1000).contains(&age) {
         let sign = if age < 0 { "-" } else { "" };
         return Err(format!(

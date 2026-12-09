@@ -20,11 +20,11 @@ pub(crate) struct Observation {
 
 /// 从游戏日期得到的月份，年份和月份连续编号，便于直接比较和求差。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Month(pub(crate) i64);
+pub(crate) struct Month(pub(crate) i32);
 
 impl Month {
     pub(crate) fn of(year: u16, month: u8) -> Self {
-        Self(i64::from(year) * 12 + i64::from(month) - 1)
+        Self(i32::from(year) * 12 + i32::from(month) - 1)
     }
 
     pub(crate) fn label(self) -> String {
