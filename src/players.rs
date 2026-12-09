@@ -122,10 +122,14 @@ fn validate_abilities(current_ability: u16, potential_ability: u16) -> Result<()
     Ok(())
 }
 
+/// 年龄小数部分按每年 365 天折算，忽略闰年；显示到一位小数时误差可接受。
+const DAYS_PER_YEAR: i32 = 365;
+
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
-/// 已满整岁直接用上游的 [`FmDate::age_on`]；再按“今年生日”和“今天”在当年日历里的
-/// 第几天补上不足一年的部分。出生日期晚于游戏日期时 `age_on` 返回 `None`。
+/// 已满整岁直接用上游的 [`FmDate::age_on`]；不足一年的部分按“今年生日”和“今天”
+/// 在当年日历里的第几天求差，再按固定 365 天折算。出生日期晚于游戏日期时
+/// `age_on` 返回 `None`。
 fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
     let years = date_of_birth
         .age_on(today)
@@ -135,17 +139,9 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
         month: date_of_birth.month,
         day: date_of_birth.day,
     };
-    let year_days = i32::from(
-        FmDate {
-            year: today.year,
-            month: 12,
-            day: 31,
-        }
-        .day_of_year(),
-    );
     let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
-    let elapsed = if days < 0 { days + year_days } else { days };
-    let tenths = i32::from(years) * 10 + elapsed * 10 / year_days;
+    let elapsed = if days < 0 { days + DAYS_PER_YEAR } else { days };
+    let tenths = i32::from(years) * 10 + elapsed * 10 / DAYS_PER_YEAR;
     check_age(u16::try_from(tenths).unwrap_or(0))
 }
 

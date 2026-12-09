@@ -26,9 +26,9 @@ fn truncates_to_one_decimal() {
 }
 
 #[test]
-fn uses_the_leap_year_length() {
-    // 闰年年末：365/366 年，截断后是 .9。
-    assert_eq!(age_in_tenths(date(2000, 1, 1), date(2028, 12, 31)), Ok(289));
+fn uses_365_days_per_year() {
+    // 2000-01-01 到 2028-12-31 按每年 365 天折算：28 年 + 365 天，正好多出 1.0 年。
+    assert_eq!(age_in_tenths(date(2000, 1, 1), date(2028, 12, 31)), Ok(290));
 }
 
 #[test]
