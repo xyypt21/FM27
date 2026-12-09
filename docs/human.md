@@ -11,12 +11,10 @@
 
 ```rust
 pub struct Club {
-    pub uid: u32,
     pub address: u64,
 }
 ```
 
-- `uid`：俱乐部在游戏里的 UID，来自 `layout.club.uid`。
 - `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查对象的一步。
 
 俱乐部和球队是两种对象：俱乐部对应 `db::CLUB`，球队对应 `db::TEAM`，由 [teams.md](teams.md) 的 `Team` 表示。俱乐部没有球员列表，球员挂在球队上。
@@ -105,13 +103,11 @@ if class_of(process, &session.plugin, address).as_deref() != Some(mangled("db::C
 
 `class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
-### UID
+### 地址
 
-```rust
-let uid = read_u32(process, address + session.layout.club.uid)?;
-```
+俱乐部对象只用地址标识：同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。地址只在当前进程内有效；工具如果要跨进程保存，只应保存俱乐部 UID，不能保存这个地址。
 
-UID 用于标识俱乐部，下一支工具还会用它检查地址是否失效。同一个俱乐部对象可能通过多条关联关系再次出现，所以按 `address` 去重。
+这里不读 `layout.club.uid`。需要俱乐部 UID 的调用方可以按 `address + layout.club.uid` 自行读取；库内部只关心对象地址。
 
 ## 必要性
 

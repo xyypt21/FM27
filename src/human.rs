@@ -7,8 +7,8 @@
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
 
+use crate::read_u64;
 use crate::teams::linked_team_objects;
-use crate::{read_u32, read_u64};
 
 /// 俱乐部对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const CLUB_CLASS: &str = "db::CLUB";
@@ -18,7 +18,6 @@ const CLUB_CLASS: &str = "db::CLUB";
 /// 俱乐部没有球员列表；球员挂在它下面的球队上，见 [`crate::teams::Team`]。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Club {
-    pub uid: u32,
     /// 俱乐部对象地址；只在本次进程内有效。
     pub address: u64,
 }
@@ -79,13 +78,12 @@ fn keeper_clubs(session: &Session) -> Result<Vec<Club>, String> {
     Ok(clubs)
 }
 
-/// 按对象地址读取俱乐部：先确认类名，再读 UID。
+/// 按对象地址读取俱乐部：先确认类名。
 pub(crate) fn read_club(session: &Session, address: u64) -> Result<Club, String> {
     let process = &session.process;
     let club_class = mangled(CLUB_CLASS);
     if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
         return Err(format!("the club at {address:#x} is not a club"));
     }
-    let uid = read_u32(process, address + session.layout.club.uid)?;
-    Ok(Club { uid, address })
+    Ok(Club { address })
 }

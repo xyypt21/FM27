@@ -70,7 +70,12 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
     let (process, c, t) = (&session.process, &session.layout.club, &session.layout.team);
     let list = PointerList::read(process, club.address + c.teams)
         .map_err(|error| error.to_string())?
-        .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
+        .ok_or_else(|| {
+            format!(
+                "club {:#x}: its teams list is not a valid list",
+                club.address
+            )
+        })?;
     let mut teams = Vec::new();
     for (index, team) in list
         .elements(process)
@@ -81,8 +86,8 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
         let owner = read_u64(process, team + t.club)?;
         if owner != club.address {
             return Err(format!(
-                "club {}: team {team:#x} belongs to another club",
-                club.uid
+                "club {:#x}: team {team:#x} belongs to another club",
+                club.address
             ));
         }
         teams.push(read_team(session, team, club.clone(), index)?);
@@ -103,8 +108,8 @@ pub(crate) fn linked_team_objects(session: &Session, club: &Club) -> Result<Vec<
         .map_err(|error| error.to_string())?
         .ok_or_else(|| {
             format!(
-                "club {}: its linked teams list is not a valid list",
-                club.uid
+                "club {:#x}: its linked teams list is not a valid list",
+                club.address
             )
         })?;
     let mut linked = Vec::new();

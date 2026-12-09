@@ -58,7 +58,7 @@ pub(crate) fn club_team_objects(session: &Session, club: &Club) -> Result<Vec<Te
 ```rust
 let list = PointerList::read(process, club.address + c.teams)
     .map_err(|error| error.to_string())?
-    .ok_or_else(|| format!("club {}: its teams list is not a valid list", club.uid))?;
+    .ok_or_else(|| format!("club {:#x}: its teams list is not a valid list", club.address))?;
 ```
 
 `PointerList::read` 返回 `Result<Option<PointerList>, MoveError>`：`Err` 是内存读不出，`Ok(None)` 是头部内容不构成合法列表。两种都按错误处理，不再把 `None` 当作空球队列表。
