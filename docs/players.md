@@ -20,7 +20,7 @@ pub struct Player {
 
 `address` 是球员对象地址，只在当前进程内有效；`lib.rs` 的 `write_player_ability` 用它写回 CA。`kind` 是人员区块偏移：`Some(0)` 是普通球员，`Some(0xF8)` 是球员兼教练。灰人没有能力字段，`read_player` 直接跳过，所以 `Player.kind` 实际总是 `Some`。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
 
-`Player` 同时是库对外的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。它实现了 `serde::Deserialize`，桥因此可以把 JSON 里的 `player` 直接反序列化成 `Player`；`kind` 在 JSON 里是数字，`null` 会得到 `None`。
+`Player` 同时是库对外的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。它实现了 `serde::Serialize` 和 `serde::Deserialize`：桥的 `players` 直接序列化它，`write_ca` 的 `player` 直接反序列化成它；`kind` 在 JSON 里是数字，`null` 会得到 `None`。
 
 ## `read_player`
 

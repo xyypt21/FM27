@@ -9,7 +9,7 @@
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{check_ability, check_age, read_u16, read_u32, read_u64};
 
@@ -23,7 +23,7 @@ const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
 
 /// 名单里读出的球员；只包含这个工具需要的字段，可以显示，也可以直接从桥的 JSON 反序列化。
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Player {
     /// 名和姓用空格连接。
     pub name: String,
