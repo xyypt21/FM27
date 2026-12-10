@@ -1,6 +1,6 @@
 # `squad.rs`
 
-从人类经理控制的球队出发，读出这些球队的球员。CA 的年龄规则和写回在 [boost.md](boost.md)。
+从人类经理控制的球队出发，读出这些球队的球员。增长规则在 Python 里，见 [../python/docs/boost.md](../python/docs/boost.md)；写回由 [players.md](players.md) 的 `write_player_ability` 完成。
 
 球队范围由 [teams.md](teams.md) 的 `managed_teams` 提供；这里只负责“球队 → 球队名单 → 球员”。球员字段和公开类型 `Player` 由 [players.md](players.md) 定义。
 
@@ -57,6 +57,6 @@ read_player     每个球员的字段
 
 - 球队范围的判断集中在 `human.rs`，这里只做名单遍历；
 - 重复校验集中在这里；
-- `boost.rs` 直接复用 `human_team_players`，写回时用 `Player::address`，不用再走一遍名单。
+- 桥的 `players` 直接复用 `human_team_players`，Python 写回时用 `Player::address`，不用再走一遍名单。
 
 如果工具以后只需要更少的字段，可以把这个文件缩小；如果上游提供了“直接读某队名单”的公开函数，也可以用它替换这里的球员列表读取。

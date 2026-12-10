@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fm27.bridge import Bridge, BridgeError, default_bridge_path
+from fm27.model import Change
 
 
 class RecordingInput(io.StringIO):
@@ -55,14 +56,14 @@ class BridgeTests(unittest.TestCase):
         )
 
     def test_sends_fields(self) -> None:
-        fake = FakeProcess('{"ok":true,"data":{"changes":[]}}')
+        fake = FakeProcess('{"ok":true,"data":{"connected":true}}')
         client = Bridge(fake, Path("fm27-bridge.exe"))
 
-        client.call("plan", delta=2, ages={"growth_age": 23})
+        client.connect(writable=False)
 
         self.assertEqual(
             json.loads(fake.stdin.getvalue()),
-            {"cmd": "plan", "delta": 2, "ages": {"growth_age": 23}},
+            {"cmd": "connect", "writable": False},
         )
 
     def test_returns_data(self) -> None:
@@ -117,15 +118,32 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(players[0].name, "A B")
         self.assertEqual(players[0].age_text, "24.5")
 
-    def test_parses_plan(self) -> None:
-        client = bridge(
-            '{"ok":true,"data":{"changes":[{"uid":1,"name":"A B","address":4096,"age":245,"current_ability":100,"new_ca":102,"potential_ability":120}]}}'
+    def test_writes_ca_changes(self) -> None:
+        fake = FakeProcess(
+            '{"ok":true,"data":{"written":[{"uid":1,"new_ca":102}],"failed":[{"uid":2,"reason":"changed"}]}}'
+        )
+        client = Bridge(fake, Path("fm27-bridge.exe"))
+        changes = (
+            Change(1, "A B", 4096, 245, 100, 102, 120),
+            Change(2, "C D", 8192, 200, 90, 92, 110),
         )
 
-        changes = client.plan(2, {"growth_age": 24})
+        result = client.write_ca(changes)
 
-        self.assertEqual(len(changes), 1)
-        self.assertEqual(changes[0].new_ca, 102)
+        self.assertEqual(len(result.written), 1)
+        self.assertEqual(result.written[0].new_ca, 102)
+        self.assertEqual(len(result.failed), 1)
+        self.assertEqual(result.failed[0].reason, "changed")
+        self.assertEqual(
+            json.loads(fake.stdin.getvalue()),
+            {
+                "cmd": "write_ca",
+                "changes": [
+                    {"uid": 1, "address": 4096, "ca": 100, "new_ca": 102},
+                    {"uid": 2, "address": 8192, "ca": 90, "new_ca": 92},
+                ],
+            },
+        )
 
     def test_close_is_idempotent(self) -> None:
         fake = FakeProcess()

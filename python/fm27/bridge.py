@@ -6,9 +6,10 @@ import json
 import os
 import subprocess
 import threading
+from collections.abc import Iterable
 from pathlib import Path
 
-from .model import Change, Player, Status
+from .model import Change, Failed, Player, Status, WriteResult, Written
 
 
 class BridgeError(RuntimeError):
@@ -105,11 +106,30 @@ class Bridge:
             raise BridgeError(f"unexpected players response: {raw!r}")
         return tuple(Player.from_raw(item) for item in raw["players"])
 
-    def plan(self, delta: int, ages: dict[str, int]) -> tuple[Change, ...]:
-        raw = self.call("plan", delta=delta, ages=ages)
+    def write_ca(self, changes: Iterable[Change]) -> WriteResult:
+        """逐条写回计划；单条失败通过 `WriteResult.failed` 返回。"""
+        payload = [
+            {
+                "uid": change.uid,
+                "address": change.address,
+                "ca": change.current_ability,
+                "new_ca": change.new_ca,
+            }
+            for change in changes
+        ]
+        raw = self.call("write_ca", changes=payload)
         if not isinstance(raw, dict):
-            raise BridgeError(f"unexpected plan response: {raw!r}")
-        return tuple(Change.from_raw(item) for item in raw["changes"])
+            raise BridgeError(f"unexpected write_ca response: {raw!r}")
+        return WriteResult(
+            written=tuple(
+                Written(uid=item["uid"], new_ca=item["new_ca"])
+                for item in raw["written"]
+            ),
+            failed=tuple(
+                Failed(uid=item["uid"], reason=item["reason"])
+                for item in raw["failed"]
+            ),
+        )
 
     def close(self) -> None:
         """请求桥退出，超时后强制结束。可重复调用。"""

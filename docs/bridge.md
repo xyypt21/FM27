@@ -34,8 +34,6 @@ cargo build -p fm27-read --bin fm27-bridge
 {"cmd":"connect","writable":true}
 {"cmd":"status"}
 {"cmd":"players"}
-{"cmd":"plan","delta":2,"ages":{"growth_age":23,"ninety_age":21,"eighty_age":19,"seventy_age":17}}
-{"cmd":"boost","delta":2,"ages":{"growth_age":23,"ninety_age":21,"eighty_age":19,"seventy_age":17}}
 {"cmd":"write_ca","changes":[{"uid":33082938,"address":123456,"ca":132,"new_ca":134}]}
 {"cmd":"quit"}
 ```
@@ -90,39 +88,7 @@ cargo build -p fm27-read --bin fm27-bridge
 }
 ```
 
-`address` 只在当前游戏进程内有效，写回 CA 时原样传回。`age` 是十分之一年，`245` 表示 24.5 岁。
-
-### `plan`
-
-按年龄档位计算这一轮会改哪些球员，不写入：
-
-```json
-{
-  "changes": [
-    {
-      "uid": 33082938,
-      "name": "Adam Markhiev",
-      "address": 123456,
-      "age": 245,
-      "current_ability": 132,
-      "new_ca": 134,
-      "potential_ability": 142
-    }
-  ]
-}
-```
-
-规则和 `fm27-month-ca` 相同：`delta` 是 `1..=200`；四个年龄档都在 `1..=100` 岁，且满足 `seventy <= eighty <= ninety <= growth`；CA 不超过 PA 的固定比例。已经到上限的球员不会出现在结果里。
-
-### `boost`
-
-按同样的参数直接写入，返回实际改动的球员数：
-
-```json
-{"changed":53}
-```
-
-写入使用库里的 `boost_human_team_abilities`。需要 `connect` 时 `writable:true`；只读会话返回错误。写失败直接返回错误，不重试。
+`address` 只在当前游戏进程内有效，写回 CA 时原样传回。`age` 是十分之一年，`245` 表示 24.5 岁。增长规则不经过桥，Python 用这些字段自己算 `new_ca`，见 [../python/docs/boost.md](../python/docs/boost.md)。
 
 ### `write_ca`
 
@@ -135,7 +101,7 @@ cargo build -p fm27-read --bin fm27-bridge
 }
 ```
 
-每条写入都会重新确认地址上的 UID 和旧 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
+每条写入都会重新确认地址上的 UID 和旧 CA，并拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
 
 ### `quit`
 
@@ -184,12 +150,9 @@ bridge = Bridge("target/debug/fm27-bridge.exe")
 print(bridge.call("status"))
 bridge.call("connect", writable=True)
 players = bridge.call("players")["players"]
-changes = bridge.call("plan", delta=2, ages={
-    "growth_age": 23,
-    "ninety_age": 21,
-    "eighty_age": 19,
-    "seventy_age": 17,
-})["changes"]
+bridge.call("write_ca", changes=[
+    {"uid": 33082938, "address": 123456, "ca": 132, "new_ca": 134},
+])
 bridge.close()
 ```
 
@@ -199,7 +162,7 @@ Windows 下用 `pythonw.exe` 启动界面时，`subprocess.Popen` 要加 `creati
 
 会话只存在于桥进程里。游戏退出、读档切换或进程重启后，读取会返回错误；调用方重新发一次 `connect` 即可。`status` 不会自动重连。
 
-`write_ca` 的 UID 和旧 CA 校验能避免把计划写到错误的人身上，但不能防止两个桥同时写同一名球员。需要长期运行时，应由界面保证只启动一个桥进程。
+`write_ca` 的 UID、旧 CA 和 PA 校验能避免把计划写到错误的人身上，但不能防止两个桥同时写同一名球员。需要长期运行时，应由界面保证只启动一个桥进程。
 
 桥只做定向读取和 CA 写入，不扫描俱乐部总表、球员总表或插件内存。`address` 不能脱离本桥使用，它只是当前进程里的对象地址。
 

@@ -1,4 +1,4 @@
-"""桥返回的只读数据；字段和 `src/bridge.rs` 的 JSON 一一对应。"""
+"""桥返回的数据、界面用的计划类型和写入结果。"""
 
 from dataclasses import dataclass
 
@@ -51,6 +51,58 @@ class Player:
 
 
 @dataclass(frozen=True)
+class Observation:
+    """一次月份观察；`loads` 读不到时为 `None`。"""
+
+    year: int
+    month: int
+    loads: int | None
+
+    @classmethod
+    def from_status(cls, status: Status) -> "Observation | None":
+        if not status.connected or not status.game_date:
+            return None
+        try:
+            year, month, _ = (int(part) for part in status.game_date.split("-"))
+        except (TypeError, ValueError):
+            return None
+        return cls(year=year, month=month, loads=status.loads)
+
+    def label(self) -> str:
+        return f"{self.year:04}-{self.month:02}"
+
+    def months_since(self, previous: "Observation") -> int:
+        """距离 `previous` 过去了几个月；负数表示日期倒退。"""
+        return (self.year - previous.year) * 12 + self.month - previous.month
+
+    def load_changed(self, previous: "Observation") -> bool:
+        """存档计数变化说明游戏读了存档或重启；任一次读不到时无法判断。"""
+        return (
+            previous.loads is not None
+            and self.loads is not None
+            and previous.loads != self.loads
+        )
+
+
+@dataclass(frozen=True)
+class Written:
+    uid: int
+    new_ca: int
+
+
+@dataclass(frozen=True)
+class Failed:
+    uid: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class WriteResult:
+    written: tuple[Written, ...]
+    failed: tuple[Failed, ...]
+
+
+@dataclass(frozen=True)
 class Change:
     uid: int
     name: str
@@ -75,3 +127,4 @@ class Change:
     @property
     def age_text(self) -> str:
         return format_age(self.age)
+

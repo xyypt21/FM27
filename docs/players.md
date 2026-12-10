@@ -17,7 +17,7 @@ pub struct Player {
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
-`address` 是球员对象地址，只在当前进程内有效；`write_current_ability` 用它写回 CA。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由工具自己格式化。
+`address` 是球员对象地址，只在当前进程内有效；`write_player_ability` 用它写回 CA。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
 
 `Player` 同时是库对外的球员类型，`squad` 直接返回它，不再另建一套字段相同的输出结构。
 
@@ -51,7 +51,7 @@ pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, 
 - `db::ACTUAL_PLAYER_AND_NON_PLAYER`：球员兼教练，`PlayerKind::Coach`，偏移 `0xF8`；
 - `db::VIRTUAL_PLAYER`：虚拟球员（灰人），`PlayerKind::Virtual`；没有真实能力字段。
 
-`read_player` 和 `write_current_ability` 都先调用它：
+`read_player` 和 `write_player_ability` 都先调用它：
 
 ```rust
 let Some(shift) = player_kind(session, object)?.shift() else {
@@ -59,7 +59,7 @@ let Some(shift) = player_kind(session, object)?.shift() else {
 };
 ```
 
-`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回 `None`。`read_player` 遇到 `None` 直接返回 `Ok(None)`，所以灰人不会读字段；`write_current_ability` 不应收到灰人，收到时返回错误。
+`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回 `None`。`read_player` 遇到 `None` 直接返回 `Ok(None)`，所以灰人不会读字段；`write_player_ability` 收到灰人时返回错误。
 
 类名读不出、或其他类，`player_kind` 返回 `Err`，错误文本带上对象地址和实际类名。名单里出现非球员对象说明名单和读取逻辑不匹配，应当让工具报错，而不是悄悄少人。
 
@@ -75,7 +75,7 @@ let Some(shift) = player_kind(session, object)?.shift() else {
 };
 ```
 
-跳过逻辑集中在 `players.rs`，`squad` 和 `boost` 只需要处理 `read_player` 返回的 `Option`。`read_player` 仍然对真正的未知类报错。
+跳过逻辑集中在 `players.rs`，`squad` 只需要处理 `read_player` 返回的 `Option`。`read_player` 仍然对真正的未知类报错。
 
 ### `at`
 
@@ -154,29 +154,6 @@ potential_ability,
 
 PA 是 2 字节，按 `u16` 原样保存，不做符号转换。
 
-## `write_current_ability`
-
-```rust
-pub(crate) fn write_current_ability(
-    session: &Session,
-    object: u64,
-    ability: u16,
-) -> Result<(), String>
-```
-
-```rust
-let Some(shift) = player_kind(session, object)?.shift() else {
-    return Err(format!(
-        "player object {object:#x}: virtual players have no ability fields"
-    ));
-};
-write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
-```
-
-先做和读取一样的类名校验，再把 2 字节的 CA 写回原位置。CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。
-
-写入要求 `session` 由 `connect_writable` 打开；只读会话会在 `write_u16` 里被上游拒绝。
-
 ## `write_player_ability`
 
 ```rust
@@ -189,17 +166,18 @@ pub fn write_player_ability(
 ) -> Result<(), String>
 ```
 
-供桥和以后的图形界面使用。调用方通常先读到一份名单，过一段时间再把计划写回；这时不能假设地址上还是同一个人。写入按顺序做五步：
+供桥和 Python 界面使用。调用方通常先读到一份名单，过一段时间再把计划写回；这时不能假设地址上还是同一个人。写入按顺序做六步：
 
 1. 确认会话有写权限，`new_ca` 在 `1..=200`；
 2. 用 `player_kind` 确认对象仍是普通球员或球员兼教练；
 3. 读地址上的 UID，必须等于 `expected_uid`；
 4. 读地址上的 CA，必须等于 `expected_ca`，也就是计划时的旧值；
-5. 写入后回读，必须等于 `new_ca`。
+5. 读 PA，`new_ca` 不能高于 PA；
+6. 写入后回读，必须等于 `new_ca`。
 
-任一步失败都返回 `Err`，不写入或不做第二次尝试。UID 和 CA 的校验是分开的：UID 对上但 CA 变了，说明计划已经过期，重新读名单即可；UID 对不上，说明地址被复用，必须丢弃整份计划。
+任一步失败都返回 `Err`，不写入或不做第二次尝试。UID 和 CA 的校验是分开的：UID 对上但 CA 变了，说明计划已经过期，重新读名单即可；UID 对不上，说明地址被复用，必须丢弃整份计划。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。
 
-`write_current_ability` 仍然是 CLI 内部用的快速路径，不做这些校验；CLI 的读取和写入在同一次调用里完成，且失败就退出。桥用这个带校验的版本，避免 Python 保存的地址和旧 CA 过期后写错人。
+CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
 
 ## 必要性
 

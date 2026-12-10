@@ -146,27 +146,8 @@ fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
     check_age(u16::try_from(tenths).unwrap_or(0))
 }
 
-/// 把 `object` 的当前能力改为 `ability`。CA 位于人员区块之前，偏移不受类名影响，
-/// 但仍先校验对象确实是球员。
-pub(crate) fn write_current_ability(
-    session: &Session,
-    object: u64,
-    ability: u16,
-) -> Result<(), String> {
-    let p = &session.layout.player;
-    let Some(shift) = player_kind(session, object)?.shift() else {
-        return Err(format!(
-            "player object {object:#x}: virtual players have no ability fields"
-        ));
-    };
-    write_u16(
-        &session.process,
-        object + p.at(p.current_ability, shift),
-        ability,
-    )
-}
-
-/// 带校验地写回 CA：地址上的 UID 和 CA 都必须还是计划时的值，写完再读回确认。
+/// 带校验地写回 CA：地址上的 UID 和 CA 都必须还是计划时的值，新 CA 不能高于 PA，
+/// 写完再读回确认。
 ///
 /// 用于预览和实际写入之间可能隔了一段时间的场景，避免名单或 CA 变化后写错人。
 pub fn write_player_ability(
@@ -197,6 +178,12 @@ pub fn write_player_ability(
     if ca != expected_ca {
         return Err(format!(
             "player {expected_uid}: expected CA {expected_ca}, found {ca}"
+        ));
+    }
+    let potential = read_u16(process, object + p.at(p.potential_ability, shift))?;
+    if new_ca > potential {
+        return Err(format!(
+            "player {expected_uid}: new CA {new_ca} is higher than PA {potential}"
         ));
     }
     write_u16(process, at, new_ca)?;

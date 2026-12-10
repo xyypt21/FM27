@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{Ages, CaChange, Command, run, status};
+use super::{CaChange, Command, run, status};
 
 fn parse(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
@@ -19,33 +19,6 @@ fn parses_every_command() {
     assert_eq!(parse(json!({ "cmd": "status" })), Command::Status);
     assert_eq!(parse(json!({ "cmd": "players" })), Command::Players);
     assert_eq!(parse(json!({ "cmd": "quit" })), Command::Quit);
-}
-
-#[test]
-fn parses_the_age_limits() {
-    let command = parse(json!({
-        "cmd": "plan",
-        "delta": 2,
-        "ages": {
-            "growth_age": 23,
-            "ninety_age": 21,
-            "eighty_age": 19,
-            "seventy_age": 17,
-        },
-    }));
-    let Command::Plan { delta, ages } = command else {
-        panic!("expected plan");
-    };
-    assert_eq!(delta, 2);
-    assert_eq!(
-        ages,
-        Ages {
-            growth_age: 23,
-            ninety_age: 21,
-            eighty_age: 19,
-            seventy_age: 17,
-        }
-    );
 }
 
 #[test]

@@ -7,8 +7,6 @@
 //! {"cmd":"connect","writable":false}
 //! {"cmd":"status"}
 //! {"cmd":"players"}
-//! {"cmd":"plan","delta":2,"ages":{"growth_age":23,"ninety_age":21,"eighty_age":19,"seventy_age":17}}
-//! {"cmd":"boost","delta":2,"ages":{"growth_age":23,"ninety_age":21,"eighty_age":19,"seventy_age":17}}
 //! {"cmd":"write_ca","changes":[{"uid":1,"address":4096,"ca":100,"new_ca":102}]}
 //! {"cmd":"quit"}
 //! ```
@@ -25,8 +23,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    AbilityAges, PlannedChange, Player, Session, boost_human_team_abilities, connect,
-    connect_writable, game_status, human_team_players, plan_human_team_abilities,
+    Player, Session, connect, connect_writable, game_status, human_team_players,
     write_player_ability,
 };
 
@@ -67,38 +64,10 @@ enum Command {
     },
     Status,
     Players,
-    Plan {
-        delta: u16,
-        ages: Ages,
-    },
-    Boost {
-        delta: u16,
-        ages: Ages,
-    },
     WriteCa {
         changes: Vec<CaChange>,
     },
     Quit,
-}
-
-/// 桥协议里的四个年龄档位。
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
-struct Ages {
-    growth_age: u16,
-    ninety_age: u16,
-    eighty_age: u16,
-    seventy_age: u16,
-}
-
-impl From<Ages> for AbilityAges {
-    fn from(ages: Ages) -> Self {
-        Self {
-            growth_age: ages.growth_age,
-            ninety_age: ages.ninety_age,
-            eighty_age: ages.eighty_age,
-            seventy_age: ages.seventy_age,
-        }
-    }
 }
 
 /// 一次 CA 写入：地址和 UID 来自 `players` 的返回，`ca` 是读取时的旧值。
@@ -144,20 +113,6 @@ fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
                 Err(error) => (failure(error), false),
             },
         },
-        Command::Plan { delta, ages } => match session.as_ref() {
-            None => (not_connected(), false),
-            Some(session) => match plan(session, delta, ages) {
-                Ok(data) => (success(data), false),
-                Err(error) => (failure(error), false),
-            },
-        },
-        Command::Boost { delta, ages } => match session.as_ref() {
-            None => (not_connected(), false),
-            Some(session) => match boost(session, delta, ages) {
-                Ok(data) => (success(data), false),
-                Err(error) => (failure(error), false),
-            },
-        },
         Command::WriteCa { changes } => match session.as_ref() {
             None => (not_connected(), false),
             Some(session) => match write_ca(session, &changes) {
@@ -193,20 +148,6 @@ fn players(session: &Session) -> Result<Value, String> {
     }))
 }
 
-/// 只计算本轮会改哪些球员，不写入。
-fn plan(session: &Session, delta: u16, ages: Ages) -> Result<Value, String> {
-    let changes = plan_human_team_abilities(session, delta, ages.into())?;
-    Ok(json!({
-        "changes": changes.iter().map(change_json).collect::<Vec<_>>(),
-    }))
-}
-
-/// 按年龄档位和 PA 比例写入 CA，返回改动的球员数。
-fn boost(session: &Session, delta: u16, ages: Ages) -> Result<Value, String> {
-    let changed = boost_human_team_abilities(session, delta, ages.into())?;
-    Ok(json!({ "changed": changed }))
-}
-
 /// 逐条写入 CA：先确认对象仍是同一名球员，再确认 CA 没变，写在独立的 `failed` 里。
 fn write_ca(session: &Session, changes: &[CaChange]) -> Result<Value, String> {
     let mut written = Vec::new();
@@ -234,18 +175,6 @@ fn player_json(player: &Player) -> Value {
         "age": player.age,
         "current_ability": player.current_ability,
         "potential_ability": player.potential_ability,
-    })
-}
-
-fn change_json(change: &PlannedChange) -> Value {
-    json!({
-        "uid": change.uid,
-        "name": change.name,
-        "address": change.address,
-        "age": change.age,
-        "current_ability": change.current_ability,
-        "new_ca": change.new_ca,
-        "potential_ability": change.potential_ability,
     })
 }
 

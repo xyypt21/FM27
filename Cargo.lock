@@ -69,13 +69,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fm27-month-ca"
-version = "0.1.0"
-dependencies = [
- "fm27-read",
-]
-
-[[package]]
 name = "fm27-read"
 version = "0.1.0"
 dependencies = [
