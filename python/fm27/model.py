@@ -30,7 +30,7 @@ class Player:
     uid: int
     name: str
     address: int
-    kind: str
+    kind: int | None
     age: int
     current_ability: int
     potential_ability: int
@@ -53,7 +53,9 @@ class Player:
 
     @property
     def kind_text(self) -> str:
-        return "Player/coach" if self.kind == "coach" else "Player"
+        if self.kind is None:
+            return "Unknown"
+        return "Player/coach" if self.kind == 0xF8 else "Player"
 
 
 @dataclass(frozen=True)

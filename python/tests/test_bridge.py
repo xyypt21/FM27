@@ -109,14 +109,15 @@ class BridgeTests(unittest.TestCase):
 
     def test_parses_players(self) -> None:
         client = bridge(
-            '{"ok":true,"data":{"players":[{"uid":1,"name":"A B","address":4096,"kind":"actual","age":245,"current_ability":100,"potential_ability":120}]}}'
+            '{"ok":true,"data":{"players":[{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120}]}}'
         )
 
         players = client.players()
 
         self.assertEqual(len(players), 1)
         self.assertEqual(players[0].name, "A B")
-        self.assertEqual(players[0].kind, "actual")
+        self.assertEqual(players[0].kind, 0)
+        self.assertEqual(players[0].kind_text, "Player")
         self.assertEqual(players[0].age_text, "24.5")
 
     def test_writes_ca_changes(self) -> None:

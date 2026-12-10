@@ -2,7 +2,7 @@
 //! `0xF8`。类名不对或字段读不出都返回错误，由调用方决定如何终止。
 //!
 //! 关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
-//! [`player_kind`] 归类后由调用方跳过。
+//! [`player_shift`] 归类后由调用方跳过。
 //!
 //! 上游公开的 `read_players` 要先扫完整球员表，`read_player_details` 又要先有
 //! `PlayerSummary`；这两个工具只需要球队名单里的单个对象，所以字段读取留在这里。
@@ -29,57 +29,29 @@ pub struct Player {
     pub uid: u32,
     /// 球员对象地址；只在本次进程内有效，写回 CA 时使用。
     pub address: u64,
-    /// 对象类型；`read_player` 不会返回虚拟球员。
-    pub kind: &'static str,
+    /// 人员区块偏移；普通球员是 `0`，球员兼教练是 `0xF8`。灰人不会出现在 `Player` 里，
+    /// 所以这里实际总是 `Some`。
+    pub kind: Option<u64>,
     /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
     pub age: u16,
     pub current_ability: u16,
     pub potential_ability: u16,
 }
 
-/// 名单里可能出现的球员对象类型，按 RTTI 类名区分；只在读取时用来选择字段偏移。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PlayerKind {
-    /// 普通球员，人员区块用偏移 0。
-    Actual,
-    /// 球员兼教练，人员区块偏移 `0xF8`。
-    Coach,
-    /// 虚拟球员（灰人），没有真实能力字段。
-    Virtual,
-}
-
-impl PlayerKind {
-    /// 写进 `Player.kind` 的短名称。
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Actual => "actual",
-            Self::Coach => "coach",
-            Self::Virtual => "virtual",
-        }
-    }
-
-    /// 人员区块偏移；虚拟球员没有可读字段，返回 `None`。
-    fn shift(self) -> Option<u64> {
-        match self {
-            Self::Actual => Some(0),
-            Self::Coach => Some(0xF8),
-            Self::Virtual => None,
-        }
-    }
-}
-
-/// 读 RTTI 类名并归类；读不出或不是已知的球员类都返回错误。
-pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, String> {
+/// 读 RTTI 类名并返回人员区块偏移；灰人返回 `None`。
+///
+/// 普通球员是 `0`，球员兼教练是 `0xF8`。读不出类名或不是已知的球员类都返回错误。
+pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>, String> {
     let class = class_of(&session.process, &session.plugin, object)
         .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
     if class == mangled(PLAYER_CLASS) {
-        return Ok(PlayerKind::Actual);
+        return Ok(Some(0));
     }
     if class == mangled(PLAYER_COACH_CLASS) {
-        return Ok(PlayerKind::Coach);
+        return Ok(Some(0xF8));
     }
     if class == mangled(VIRTUAL_PLAYER_CLASS) {
-        return Ok(PlayerKind::Virtual);
+        return Ok(None);
     }
     Err(format!(
         "player object {object:#x} has an unexpected class {class}"
@@ -91,8 +63,7 @@ pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, 
 /// 灰人没有真实能力字段，直接返回 `None`；其他类名不对或字段读不出时返回错误。
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
-    let kind = player_kind(session, object)?;
-    let Some(shift) = kind.shift() else {
+    let Some(shift) = player_shift(session, object)? else {
         return Ok(None);
     };
     let at = |offset: u64| object + p.at(offset, shift);
@@ -119,7 +90,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         name: format!("{first_name} {last_name}"),
         uid,
         address: object,
-        kind: kind.as_str(),
+        kind: Some(shift),
         age,
         current_ability,
         potential_ability,
@@ -197,7 +168,7 @@ fn prepare_ca_write(
     new_ca: u16,
 ) -> Result<u64, String> {
     let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player_kind(session, object)?.shift() else {
+    let Some(shift) = player_shift(session, object)? else {
         return Err(format!(
             "player object {object:#x}: virtual players have no ability fields"
         ));
