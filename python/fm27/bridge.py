@@ -57,33 +57,37 @@ class Bridge:
         return cls(process)
 
     def call(self, cmd: str, **fields: object) -> object:
-        """发送一条命令，返回响应里的 `data`。"""
+        """发送一条命令；只接受 `ok` 为真或假的响应。"""
         with self._lock:
             if self._closed:
                 raise BridgeError("the bridge is closed")
-            process = self._process
-            if process.poll() is not None:
-                raise BridgeError("the bridge is not available: the process has exited")
 
             request = json.dumps({"cmd": cmd, **fields}, ensure_ascii=False)
             try:
-                process.stdin.write(request + "\n")
-                process.stdin.flush()
-                line = process.stdout.readline()
+                self._process.stdin.write(request + "\n")
+                self._process.stdin.flush()
+                line = self._process.stdout.readline()
             except OSError as error:
                 raise BridgeError(f"the bridge is not available: {error}") from error
-
             if not line:
-                raise BridgeError("the bridge exited without a response")
+                raise BridgeError("the bridge is not available")
+
             try:
                 answer = json.loads(line)
             except json.JSONDecodeError as error:
-                raise BridgeError(f"invalid bridge response: {line.rstrip()}") from error
-            if not isinstance(answer, dict) or "ok" not in answer:
-                raise BridgeError(f"unexpected bridge response: {answer!r}")
-            if not answer["ok"]:
+                raise BridgeError(
+                    f"the bridge sent an unexpected response: {line.rstrip()}"
+                ) from error
+            if not isinstance(answer, dict):
+                raise BridgeError(
+                    f"the bridge sent an unexpected response: {answer!r}"
+                )
+
+            if answer.get("ok") is True:
+                return answer.get("data")
+            if answer.get("ok") is False:
                 raise BridgeError(str(answer.get("error", "unknown bridge error")))
-            return answer.get("data")
+            raise BridgeError(f"the bridge sent an unexpected response: {answer!r}")
 
     def connect(self, writable: bool = False) -> Status:
         """建立会话；预览阶段固定用只读。"""

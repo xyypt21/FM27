@@ -43,20 +43,18 @@ def call(self, cmd: str, **fields: object) -> object
 这是唯一的收发入口，所有命令都经过它：
 
 1. 加锁，保证同一时间只有一条请求；
-2. 检查桥是否已关闭、进程是否已退出；
+2. 已经调用过 `close()` 时直接报错；
 3. 把 `{"cmd": cmd, **fields}` 序列化成一行，写入标准输入并刷新；
-4. 读一行标准输出并解析成 JSON；
-5. 检查响应是对象、带 `ok` 字段且为真；
-6. 返回 `data`。
+4. 读一行标准输出；读不到内容说明桥不可用；
+5. 解析 JSON，只接受 `{"ok": true, ...}` 和 `{"ok": false, ...}` 两种对象；
+6. `ok` 为真时返回 `data`，为假时抛出桥给出的 `error`，其他形状一律报错。
 
-可能抛出的错误：
+可能抛出的错误只有四类：
 
 - `the bridge is closed`：已经调用过 `close()`；
-- `the bridge is not available: ...`：桥进程已退出，或管道读写失败；
-- `the bridge exited without a response`：`readline()` 返回空字符串，说明桥进程已经退出或关闭了标准输出，不是收到了一行空内容；
-- `invalid bridge response: ...`：返回的不是合法 JSON；
-- `unexpected bridge response: ...`：不是带 `ok` 的对象；
-- 桥返回的 `error` 文本：命令本身失败。
+- `the bridge is not available: ...`：桥进程已退出、管道读写失败，或读到空响应；
+- `the bridge sent an unexpected response: ...`：不是合法 JSON，或不是 `ok` 为布尔值的对象；
+- 桥返回的 `error` 文本：`ok:false` 时命令本身失败。
 
 `status` 在未连接时返回的是 `ok:true` 加 `data.connected:false`，所以 `call` 不会抛错；`players` 和 `write_ca` 在未连接时才返回 `ok:false`。
 
