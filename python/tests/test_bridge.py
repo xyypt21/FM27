@@ -100,7 +100,6 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(len(players), 1)
         self.assertEqual(players[0].name, "A B")
         self.assertEqual(players[0].kind, 0)
-        self.assertEqual(players[0].kind_text, "Player")
         self.assertEqual(players[0].age_text, "24.5")
 
     def test_writes_ca_changes(self) -> None:
@@ -109,8 +108,28 @@ class BridgeTests(unittest.TestCase):
         )
         client = Bridge(fake)
         changes = (
-            Change(1, "A B", 4096, 0, 245, 100, 102, 120, 120),
-            Change(2, "C D", 8192, 0, 200, 90, 92, 110, 110),
+            Change(
+                uid=1,
+                name="A B",
+                address=4096,
+                kind=0,
+                age=245,
+                current_ability=100,
+                new_ca=102,
+                potential_ability=120,
+                ceiling=120,
+            ),
+            Change(
+                uid=2,
+                name="C D",
+                address=8192,
+                kind=0,
+                age=200,
+                current_ability=90,
+                new_ca=92,
+                potential_ability=110,
+                ceiling=110,
+            ),
         )
 
         result = client.write_ca(changes)
@@ -171,15 +190,17 @@ class BridgeTests(unittest.TestCase):
                 self.assertEqual(default_bridge_path(), executable)
 
     def test_bridge_path_falls_back_to_target_debug(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
-            with patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27_preview.pyw")]):
-                self.assertEqual(
-                    default_bridge_path(),
-                    Path(__file__).resolve().parents[2]
-                    / "target"
-                    / "debug"
-                    / "fm27-bridge.exe",
-                )
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27_preview.pyw")]),
+        ):
+            self.assertEqual(
+                default_bridge_path(),
+                Path(__file__).resolve().parents[2]
+                / "target"
+                / "debug"
+                / "fm27-bridge.exe",
+            )
 
 
 if __name__ == "__main__":

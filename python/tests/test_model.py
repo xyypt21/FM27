@@ -1,6 +1,6 @@
 import unittest
 
-from fm27.model import Change, Player, Status, format_age
+from fm27.model import Player, Status, format_age
 
 
 class ModelTests(unittest.TestCase):
@@ -41,25 +41,6 @@ class ModelTests(unittest.TestCase):
 
         self.assertEqual(player.uid, 1)
         self.assertEqual(player.age_text, "24.5")
-        self.assertEqual(player.kind_text, "Player")
-
-    def test_reads_change(self) -> None:
-        change = Change.from_raw(
-            {
-                "uid": 1,
-                "name": "A B",
-                "address": 4096,
-                "kind": 0,
-                "age": 245,
-                "current_ability": 100,
-                "new_ca": 102,
-                "potential_ability": 120,
-            }
-        )
-
-        self.assertEqual(change.current_ability, 100)
-        self.assertEqual(change.new_ca, 102)
-        self.assertEqual(change.ceiling, 120)
 
 
 if __name__ == "__main__":

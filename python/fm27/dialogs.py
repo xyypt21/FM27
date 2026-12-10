@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class GrowthSettingsDialog(tk.Toplevel):
     """编辑 Delta 和四个年龄档；按 OK 时校验并写回主窗口。"""
 
-    def __init__(self, parent: "App") -> None:
+    def __init__(self, parent: App) -> None:
         super().__init__(parent)
         self.title("Growth settings")
         self.resizable(False, False)

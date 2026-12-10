@@ -30,7 +30,7 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 ## `validate_boost`
 
 ```python
-def validate_boost(delta: int, ages: AbilityAges) -> AbilityAges
+def validate_boost(delta: int, ages: AbilityAges) -> None
 ```
 
 增 CA 的输入集中在这里校验：
@@ -39,7 +39,7 @@ def validate_boost(delta: int, ages: AbilityAges) -> AbilityAges
 - 四个年龄都在 `1..=100`；
 - `seventy_age <= eighty_age <= ninety_age <= growth_age`。
 
-不合法时抛出 `BoostError`。`plan` 会先调用它，参数错误在读取名单之后、写入之前就会失败。
+不合法时抛出 `ValueError`。`plan` 会先调用它，参数错误在读取名单之后、写入之前就会失败。
 
 ## `plan`
 

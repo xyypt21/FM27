@@ -1,6 +1,6 @@
 import unittest
 
-from fm27.boost import AbilityAges, BoostError, plan, validate_boost
+from fm27.boost import AbilityAges, plan, validate_boost
 from fm27.model import Player
 
 
@@ -44,16 +44,16 @@ class AbilityAgesTests(unittest.TestCase):
         self.assertIsNone(ages.ceiling(231, 100))
 
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
-        self.assertEqual(validate_boost(1, valid_ages()), valid_ages())
-        self.assertEqual(validate_boost(200, valid_ages()), valid_ages())
+        validate_boost(1, valid_ages())
+        validate_boost(200, valid_ages())
         for bad in (0, 201):
-            with self.assertRaises(BoostError):
+            with self.assertRaises(ValueError):
                 validate_boost(bad, valid_ages())
 
     def test_accepts_ages_from_one_to_one_hundred(self) -> None:
         valid = valid_ages()
         for bad in (0, 101):
-            with self.assertRaises(BoostError):
+            with self.assertRaises(ValueError):
                 validate_boost(
                     1,
                     AbilityAges(
@@ -66,7 +66,7 @@ class AbilityAgesTests(unittest.TestCase):
 
     def test_rejects_age_tiers_out_of_order(self) -> None:
         valid = valid_ages()
-        with self.assertRaises(BoostError):
+        with self.assertRaises(ValueError):
             validate_boost(
                 1,
                 AbilityAges(

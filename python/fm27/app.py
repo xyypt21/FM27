@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Sequence
-from datetime import datetime
+from time import strftime
 from tkinter import ttk
 
 from .boost import AbilityAges
@@ -23,7 +23,6 @@ class App(tk.Tk):
         self.geometry("1020x680")
         self.minsize(800, 520)
 
-        self._watching = False
         self._watch_job: str | None = None
         self._controller = Controller(self)
 
@@ -109,25 +108,24 @@ class App(tk.Tk):
             self._notebook.select(0)
 
     def on_log(self, message: str) -> None:
-        self._log(message)
+        stamp = strftime("%H:%M:%S")
+        self._log_text.configure(state="normal")
+        self._log_text.insert("end", f"{stamp}  {message}\n")
+        self._log_text.see("end")
+        self._log_text.configure(state="disabled")
 
     def _startup(self) -> None:
-        self._log("starting; auto-connecting to the game")
-        self._watching = True
+        self.on_log("starting; auto-connecting to the game")
         self._schedule_watch(0)
 
     def _on_settings(self) -> None:
         GrowthSettingsDialog(self)
 
     def _schedule_watch(self, delay_ms: int = POLL_INTERVAL_MS) -> None:
-        if not self._watching:
-            return
         self._watch_job = self.after(delay_ms, self._watch_tick)
 
     def _watch_tick(self) -> None:
         self._watch_job = None
-        if not self._watching:
-            return
         try:
             self._controller.tick()
         finally:
@@ -139,16 +137,8 @@ class App(tk.Tk):
     def apply_settings(self, delta: int, ages: AbilityAges) -> None:
         self._controller.apply_settings(delta, ages)
 
-    def _log(self, message: str) -> None:
-        stamp = datetime.now().strftime("%H:%M:%S")
-        self._log_text.configure(state="normal")
-        self._log_text.insert("end", f"{stamp}  {message}\n")
-        self._log_text.see("end")
-        self._log_text.configure(state="disabled")
-
     def _on_close(self) -> None:
         try:
-            self._watching = False
             if self._watch_job is not None:
                 self.after_cancel(self._watch_job)
                 self._watch_job = None

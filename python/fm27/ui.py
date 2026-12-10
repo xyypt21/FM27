@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
 import tkinter as tk
+from collections.abc import Iterable, Sequence
 from tkinter import ttk
 
 from .model import Status

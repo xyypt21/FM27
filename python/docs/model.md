@@ -53,7 +53,7 @@ class Player:
 - `age` 是十分之一年；
 - `from_raw` 要求 JSON 里这些字段都存在，缺字段会抛 `KeyError`。
 
-`age_text` 返回一位小数的年龄。`kind_text` 返回界面文字：`None` 是 `Unknown`，`0xF8` 是 `Player/coach`，其他值都是 `Player`。
+`age_text` 返回一位小数的年龄。
 
 ## `Observation`
 
@@ -78,23 +78,16 @@ class Observation:
 
 ## `Change`
 
-`boost.plan` 的输出，也是 `write_ca` 的输入：
+`boost.plan` 的输出，也是 `write_ca` 的输入，直接继承 `Player`：
 
 ```python
 @dataclass(frozen=True)
-class Change:
-    uid: int
-    name: str
-    address: int
-    kind: int | None
-    age: int
-    current_ability: int
+class Change(Player):
     new_ca: int
-    potential_ability: int
     ceiling: int
 ```
 
-它比 `Player` 多一个 `new_ca` 和 `ceiling`。`ceiling` 是这个年龄档允许的最高 CA，由 `plan` 算好后直接带进界面，预览表不再重复计算。`address`、`kind`、`age` 和 PA 都从原球员复制，写入时一起发回桥。`from_raw` 和 `age_text` 与 `Player` 的行为一致。
+`new_ca` 是按 `delta` 和上限算出的新 CA；`ceiling` 是这个年龄档允许的最高 CA，由 `plan` 算好后直接带进界面，预览表不再重复计算。`address`、`kind`、`age` 和 PA 都从原球员继承，写入时一起发回桥。
 
 ## 写入结果
 

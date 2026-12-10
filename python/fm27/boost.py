@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 from .model import Change, Player
 
@@ -14,10 +14,6 @@ ABILITY_MIN = 1
 ABILITY_MAX = 200
 AGE_MIN = 1
 AGE_MAX = 100
-
-
-class BoostError(ValueError):
-    """增长参数不合法。"""
 
 
 @dataclass(frozen=True)
@@ -44,10 +40,10 @@ class AbilityAges:
         return potential * percent // 100
 
 
-def validate_boost(delta: int, ages: AbilityAges) -> AbilityAges:
-    """校验 `delta` 和四个年龄档，通过后原样返回年龄档。"""
+def validate_boost(delta: int, ages: AbilityAges) -> None:
+    """校验 `delta` 和四个年龄档。"""
     if not ABILITY_MIN <= delta <= ABILITY_MAX:
-        raise BoostError(f"{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}")
+        raise ValueError(f"{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}")
     for value in (
         ages.growth_age,
         ages.ninety_age,
@@ -55,17 +51,16 @@ def validate_boost(delta: int, ages: AbilityAges) -> AbilityAges:
         ages.seventy_age,
     ):
         if not AGE_MIN <= value <= AGE_MAX:
-            raise BoostError(f"{value} is outside {AGE_MIN}..={AGE_MAX}")
+            raise ValueError(f"{value} is outside {AGE_MIN}..={AGE_MAX}")
     if not (
         ages.seventy_age <= ages.eighty_age
         and ages.eighty_age <= ages.ninety_age
         and ages.ninety_age <= ages.growth_age
     ):
-        raise BoostError(
+        raise ValueError(
             "age limits must satisfy seventy <= eighty <= ninety <= growth, got "
             f"{ages.seventy_age}/{ages.eighty_age}/{ages.ninety_age}/{ages.growth_age}"
         )
-    return ages
 
 
 def plan(

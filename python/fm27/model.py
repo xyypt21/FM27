@@ -47,12 +47,6 @@ class Player:
     def age_text(self) -> str:
         return format_age(self.age)
 
-    @property
-    def kind_text(self) -> str:
-        if self.kind is None:
-            return "Unknown"
-        return "Player/coach" if self.kind == 0xF8 else "Player"
-
 
 @dataclass(frozen=True)
 class Observation:
@@ -107,32 +101,7 @@ class WriteResult:
 
 
 @dataclass(frozen=True)
-class Change:
-    uid: int
-    name: str
-    address: int
-    kind: int | None
-    age: int
-    current_ability: int
+class Change(Player):
     new_ca: int
-    potential_ability: int
     ceiling: int
-
-    @classmethod
-    def from_raw(cls, raw: dict) -> "Change":
-        return cls(
-            uid=raw["uid"],
-            name=raw["name"],
-            address=raw["address"],
-            kind=raw["kind"],
-            age=raw["age"],
-            current_ability=raw["current_ability"],
-            new_ca=raw["new_ca"],
-            potential_ability=raw["potential_ability"],
-            ceiling=raw.get("ceiling", raw["potential_ability"]),
-        )
-
-    @property
-    def age_text(self) -> str:
-        return format_age(self.age)
 

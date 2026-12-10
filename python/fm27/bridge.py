@@ -19,11 +19,7 @@ class BridgeError(RuntimeError):
 
 def default_bridge_path() -> Path:
     """优先使用程序同目录的桥，否则回退到仓库的 `target/debug`。"""
-    if getattr(sys, "frozen", False):
-        base = Path(sys.executable).resolve().parent
-    else:
-        base = Path(sys.argv[0]).resolve().parent
-    local = base / "fm27-bridge.exe"
+    local = Path(sys.argv[0]).resolve().parent / "fm27-bridge.exe"
     if local.is_file():
         return local
     return Path(__file__).resolve().parents[2] / "target" / "debug" / "fm27-bridge.exe"
@@ -38,13 +34,12 @@ class Bridge:
         self._closed = False
 
     @classmethod
-    def start(cls) -> "Bridge":
+    def start(cls) -> Bridge:
         path = default_bridge_path()
         if not path.is_file():
             raise BridgeError(
                 f"bridge not found at {path}; run `cargo build -p fm27-bridge` first"
             )
-        creationflags = subprocess.CREATE_NO_WINDOW
         process = subprocess.Popen(
             [str(path)],
             stdin=subprocess.PIPE,
@@ -52,7 +47,7 @@ class Bridge:
             text=True,
             encoding="utf-8",
             bufsize=1,
-            creationflags=creationflags,
+            creationflags=subprocess.CREATE_NO_WINDOW,
         )
         return cls(process)
 

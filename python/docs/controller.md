@@ -24,7 +24,7 @@ class Listener(Protocol):
 def same_state(left: Status | None, right: Status | None) -> bool
 ```
 
-比较两次状态是否还是同一个月、同一个存档：把两者都转成 `Observation` 后比较，写权限和界面刷新不影响结果。任意一边为空、未连接或没有日期时返回 `False`，写入前用它确认预览没有过期。
+比较两次状态是否还是同一个月、同一个存档：把两者都转成 `Observation` 后比较，界面刷新不影响结果。任意一边为空或没有日期时返回 `False`，写入前用它确认预览没有过期。
 
 ## `Controller`
 
