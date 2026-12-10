@@ -147,12 +147,11 @@ class Bridge:
             self._closed = True
             process = self._process
             if process.poll() is None:
-                try:
-                    assert process.stdin is not None
-                    process.stdin.write('{"cmd":"quit"}\n')
-                    process.stdin.flush()
-                except OSError:
-                    pass
+                if process.stdin is not None:
+                    try:
+                        process.stdin.close()
+                    except OSError:
+                        pass
                 try:
                     process.wait(timeout=2)
                 except subprocess.TimeoutExpired:

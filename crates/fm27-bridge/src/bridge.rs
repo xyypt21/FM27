@@ -8,11 +8,10 @@
 //! {"cmd":"status"}
 //! {"cmd":"players"}
 //! {"cmd":"write_ca","changes":[{"player":{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120},"new_ca":102}]}
-//! {"cmd":"quit"}
 //! ```
 //!
 //! 每个响应是 `{"ok":true,"data":...}` 或 `{"ok":false,"error":"..."}`。
-//! 发送 `quit` 或关闭标准输入都会退出。
+//! 关闭标准输入时退出。
 //!
 //! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，
 //! 调用方重新发送 `connect` 即可。只做定向读取和 CA 写入，不扫描总表。
@@ -26,7 +25,7 @@ use fm27_read::{Session, connect, connect_writable};
 use crate::command::Command;
 use crate::handlers::{players, status, write_ca};
 
-/// 运行桥的主循环，直到收到 `quit` 或标准输入关闭。
+/// 运行桥的主循环，直到标准输入关闭。
 pub(crate) fn run_bridge() {
     let stdin = io::stdin();
     let stdout = io::stdout();
@@ -40,24 +39,21 @@ pub(crate) fn run_bridge() {
         if line.trim().is_empty() {
             continue;
         }
-        let (response, quit) = run(&mut session, &line);
+        let response = run(&mut session, &line);
         if writeln!(out, "{response}")
             .and_then(|()| out.flush())
             .is_err()
         {
             break;
         }
-        if quit {
-            break;
-        }
     }
 }
 
-/// 处理一行请求，返回要写回的响应和是否在写回后退出。
-pub(crate) fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
+/// 处理一行请求，返回要写回的响应。
+pub(crate) fn run(session: &mut Option<Session>, request: &str) -> Value {
     let command = match serde_json::from_str(request) {
         Ok(command) => command,
-        Err(error) => return (failure(format!("invalid request: {error}")), false),
+        Err(error) => return failure(format!("invalid request: {error}")),
     };
     match command {
         Command::Connect { writable } => {
@@ -70,27 +66,26 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> (Value, bool)
                 Ok(connected) => {
                     let data = status(Some(&connected));
                     *session = Some(connected);
-                    (success(data), false)
+                    success(data)
                 }
-                Err(error) => (failure(error), false),
+                Err(error) => failure(error),
             }
         }
-        Command::Status => (success(status(session.as_ref())), false),
+        Command::Status => success(status(session.as_ref())),
         Command::Players => match session.as_ref() {
-            None => (not_connected(), false),
+            None => not_connected(),
             Some(session) => match players(session) {
-                Ok(data) => (success(data), false),
-                Err(error) => (failure(error), false),
+                Ok(data) => success(data),
+                Err(error) => failure(error),
             },
         },
         Command::WriteCa { changes } => match session.as_ref() {
-            None => (not_connected(), false),
+            None => not_connected(),
             Some(session) => match write_ca(session, changes) {
-                Ok(data) => (success(data), false),
-                Err(error) => (failure(error), false),
+                Ok(data) => success(data),
+                Err(error) => failure(error),
             },
         },
-        Command::Quit => (success(Value::Null), true),
     }
 }
 

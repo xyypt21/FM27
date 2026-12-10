@@ -177,7 +177,7 @@ class BridgeTests(unittest.TestCase):
         client.close()
         client.close()
 
-        self.assertEqual(json.loads(fake.stdin.written), {"cmd": "quit"})
+        self.assertTrue(fake.stdin.closed)
         with self.assertRaisesRegex(BridgeError, "closed"):
             client.call("status")
 

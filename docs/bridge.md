@@ -35,7 +35,6 @@ cargo build -p fm27-bridge
 {"cmd":"status"}
 {"cmd":"players"}
 {"cmd":"write_ca","changes":[{"player":{"uid":33082938,"name":"Adam Markhiev","address":123456,"kind":0,"age":245,"current_ability":132,"potential_ability":142},"new_ca":134}]}
-{"cmd":"quit"}
 ```
 
 每个响应固定是：
@@ -126,9 +125,9 @@ cargo build -p fm27-bridge
 
 `player` 的字段和 `players` 返回的一致，桥直接按 `Player` 反序列化后交给 `write_player_ability`。现在写入只用到 `address`、`kind` 和 PA，带上完整球员是为了以后增加字段时不用再改协议。每条写入都会拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
 
-### `quit`
+### 退出
 
-返回 `{"ok":true,"data":null}` 后退出。关闭标准输入也会退出。
+桥没有单独的退出命令。关闭标准输入后，读取循环结束，进程退出。
 
 ## Python 调用
 
@@ -160,7 +159,7 @@ class Bridge:
 
     def close(self):
         try:
-            self.call("quit")
+            self._process.stdin.close()
             self._process.wait(timeout=2)
         except Exception:
             self._process.kill()

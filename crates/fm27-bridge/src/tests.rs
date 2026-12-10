@@ -36,7 +36,6 @@ fn parses_every_command() {
     );
     assert_eq!(parse(json!({ "cmd": "status" })), Command::Status);
     assert_eq!(parse(json!({ "cmd": "players" })), Command::Players);
-    assert_eq!(parse(json!({ "cmd": "quit" })), Command::Quit);
 }
 
 #[test]
@@ -77,18 +76,9 @@ fn rejects_an_unknown_command() {
 #[test]
 fn reports_an_invalid_request() {
     let mut session = None;
-    let (response, quit) = run(&mut session, "not json");
+    let response = run(&mut session, "not json");
     assert_eq!(response["ok"], json!(false));
     assert!(response["error"].as_str().is_some());
-    assert!(!quit);
-}
-
-#[test]
-fn quit_stops_the_loop() {
-    let mut session = None;
-    let (response, quit) = run(&mut session, r#"{"cmd":"quit"}"#);
-    assert_eq!(response["ok"], json!(true));
-    assert!(quit);
 }
 
 #[test]
@@ -99,8 +89,7 @@ fn status_works_without_a_connection() {
 #[test]
 fn reads_require_a_connection() {
     let mut session = None;
-    let (response, quit) = run(&mut session, r#"{"cmd":"players"}"#);
+    let response = run(&mut session, r#"{"cmd":"players"}"#);
     assert_eq!(response["ok"], json!(false));
     assert!(response["error"].as_str().is_some());
-    assert!(!quit);
 }

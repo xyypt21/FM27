@@ -16,7 +16,6 @@ pub(crate) enum Command {
     WriteCa {
         changes: Vec<CaChange>,
     },
-    Quit,
 }
 
 /// 一次 CA 写入：完整的球员读取结果和要写的新 CA。
