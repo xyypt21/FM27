@@ -18,7 +18,7 @@ pub struct Player {
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。除 `kind` 外字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
-`address` 是球员对象地址，只在当前进程内有效；`write_player_ability` 用它写回 CA。`kind` 是人员区块偏移：`Some(0)` 是普通球员，`Some(0xF8)` 是球员兼教练。灰人没有能力字段，`read_player` 直接跳过，所以 `Player.kind` 实际总是 `Some`。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
+`address` 是球员对象地址，只在当前进程内有效；`lib.rs` 的 `write_player_ability` 用它写回 CA。`kind` 是人员区块偏移：`Some(0)` 是普通球员，`Some(0xF8)` 是球员兼教练。灰人没有能力字段，`read_player` 直接跳过，所以 `Player.kind` 实际总是 `Some`。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
 
 `Player` 同时是库对外的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。它实现了 `serde::Deserialize`，桥因此可以把 JSON 里的 `player` 直接反序列化成 `Player`；`kind` 在 JSON 里是数字，`null` 会得到 `None`。
 
@@ -148,29 +148,6 @@ potential_ability,
 ```
 
 PA 是 2 字节，按 `u16` 原样保存，不做符号转换。
-
-## `write_player_ability`
-
-```rust
-pub fn write_player_ability(
-    session: &Session,
-    player: &Player,
-    new_ca: u16,
-) -> Result<(), String>
-```
-
-供桥和 Python 界面使用。直接用 `read_player` 的结果定位字段：`player.address` 是对象地址，`player.kind` 是人员区块偏移。写入按顺序做四步：
-
-1. 确认会话有写权限，`new_ca` 在 `1..=200`；
-2. 用 `player.kind` 选择人员区块偏移，`None` 表示灰人；
-3. 读 PA，`new_ca` 不能高于 PA；
-4. 写入后回读，必须等于 `new_ca`。
-
-任一步失败都返回 `Err`，不写入或不做第二次尝试。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。PA 仍在写入前重新读取，不用 `player.potential_ability`，避免预览后 PA 变化。
-
-`write_player_ability` 不再校验 UID、旧 CA，也不再重新读 RTTI 类名。预览和写入通常在同一个界面流程里，间隔很短；Python 在写入前已经比较过游戏日期和存档计数，跨月或读档会直接要求重新预览。
-
-CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
 
 ## 必要性
 

@@ -54,7 +54,7 @@ human_team_players ──► PointerList + read_player
 write_player_ability ──► 校验 PA 后写回
 ```
 
-`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取和 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
+`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取；`lib.rs` 负责 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
 
 对外只导出结果和写回操作，不导出内部结构：
 
@@ -62,11 +62,12 @@ write_player_ability ──► 校验 PA 后写回
 pub use fmlibre_core::Session;
 
 pub use human::{human_team_players, managed_teams};
-pub use players::{Player, write_player_ability};
+pub use players::Player;
 pub use teams::Team;
 
 pub struct GameStatus { ... }
 pub fn game_status(session: &Session) -> GameStatus
+pub fn write_player_ability(session: &Session, player: &Player, new_ca: u16) -> Result<(), String>
 ```
 
 这样工具看到的是“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
@@ -134,7 +135,7 @@ pub fn game_status(session: &Session) -> GameStatus
 
 ## CA 写入
 
-`players::write_player_ability` 由 `lib` 重新导出，供桥使用：
+`write_player_ability` 直接定义在 `lib.rs`，和 `write_u16`、`check_ability` 放在一起，供桥使用：
 
 ```rust
 pub fn write_player_ability(
@@ -144,7 +145,18 @@ pub fn write_player_ability(
 ) -> Result<(), String>
 ```
 
-CLI 的计划和写入在同一次进程里完成，地址不会过期。桥的地址由 Python 保存，写入前 Python 会比较游戏日期和存档计数，跨月或读档会要求重新预览。写入本身只检查 PA 上限并回读确认，详细步骤见 [players.md](players.md#write_player_ability)。
+用 `Player` 里读到的地址和人员区块偏移定位字段：`player.address` 是对象地址，`player.kind` 是偏移，`None` 表示灰人。写入按顺序做四步：
+
+1. 确认会话有写权限，`new_ca` 在 `1..=200`；
+2. 用 `player.kind` 选择人员区块偏移，`None` 表示灰人；
+3. 读 PA，`new_ca` 不能高于 PA；
+4. 写入后回读，必须等于 `new_ca`。
+
+任一步失败都返回 `Err`，不写入或不做第二次尝试。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。PA 仍在写入前重新读取，不用 `player.potential_ability`，避免预览后 PA 变化。
+
+CLI 的计划和写入在同一次进程里完成，地址不会过期。桥的地址由 Python 保存，写入前 Python 会比较游戏日期和存档计数，跨月或读档会要求重新预览。写入本身不校验 UID、旧 CA，也不再重新读 RTTI 类名；预览和写入通常在同一个界面流程里，间隔很短。
+
+CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
 
 ## 读取函数
 
@@ -163,7 +175,7 @@ could not read 0x<地址>: <上游错误>
 
 `read_u16` 多做一步：上游没有 `read_u16`，只提供 `read_bytes`，所以这里读 2 字节后按小端拼成 `u16`。
 
-`write_u16` 只给 `players::write_player_ability` 用，写失败时输出 `could not write 0x<地址>: <上游错误>`。写入只发生在 `connect_writable` 打开的会话里，且上游只允许写堆数据。
+`write_u16` 只给 `write_player_ability` 用，写失败时输出 `could not write 0x<地址>: <上游错误>`。写入只发生在 `connect_writable` 打开的会话里，且上游只允许写堆数据。
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。
 

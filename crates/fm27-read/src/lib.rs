@@ -18,7 +18,7 @@ use fmlibre_mem::Process;
 pub use fmlibre_core::Session;
 
 pub use human::{human_team_players, managed_teams};
-pub use players::{Player, write_player_ability};
+pub use players::Player;
 pub use teams::Team;
 
 /// 一次读取到的游戏状态，供界面显示和读档判断。
@@ -120,6 +120,42 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
         ));
     }
     Ok(age)
+}
+
+/// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
+/// 写完再读回确认。
+///
+/// 预览和实际写入通常在同一个界面流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
+pub fn write_player_ability(session: &Session, player: &Player, new_ca: u16) -> Result<(), String> {
+    if !session.process.can_write() {
+        return Err("the game was opened read-only".to_owned());
+    }
+    check_ability(new_ca)?;
+    let (process, p) = (&session.process, &session.layout.player);
+    let Some(shift) = player.kind else {
+        return Err(format!(
+            "player {}: virtual players have no ability fields",
+            player.uid
+        ));
+    };
+    let at = |offset| player.address + p.at(offset, shift);
+    let potential = read_u16(process, at(p.potential_ability))?;
+    if new_ca > potential {
+        return Err(format!(
+            "player {}: new CA {new_ca} is higher than PA {potential}",
+            player.uid
+        ));
+    }
+    let ca_at = at(p.current_ability);
+    write_u16(process, ca_at, new_ca)?;
+    let after = read_u16(process, ca_at)?;
+    if after != new_ca {
+        return Err(format!(
+            "player {}: wrote CA {new_ca}, read back {after}",
+            player.uid
+        ));
+    }
+    Ok(())
 }
 
 /// 检查列表：空列表和重复值都报错。

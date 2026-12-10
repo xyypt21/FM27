@@ -11,7 +11,7 @@ use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 use serde::Deserialize;
 
-use crate::{check_ability, check_age, read_u16, read_u32, read_u64, write_u16};
+use crate::{check_ability, check_age, read_u16, read_u32, read_u64};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -132,40 +132,4 @@ pub(crate) fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16,
     let elapsed = if days < 0 { days + DAYS_PER_YEAR } else { days };
     let tenths = i32::from(years) * 10 + elapsed * 10 / DAYS_PER_YEAR;
     check_age(u16::try_from(tenths).unwrap_or(0))
-}
-
-/// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
-/// 写完再读回确认。
-///
-/// 预览和实际写入通常在同一个界面流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
-pub fn write_player_ability(session: &Session, player: &Player, new_ca: u16) -> Result<(), String> {
-    if !session.process.can_write() {
-        return Err("the game was opened read-only".to_owned());
-    }
-    check_ability(new_ca)?;
-    let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player.kind else {
-        return Err(format!(
-            "player {}: virtual players have no ability fields",
-            player.uid
-        ));
-    };
-    let at = |offset| player.address + p.at(offset, shift);
-    let potential = read_u16(process, at(p.potential_ability))?;
-    if new_ca > potential {
-        return Err(format!(
-            "player {}: new CA {new_ca} is higher than PA {potential}",
-            player.uid
-        ));
-    }
-    let ca_at = at(p.current_ability);
-    write_u16(process, ca_at, new_ca)?;
-    let after = read_u16(process, ca_at)?;
-    if after != new_ca {
-        return Err(format!(
-            "player {}: wrote CA {new_ca}, read back {after}",
-            player.uid
-        ));
-    }
-    Ok(())
 }
