@@ -28,7 +28,7 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 ## `Controller`
 
-`Controller(executable, listener)` 保存当前桥、基线观察、待写计划、增长参数和两个人数。主要方法：
+`Controller(listener)` 保存当前桥、基线观察、待写计划、增长参数和两个人数。主要方法：
 
 ### `settings` / `apply_settings`
 

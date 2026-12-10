@@ -31,7 +31,7 @@
 
 ## 启动
 
-`__init__` 创建 `Controller(executable, self)`，安排 `after(0, self._startup)`。`_startup` 打开监视并立即执行第一次 `_watch_tick`，所以界面一启动就会自动连接、读取球员并生成预览。
+`__init__` 创建 `Controller(self)`，安排 `after(0, self._startup)`。`_startup` 打开监视并立即执行第一次 `_watch_tick`，所以界面一启动就会自动连接、读取球员并生成预览。
 
 ## 刷新
 
@@ -61,7 +61,7 @@
 def main() -> None
 ```
 
-`main` 用 `argparse` 接受一个可选参数 `--bridge`，不传时使用 `Bridge.default_bridge_path()` 的规则（程序同目录，否则仓库的 `target/debug/fm27-bridge.exe`），然后创建 `App` 并进入 `mainloop()`。
+`main` 直接创建 `App` 并进入 `mainloop()`；桥的位置固定按 `Bridge.default_bridge_path()` 的规则查找，不支持命令行覆盖。
 
 ## `ui.py`
 

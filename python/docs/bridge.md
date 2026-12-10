@@ -23,10 +23,10 @@ def default_bridge_path() -> Path
 
 ```python
 @classmethod
-def start(cls, executable: str | Path | None = None) -> "Bridge"
+def start(cls) -> "Bridge"
 ```
 
-传入路径时用传入的 `executable`，否则用 `default_bridge_path()`。路径不存在时直接抛：
+固定使用 `default_bridge_path()`，不支持传入路径。路径不存在时直接抛：
 
 ```text
 bridge not found at <path>; run `cargo build -p fm27-bridge` first

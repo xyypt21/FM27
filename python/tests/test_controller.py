@@ -79,7 +79,7 @@ class FakeBridge:
 def controller_with(bridge: FakeBridge) -> tuple[Controller, Listener]:
     listener = Listener()
     with patch("fm27.controller.Bridge.start", return_value=bridge):
-        controller = Controller(None, listener)
+        controller = Controller(listener)
         controller.refresh()
     return controller, listener
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from pathlib import Path
 from typing import Protocol
 
 from . import boost
@@ -40,12 +39,7 @@ def same_state(left: Status | None, right: Status | None) -> bool:
 class Controller:
     """管理桥的启动与关闭、预览计划、自动写入和每月轮询。"""
 
-    def __init__(
-        self,
-        executable: str | Path | None,
-        listener: Listener,
-    ) -> None:
-        self._executable = executable
+    def __init__(self, listener: Listener) -> None:
         self._listener = listener
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
@@ -207,7 +201,7 @@ class Controller:
     def _ensure_bridge(self) -> Bridge:
         if self._bridge is not None:
             return self._bridge
-        bridge = Bridge.start(self._executable)
+        bridge = Bridge.start()
         try:
             status = bridge.connect(writable=False)
         except Exception:

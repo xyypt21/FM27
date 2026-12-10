@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import argparse
 import tkinter as tk
 from collections.abc import Callable, Sequence
 from datetime import datetime
-from pathlib import Path
 from tkinter import messagebox, ttk
 
 from .boost import AbilityAges
@@ -21,16 +19,15 @@ from .ui import fill_table, make_table, status_text
 class App(tk.Tk):
     """主窗口：只负责布局和显示，状态机在 `Controller` 里。"""
 
-    def __init__(self, executable: str | Path | None = None) -> None:
+    def __init__(self) -> None:
         super().__init__()
         self.title("FM27 CA")
         self.geometry("1020x680")
         self.minsize(800, 520)
 
-        self._executable = executable
         self._watching = False
         self._watch_job: str | None = None
-        self._controller = Controller(executable, self)
+        self._controller = Controller(self)
 
         self._status_var = tk.StringVar(value="Connecting...")
         self._counts_var = tk.StringVar(value="Players 0 | Will gain CA 0")
@@ -198,11 +195,4 @@ class App(tk.Tk):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="FM27 CA preview and monthly monitor")
-    parser.add_argument(
-        "--bridge",
-        type=Path,
-        help="path to fm27-bridge.exe; defaults to the program directory or target/debug",
-    )
-    arguments = parser.parse_args()
-    App(arguments.bridge).mainloop()
+    App().mainloop()

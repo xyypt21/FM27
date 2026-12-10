@@ -32,15 +32,14 @@ def default_bridge_path() -> Path:
 class Bridge:
     """一个桥进程；所有请求串行发送。"""
 
-    def __init__(self, process: subprocess.Popen[str], executable: Path) -> None:
+    def __init__(self, process: subprocess.Popen[str]) -> None:
         self._process = process
-        self._executable = executable
         self._lock = threading.Lock()
         self._closed = False
 
     @classmethod
-    def start(cls, executable: str | Path | None = None) -> "Bridge":
-        path = Path(executable).expanduser() if executable else default_bridge_path()
+    def start(cls) -> "Bridge":
+        path = default_bridge_path()
         if not path.is_file():
             raise BridgeError(
                 f"bridge not found at {path}; run `cargo build -p fm27-bridge` first"
@@ -55,11 +54,7 @@ class Bridge:
             bufsize=1,
             creationflags=creationflags,
         )
-        return cls(process, path)
-
-    @property
-    def executable(self) -> Path:
-        return self._executable
+        return cls(process)
 
     def call(self, cmd: str, **fields: object) -> object:
         """发送一条命令，返回响应里的 `data`。"""

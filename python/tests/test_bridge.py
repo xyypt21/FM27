@@ -41,13 +41,13 @@ class FakeProcess:
 
 
 def bridge(*responses: str) -> Bridge:
-    return Bridge(FakeProcess(*responses), Path("fm27-bridge.exe"))
+    return Bridge(FakeProcess(*responses))
 
 
 class BridgeTests(unittest.TestCase):
     def test_sends_one_json_line_per_call(self) -> None:
         fake = FakeProcess('{"ok":true,"data":{"connected":false}}')
-        client = Bridge(fake, Path("fm27-bridge.exe"))
+        client = Bridge(fake)
 
         client.call("status")
 
@@ -58,7 +58,7 @@ class BridgeTests(unittest.TestCase):
 
     def test_sends_fields(self) -> None:
         fake = FakeProcess('{"ok":true,"data":{"connected":true}}')
-        client = Bridge(fake, Path("fm27-bridge.exe"))
+        client = Bridge(fake)
 
         client.connect(writable=False)
 
@@ -125,7 +125,7 @@ class BridgeTests(unittest.TestCase):
         fake = FakeProcess(
             '{"ok":true,"data":{"written":[{"uid":1,"new_ca":102}],"failed":[{"uid":2,"reason":"changed"}]}}'
         )
-        client = Bridge(fake, Path("fm27-bridge.exe"))
+        client = Bridge(fake)
         changes = (
             Change(1, "A B", 4096, 0, 245, 100, 102, 120, 120),
             Change(2, "C D", 8192, 0, 200, 90, 92, 110, 110),
@@ -172,7 +172,7 @@ class BridgeTests(unittest.TestCase):
 
     def test_close_is_idempotent(self) -> None:
         fake = FakeProcess()
-        client = Bridge(fake, Path("fm27-bridge.exe"))
+        client = Bridge(fake)
 
         client.close()
         client.close()

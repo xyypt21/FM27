@@ -22,7 +22,7 @@ fm27-read
 cargo build -p fm27-bridge
 ```
 
-成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `target/debug/fm27-bridge.exe`。桥放在别处时，启动时传 `--bridge <路径>`。
+成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `target/debug/fm27-bridge.exe`。
 
 ## 启动
 
