@@ -74,7 +74,7 @@ class Bridge:
                 raise BridgeError(f"the bridge is not available: {error}") from error
 
             if not line:
-                raise BridgeError("the bridge closed the connection")
+                raise BridgeError("the bridge exited without a response")
             try:
                 answer = json.loads(line)
             except json.JSONDecodeError as error:

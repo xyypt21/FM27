@@ -53,7 +53,7 @@ def call(self, cmd: str, **fields: object) -> object
 
 - `the bridge is closed`：已经调用过 `close()`；
 - `the bridge is not available: ...`：桥进程已退出，或管道读写失败；
-- `the bridge closed the connection`：读到了空行；
+- `the bridge exited without a response`：`readline()` 返回空字符串，说明桥进程已经退出或关闭了标准输出，不是收到了一行空内容；
 - `invalid bridge response: ...`：返回的不是合法 JSON；
 - `unexpected bridge response: ...`：不是带 `ok` 的对象；
 - 桥返回的 `error` 文本：命令本身失败。
