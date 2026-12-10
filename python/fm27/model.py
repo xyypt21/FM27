@@ -115,6 +115,7 @@ class Change:
     uid: int
     name: str
     address: int
+    kind: int | None
     age: int
     current_ability: int
     new_ca: int
@@ -126,6 +127,7 @@ class Change:
             uid=raw["uid"],
             name=raw["name"],
             address=raw["address"],
+            kind=raw["kind"],
             age=raw["age"],
             current_ability=raw["current_ability"],
             new_ca=raw["new_ca"],

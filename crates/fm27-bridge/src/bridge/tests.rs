@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{CaChange, Command, run, status};
+use super::{CaChange, CaPlayer, Command, run, status};
 
 fn parse(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
@@ -26,15 +26,33 @@ fn parses_ca_changes() {
     let command = parse(json!({
         "cmd": "write_ca",
         "changes": [
-            { "uid": 1, "address": 4096, "new_ca": 102 },
+            {
+                "player": {
+                    "uid": 1,
+                    "name": "A B",
+                    "address": 4096,
+                    "kind": 0,
+                    "age": 245,
+                    "current_ability": 100,
+                    "potential_ability": 120,
+                },
+                "new_ca": 102,
+            },
         ],
     }));
     assert_eq!(
         command,
         Command::WriteCa {
             changes: vec![CaChange {
-                uid: 1,
-                address: 4096,
+                player: CaPlayer {
+                    uid: 1,
+                    name: "A B".to_owned(),
+                    address: 4096,
+                    kind: 0,
+                    age: 245,
+                    current_ability: 100,
+                    potential_ability: 120,
+                },
                 new_ca: 102,
             }],
         }

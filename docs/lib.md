@@ -139,7 +139,7 @@ pub fn game_status(session: &Session) -> GameStatus
 ```rust
 pub fn write_player_ability(
     session: &Session,
-    object: u64,
+    player: &Player,
     new_ca: u16,
 ) -> Result<(), String>
 ```

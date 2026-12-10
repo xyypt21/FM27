@@ -54,6 +54,7 @@ class ModelTests(unittest.TestCase):
                 "uid": 1,
                 "name": "A B",
                 "address": 4096,
+                "kind": 0,
                 "age": 245,
                 "current_ability": 100,
                 "new_ca": 102,

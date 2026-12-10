@@ -110,8 +110,15 @@ class Bridge:
         """逐条写回计划；单条失败通过 `WriteResult.failed` 返回。"""
         payload = [
             {
-                "uid": change.uid,
-                "address": change.address,
+                "player": {
+                    "uid": change.uid,
+                    "name": change.name,
+                    "address": change.address,
+                    "kind": change.kind,
+                    "age": change.age,
+                    "current_ability": change.current_ability,
+                    "potential_ability": change.potential_ability,
+                },
                 "new_ca": change.new_ca,
             }
             for change in changes

@@ -7,7 +7,7 @@
 //! {"cmd":"connect","writable":false}
 //! {"cmd":"status"}
 //! {"cmd":"players"}
-//! {"cmd":"write_ca","changes":[{"uid":1,"address":4096,"new_ca":102}]}
+//! {"cmd":"write_ca","changes":[{"player":{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120},"new_ca":102}]}
 //! {"cmd":"quit"}
 //! ```
 //!
@@ -70,12 +70,37 @@ enum Command {
     Quit,
 }
 
-/// 一次 CA 写入：地址和 UID 来自 `players` 的返回，UID 只用于回报结果。
+/// 一次 CA 写入：完整的球员读取结果和要写的新 CA。
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 struct CaChange {
-    uid: u32,
-    address: u64,
+    player: CaPlayer,
     new_ca: u16,
+}
+
+/// 桥协议里的球员字段；以后写入需要更多字段时直接从这里加。
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+struct CaPlayer {
+    uid: u32,
+    name: String,
+    address: u64,
+    kind: u64,
+    age: u16,
+    current_ability: u16,
+    potential_ability: u16,
+}
+
+impl From<CaPlayer> for Player {
+    fn from(value: CaPlayer) -> Self {
+        Self {
+            name: value.name,
+            uid: value.uid,
+            address: value.address,
+            kind: Some(value.kind),
+            age: value.age,
+            current_ability: value.current_ability,
+            potential_ability: value.potential_ability,
+        }
+    }
 }
 
 fn writable_by_default() -> bool {
@@ -114,7 +139,7 @@ fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
         },
         Command::WriteCa { changes } => match session.as_ref() {
             None => (not_connected(), false),
-            Some(session) => match write_ca(session, &changes) {
+            Some(session) => match write_ca(session, changes) {
                 Ok(data) => (success(data), false),
                 Err(error) => (failure(error), false),
             },
@@ -148,13 +173,14 @@ fn players(session: &Session) -> Result<Value, String> {
 }
 
 /// 逐条写入 CA，单条失败写在独立的 `failed` 里，不影响其他条目。
-fn write_ca(session: &Session, changes: &[CaChange]) -> Result<Value, String> {
+fn write_ca(session: &Session, changes: Vec<CaChange>) -> Result<Value, String> {
     let mut written = Vec::new();
     let mut failed = Vec::new();
     for change in changes {
-        match write_player_ability(session, change.address, change.new_ca) {
-            Ok(()) => written.push(json!({ "uid": change.uid, "new_ca": change.new_ca })),
-            Err(error) => failed.push(json!({ "uid": change.uid, "reason": error })),
+        let player = Player::from(change.player);
+        match write_player_ability(session, &player, change.new_ca) {
+            Ok(()) => written.push(json!({ "uid": player.uid, "new_ca": change.new_ca })),
+            Err(error) => failed.push(json!({ "uid": player.uid, "reason": error })),
         }
     }
     Ok(json!({ "written": written, "failed": failed }))

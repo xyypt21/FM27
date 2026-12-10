@@ -126,8 +126,8 @@ class BridgeTests(unittest.TestCase):
         )
         client = Bridge(fake, Path("fm27-bridge.exe"))
         changes = (
-            Change(1, "A B", 4096, 245, 100, 102, 120),
-            Change(2, "C D", 8192, 200, 90, 92, 110),
+            Change(1, "A B", 4096, 0, 245, 100, 102, 120),
+            Change(2, "C D", 8192, 0, 200, 90, 92, 110),
         )
 
         result = client.write_ca(changes)
@@ -141,8 +141,30 @@ class BridgeTests(unittest.TestCase):
             {
                 "cmd": "write_ca",
                 "changes": [
-                    {"uid": 1, "address": 4096, "new_ca": 102},
-                    {"uid": 2, "address": 8192, "new_ca": 92},
+                    {
+                        "player": {
+                            "uid": 1,
+                            "name": "A B",
+                            "address": 4096,
+                            "kind": 0,
+                            "age": 245,
+                            "current_ability": 100,
+                            "potential_ability": 120,
+                        },
+                        "new_ca": 102,
+                    },
+                    {
+                        "player": {
+                            "uid": 2,
+                            "name": "C D",
+                            "address": 8192,
+                            "kind": 0,
+                            "age": 200,
+                            "current_ability": 90,
+                            "potential_ability": 110,
+                        },
+                        "new_ca": 92,
+                    },
                 ],
             },
         )

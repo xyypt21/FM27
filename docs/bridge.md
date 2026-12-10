@@ -34,7 +34,7 @@ cargo build -p fm27-bridge
 {"cmd":"connect","writable":true}
 {"cmd":"status"}
 {"cmd":"players"}
-{"cmd":"write_ca","changes":[{"uid":33082938,"address":123456,"new_ca":134}]}
+{"cmd":"write_ca","changes":[{"player":{"uid":33082938,"name":"Adam Markhiev","address":123456,"kind":0,"age":245,"current_ability":132,"potential_ability":142},"new_ca":134}]}
 {"cmd":"quit"}
 ```
 
@@ -93,16 +93,38 @@ cargo build -p fm27-bridge
 
 ### `write_ca`
 
-逐条写回调用方自己保存的计划：
+逐条写回调用方自己保存的计划，每条带一份完整的球员读取结果：
+
+```json
+{
+  "cmd": "write_ca",
+  "changes": [
+    {
+      "player": {
+        "uid": 33082938,
+        "name": "Adam Markhiev",
+        "address": 123456,
+        "kind": 0,
+        "age": 245,
+        "current_ability": 132,
+        "potential_ability": 142
+      },
+      "new_ca": 134
+    }
+  ]
+}
+```
+
+响应：
 
 ```json
 {
   "written":[{"uid":33082938,"new_ca":134}],
-  "failed":[{"uid":1,"reason":"player object 0x...: new CA 205 is higher than PA 180"}]
+  "failed":[{"uid":1,"reason":"player 1: new CA 205 is higher than PA 180"}]
 }
 ```
 
-每条写入都会确认对象类型、拒绝高于 PA 的新 CA，写完再回读。`uid` 只用于把结果对应回计划，不参与校验。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
+`player` 的字段和 `players` 返回的一致，桥把它还原成 `Player` 后交给 `write_player_ability`。现在写入只用到 `address`、`kind` 和 PA，带上完整球员是为了以后增加字段时不用再改协议。每条写入都会拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
 
 ### `quit`
 
@@ -152,7 +174,18 @@ print(bridge.call("status"))
 bridge.call("connect", writable=True)
 players = bridge.call("players")["players"]
 bridge.call("write_ca", changes=[
-    {"uid": 33082938, "address": 123456, "new_ca": 134},
+    {
+        "player": {
+            "uid": 33082938,
+            "name": "Adam Markhiev",
+            "address": 123456,
+            "kind": 0,
+            "age": 245,
+            "current_ability": 132,
+            "potential_ability": 142,
+        },
+        "new_ca": 134,
+    },
 ])
 bridge.close()
 ```

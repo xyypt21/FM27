@@ -88,6 +88,7 @@ def plan(
                     uid=player.uid,
                     name=player.name,
                     address=player.address,
+                    kind=player.kind,
                     age=player.age,
                     current_ability=player.current_ability,
                     new_ca=new_ca,
