@@ -18,21 +18,19 @@ const TEAM_UID: u64 = 0x0C;
 
 /// 一支球队，对应 `db::TEAM`。
 ///
-/// `uid` 是本项目为 `human-club` 额外读取的字段，上游 `TeamLayout` 里没有。球队属于哪个
-/// 俱乐部由调用方在读取时确定，不再存进 `Team`。
+/// 和 `club::Club` 一样只保存对象地址；UID 在需要时用 [`Team::uid`] 读取。
+/// 球队属于哪个俱乐部由调用方在读取时确定，不存进 `Team`。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Team {
-    pub uid: u32,
     /// 球队对象地址；只在本次进程内有效。
     pub address: u64,
 }
 
-/// 从球队对象地址读取 UID，组装成 [`Team`]。
-pub(crate) fn read_team(session: &Session, address: u64) -> Result<Team, String> {
-    Ok(Team {
-        uid: read_u32(&session.process, address + TEAM_UID)?,
-        address,
-    })
+impl Team {
+    /// 读这支球队的 UID。
+    pub fn uid(&self, session: &Session) -> Result<u32, String> {
+        read_u32(&session.process, self.address + TEAM_UID)
+    }
 }
 
 /// 读俱乐部对象里的关联球队列表。

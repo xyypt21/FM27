@@ -6,7 +6,7 @@
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
-| `read_team` | `Team` | 从球队对象地址读 UID，内部使用 |
+| `Team::uid` | `u32` | 按需读球队 UID |
 | `team_addresses` | `Vec<u64>` | 一个俱乐部某个球队列表里的球队地址，内部使用 |
 | `linked_teams` | `Vec<u64>` | 俱乐部关联球队列表里的球队地址，内部使用 |
 
@@ -14,23 +14,21 @@
 
 ```rust
 pub struct Team {
-    pub uid: u32,
     pub address: u64,
 }
 ```
 
-- `uid`：球队在游戏里的 UID。上游 `TeamLayout` 没有这个字段，是本项目为 `human-club` 额外读取的。
-- `address`：球队对象地址，只在当前进程内有效。
+`address` 是球队对象地址，只在当前进程内有效。和 [club.md](club.md) 的 `Club` 一样，`Team` 只保存地址，不预先读取 UID；需要 UID 时调用 `Team::uid`。
 
 球队属于哪个俱乐部由 [human.md](human.md) 在读取时确定，不存进 `Team`。球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
-## `read_team`
+## `Team::uid`
 
 ```rust
-pub(crate) fn read_team(session: &Session, address: u64) -> Result<Team, String>
+pub fn uid(&self, session: &Session) -> Result<u32, String>
 ```
 
-从 `address + TEAM_UID` 读出 2 字节 UID，和地址一起组装成 `Team`。读取失败时把地址和上游错误一起返回，不跳过这支球队。
+从 `self.address + TEAM_UID` 读出 2 字节 UID。读取失败时把地址和上游错误一起返回，不跳过这支球队。`managed_teams` 不调用它，只有 `fm27-human-club` 需要输出 UID 时才读。
 
 ## `team_addresses`
 
@@ -76,7 +74,7 @@ human.rs
   │    ├─ club::keeper_club
   │    ├─ teams::team_addresses(layout.club.teams)
   │    ├─ teams::linked_teams(layout.club.linked_teams)
-  │    └─ teams::read_team     球队地址 → Team（含 UID）
+  │    └─ Team { address }      球队地址 → Team
   └─ human_team_players        遍历球队 → 球员名单
 ```
 

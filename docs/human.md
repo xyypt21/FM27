@@ -28,7 +28,7 @@ club::keeper_club
   → team_addresses(layout.club.teams)
   → linked_teams(layout.club.linked_teams)
   → 重复球队报错
-  → read_team 读出每支球队的 UID
+  → 每个地址包装成 Team { address }
   → Vec<Team>
 ```
 

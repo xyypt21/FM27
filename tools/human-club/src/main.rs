@@ -26,8 +26,9 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<Vec<u32>, String> {
-    Ok(managed_teams(&connect()?)?
-        .into_iter()
-        .map(|team| team.uid)
-        .collect())
+    let session = connect()?;
+    managed_teams(&session)?
+        .iter()
+        .map(|team| team.uid(&session))
+        .collect()
 }

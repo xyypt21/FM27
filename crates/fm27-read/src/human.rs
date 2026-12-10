@@ -1,14 +1,14 @@
 //! 人类经理控制的所有球队和球员。
 //!
 //! 入口是 [`managed_teams`] 和 [`human_team_players`]。俱乐部由 [`crate::club`] 找到；
-//! 球队列表、关联球队和球队 UID 的底层读取由 [`crate::teams`] 提供。
+//! 球队列表和关联球队的底层读取由 [`crate::teams`] 提供。
 
 use fmlibre_core::Session;
 
 use crate::club::keeper_club;
 use crate::duplicate;
 use crate::players::{Player, read_player};
-use crate::teams::{Team, linked_teams, read_team, team_addresses};
+use crate::teams::{Team, linked_teams, team_addresses};
 use crate::upstream::PointerList;
 
 /// 人类经理控制的所有球队：主控俱乐部自己的球队，加上俱乐部关联球队列表里的球队。
@@ -18,10 +18,10 @@ pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let mut addresses = team_addresses(session, club.address, session.layout.club.teams)?;
     addresses.extend(linked_teams(session, club.address)?);
     duplicate(&addresses)?;
-    addresses
+    Ok(addresses
         .into_iter()
-        .map(|address| read_team(session, address))
-        .collect()
+        .map(|address| Team { address })
+        .collect())
 }
 
 /// 人类经理控制的所有球队里的所有球员。

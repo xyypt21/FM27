@@ -45,7 +45,7 @@ managed_teams (human)
    └─ linked_teams ──► 关联球队
    │
    ▼
-read_team ──► Team
+Team { address } ──► Team::uid（按需）
    │
    ▼
 human_team_players ──► PointerList + read_player
