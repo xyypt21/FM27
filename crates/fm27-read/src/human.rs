@@ -1,49 +1,54 @@
-//! 从训练经理找到主控俱乐部，再展开它和关联球队所属俱乐部的全部球队。
+//! 人类经理控制的所有球队和球员。
 //!
-//! 入口是 [`managed_teams`]。俱乐部和球队都是 [`crate::teams`] 里的对象；这里只负责
-//! 决定“人类经理控制哪些俱乐部”，球队列表、关联球队和球队 UID 的读取由 `teams` 提供。
+//! 入口是 [`managed_teams`] 和 [`human_team_players`]。俱乐部由 [`crate::club`] 找到；
+//! 球队列表、关联球队和球队 UID 的底层读取由 [`crate::teams`] 提供。
 
-use fmlibre_core::{Manager, Session};
+use fmlibre_core::Session;
 
-use crate::teams::{Team, check_club, linked_clubs, read_team, team_addresses};
-use crate::{duplicate, read_u64};
+use crate::club::keeper_club;
+use crate::duplicate;
+use crate::players::{Player, read_player};
+use crate::teams::{Team, linked_teams, read_team, team_addresses};
+use crate::upstream::PointerList;
 
-/// 人类经理控制的所有球队，包括主控俱乐部的第一队、青年队，以及关联球队所属俱乐部的
-/// 全部球队。同一支球队出现两次时报错。
+/// 人类经理控制的所有球队：主控俱乐部自己的球队，加上俱乐部关联球队列表里的球队。
+/// 同一支球队出现两次时报错。
 pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let club = keeper_club(session)?;
-    let mut clubs = vec![club];
-    clubs.extend(linked_clubs(session, club)?);
-    duplicate(&clubs)?;
-
-    let mut teams = Vec::new();
-    for club in clubs {
-        for address in team_addresses(session, club, session.layout.club.teams)? {
-            teams.push(read_team(session, address)?);
-        }
-    }
-    let addresses: Vec<u64> = teams.iter().map(|team| team.address).collect();
+    let mut addresses = team_addresses(session, club.address, session.layout.club.teams)?;
+    addresses.extend(linked_teams(session, club.address)?);
     duplicate(&addresses)?;
-    Ok(teams)
+    addresses
+        .into_iter()
+        .map(|address| read_team(session, address))
+        .collect()
 }
 
-/// 只读训练经理 keeper 列表里的第一个俱乐部，不含关联球队。
-fn keeper_club(session: &Session) -> Result<u64, String> {
-    let familiarity = session
-        .layout
-        .familiarity
-        .as_ref()
-        .ok_or("this build does not place the training manager")?;
-    let place = session
-        .manager_place(Manager::Training)
-        .ok_or("the training manager was not found")?;
-    let process = &session.process;
-
-    let manager = read_u64(process, session.plugin.base + place.rva)?;
-    let begin = read_u64(process, manager + familiarity.managers)?;
-
-    let keeper = read_u64(process, begin)?;
-    let address = read_u64(process, keeper + familiarity.club)?;
-    check_club(session, address)?;
-    Ok(address)
+/// 人类经理控制的所有球队里的所有球员。
+///
+/// 只沿游戏自己的指针读取：球队 → 球队名单 → 球员对象。同一名球员出现在多支球队名单里时
+/// 报错。
+pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
+    let mut roster = Vec::new();
+    for team in managed_teams(session)? {
+        let list = PointerList::read(&session.process, team.address + session.layout.team.players)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| {
+                format!(
+                    "team {:#x}: its players list is not a valid list",
+                    team.address
+                )
+            })?;
+        for object in list
+            .elements(&session.process)
+            .map_err(|error| error.to_string())?
+        {
+            if let Some(player) = read_player(session, object)? {
+                roster.push(player);
+            }
+        }
+    }
+    let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+    duplicate(&uids)?;
+    Ok(roster)
 }

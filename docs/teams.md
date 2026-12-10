@@ -2,14 +2,13 @@
 
 球队相关读取：球队类型、俱乐部的球队列表、关联球队，以及球队自己的 UID。人类经理最终控制哪些球队由 [human.md](human.md) 的 `managed_teams` 决定；这里提供它需要的底层函数，不决定控制范围。
 
-俱乐部和球队是两种对象：俱乐部对应 `db::CLUB`，球队是本文件的 `Team`，对应 `db::TEAM`。俱乐部地址只作为函数参数和返回值使用，不再单独定义公开类型。
+俱乐部和球队是两种对象：俱乐部对应 `db::CLUB`，由 [club.md](club.md) 读取；球队是本文件的 `Team`，对应 `db::TEAM`。俱乐部地址只作为函数参数使用。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `read_team` | `Team` | 从球队对象地址读 UID，内部使用 |
 | `team_addresses` | `Vec<u64>` | 一个俱乐部某个球队列表里的球队地址，内部使用 |
-| `linked_clubs` | `Vec<u64>` | 关联球队所属的俱乐部地址，内部使用 |
-| `check_club` | `()` | 确认地址上的对象是 `db::CLUB`，内部使用 |
+| `linked_teams` | `Vec<u64>` | 俱乐部关联球队列表里的球队地址，内部使用 |
 
 ## `Team`
 
@@ -54,42 +53,31 @@ if class_of(process, &session.plugin, team).as_deref() != Some(team_class.as_str
 }
 ```
 
-类名读不出或不对都返回错误，和 [human.md](human.md) 检查 `db::CLUB` 的方式一致。这个名称和 layout 一样绑定 build，版本变化时要一起核对。
+类名读不出或不对都返回错误，和 [club.md](club.md) 检查 `db::CLUB` 的方式一致。这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
-## `linked_clubs`
-
-```rust
-pub(crate) fn linked_clubs(session: &Session, club: u64) -> Result<Vec<u64>, String>
-```
-
-读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部地址，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
-
-列表通过 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条读它指向的俱乐部，并用 `check_club` 确认是 `db::CLUB`：
-
-```text
-读 team + layout.team.club
-  → 确认是 db::CLUB
-```
-
-读不到球队的俱乐部指针时跳过这一项；类名不对仍然报错，不跳过。不排除当前俱乐部自己：如果某个关联球队指回当前俱乐部，结果里会保留它，由 `managed_teams` 的重复检测报错。这里不检测重复，也不展开对方俱乐部的球队；返回的俱乐部地址交给 `managed_teams` 统一展开。
-
-## `check_club`
+## `linked_teams`
 
 ```rust
-pub(crate) fn check_club(session: &Session, address: u64) -> Result<(), String>
+pub(crate) fn linked_teams(session: &Session, club: u64) -> Result<Vec<u64>, String>
 ```
 
-用 RTTI 类名确认 `address` 上是 `db::CLUB`。`keeper_club` 和 `linked_clubs` 都用它，错误统一为 `the club at ... is not a club`。
+读俱乐部对象里的关联球队列表，直接返回球队地址，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
+
+关联球队本身就是 `db::TEAM`，所以这里不需要读取它所属的俱乐部，也不做 `db::CLUB` 校验。列表里每一项的球队类名由 `team_addresses` 统一校验，类名不对时报错，不跳过。这里不检测重复，也不展开关联球队所属俱乐部的其他球队；合并和重复检测由 `managed_teams` 负责。
 
 ## 与 `human.rs` 的分工
 
 ```text
+club.rs
+  └─ keeper_club               训练经理 → 主控俱乐部
+
 human.rs
-  └─ managed_teams
-       ├─ keeper_club          训练经理 → 主控俱乐部
-       ├─ teams::linked_clubs  关联球队 → 关联俱乐部
-       ├─ teams::team_addresses 俱乐部 → 球队地址列表
-       └─ teams::read_team     球队地址 → Team（含 UID）
+  ├─ managed_teams
+  │    ├─ club::keeper_club
+  │    ├─ teams::team_addresses(layout.club.teams)
+  │    ├─ teams::linked_teams(layout.club.linked_teams)
+  │    └─ teams::read_team     球队地址 → Team（含 UID）
+  └─ human_team_players        遍历球队 → 球员名单
 ```
 
-`teams.rs` 只依赖游戏 layout、`PointerList` 和固定宽度读取，不调用 `human.rs`；依赖方向是单向的。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。
+`teams.rs` 只依赖游戏 layout、`PointerList` 和固定宽度读取，不调用 `club.rs` 或 `human.rs`；依赖方向是单向的。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。

@@ -6,9 +6,9 @@
 
 #![cfg(windows)]
 
+mod club;
 mod human;
 mod players;
-mod squad;
 mod teams;
 mod upstream;
 
@@ -17,9 +17,8 @@ use fmlibre_mem::Process;
 
 pub use fmlibre_core::Session;
 
-pub use human::managed_teams;
+pub use human::{human_team_players, managed_teams};
 pub use players::{Player, write_player_ability};
-pub use squad::human_team_players;
 pub use teams::Team;
 
 /// 一次读取到的游戏状态，供界面显示和读档判断。

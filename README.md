@@ -18,9 +18,9 @@ python/           Python 界面：增长规则、CA 预览、确认写入、月�
 ```text
 docs/lib.md
 docs/bridge.md
+docs/club.md
 docs/human.md
 docs/players.md
-docs/squad.md
 docs/teams.md
 docs/upstream.md
 python/docs/boost.md

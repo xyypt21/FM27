@@ -19,7 +19,7 @@ pub struct Player {
 
 `address` 是球员对象地址，只在当前进程内有效；`write_player_ability` 用它写回 CA。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
 
-`Player` 同时是库对外的球员类型，`squad` 直接返回它，不再另建一套字段相同的输出结构。
+`Player` 同时是库对外的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。
 
 ## `read_player`
 
@@ -75,7 +75,7 @@ let Some(shift) = player_kind(session, object)?.shift() else {
 };
 ```
 
-跳过逻辑集中在 `players.rs`，`squad` 只需要处理 `read_player` 返回的 `Option`。`read_player` 仍然对真正的未知类报错。
+跳过逻辑集中在 `players.rs`，`human::human_team_players` 只需要处理 `read_player` 返回的 `Option`。`read_player` 仍然对真正的未知类报错。
 
 ### `at`
 

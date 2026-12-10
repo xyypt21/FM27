@@ -1,11 +1,11 @@
 # `human.rs`
 
-读取“人类经理（主控）控制的所有球队”。入口是训练经理的 keeper 记录；从这里找到主控俱乐部，再展开它和关联球队所属俱乐部的全部球队。球员在 [squad.md](squad.md)，球队列表和关联球队的底层读取在 [teams.md](teams.md)。全程只沿游戏自己的指针走，不扫描俱乐部总表。
+人类经理控制的所有球队和球员。入口是 `managed_teams` 和 `human_team_players`：前者从主控俱乐部出发，合并俱乐部自己的球队和关联球队；后者再遍历这些球队读球员。俱乐部由 [club.md](club.md) 找到，球队列表和关联球队的底层读取在 [teams.md](teams.md)，球员字段在 [players.md](players.md)。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
 | `managed_teams` | `Vec<Team>` | 人类经理控制的所有球队 |
-| `keeper_club` | `u64` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部地址，内部使用 |
+| `human_team_players` | `Vec<Player>` | 这些球队里的所有球员 |
 
 ## `managed_teams`
 
@@ -13,89 +13,70 @@
 pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String>
 ```
 
-先取训练经理 keeper 列表里第一个 keeper 记录的俱乐部，再读这个俱乐部运营的关联球队所属的俱乐部：
+先用 [club.md](club.md) 的 `keeper_club` 找到主控俱乐部，再合并两类球队：
 
-- 第一个 keeper 记录的俱乐部，例如主控俱乐部 `899`；
-- 关联球队（例如 B 队）所属的俱乐部，例如 `876841`。
+- 主控俱乐部 `layout.club.teams` 列表里的球队，例如第一队、青年队；
+- 主控俱乐部 `layout.club.linked_teams` 列表里的关联球队，例如 B 队。
 
-俱乐部地址只在模块内部使用，不再对外提供 `Club` 类型。合并后的俱乐部列表先检测重复，再用 [teams.md](teams.md) 的 `team_addresses` 读每个俱乐部的 `layout.club.teams` 列表。每支球队通过 `read_team` 读出 UID，最后对球队地址再检测一次重复。
+关联球队本身就是 `db::TEAM`，直接进入结果，不再转换成所属俱乐部，也不再去对方的球队列表里展开。合并后先对球队地址检测重复；同一支球队出现两次时报错，不静默去重。
 
 流程：
 
 ```text
-session.layout.familiarity
-  → session.manager_place(Manager::Training)
-  → plugin.base + place.rva
-  → 训练经理对象
-  → 训练经理 + familiarity.managers 的 begin
-  → 第一个 keeper
-  → keeper + familiarity.club
+club::keeper_club
   → 主控俱乐部地址
-  → linked_clubs 取关联球队所属的俱乐部
-  → 重复俱乐部报错
-  → 每个俱乐部 + layout.club.teams
-  → team_addresses 校验 db::TEAM
-  → read_team 读出球队 UID
+  → team_addresses(layout.club.teams)
+  → linked_teams(layout.club.linked_teams)
   → 重复球队报错
+  → read_team 读出每支球队的 UID
+  → Vec<Team>
 ```
 
-## `keeper_club`
+## `human_team_players`
 
 ```rust
-fn keeper_club(session: &Session) -> Result<u64, String>
+pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 ```
 
-只读训练经理 keeper 列表里第一个 keeper 记录的俱乐部地址，不含关联球队所属的俱乐部。
+遍历 `managed_teams` 返回的每支球队：
 
-### 训练经理
+```text
+managed_teams(session)
+  → 每支球队
+  → PointerList          球队的球员列表
+  → read_player          逐个读字段（灰人返回 None，跳过）
+  → duplicate            按球员 UID 检查重复
+```
 
-`FamiliarityLayout` 是上游为“训练经理”维护的 layout，里面有：
-
-- `managers`：训练经理对象里 keeper 列表的位置；
-- `club`：每个 keeper 对象里俱乐部指针的位置。
-
-`manager_place(Manager::Training)` 给出训练经理静态指针的 RVA。它是上游按 build profile 定位的，不是我们硬编码的地址。
-
-训练经理本来就是游戏为人类经理保存记录的地方，所以从它出发比“遍历俱乐部再猜哪个是主控”更直接，也更快。
-
-### 读取第一个 keeper
+### 不重复
 
 ```rust
-let manager = read(session.plugin.base + place.rva)?;
-let begin = read(manager + familiarity.managers)?;
-let keeper = read(begin)?;
-let address = read(keeper + familiarity.club)?;
+let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+duplicate(&uids)?;
 ```
 
-keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。正常存档只有一个 human manager，所以只读 `begin` 处的第一个 keeper，不再读 `end`，也不遍历列表。俱乐部能不能读出来由后面的 `db::CLUB` 类名校验判断。
+同一名球员只应出现在一份名单里。读完所有球队后，把 UID 收集成 `Vec<u64>` 调用 `lib::duplicate`，第二次出现就报错，不静默去重。同一对象重复出现时 UID 也相同，所以不需要再单独检查对象地址。
 
-### keeper 读取失败也整体失败
+灰人在 `read_player` 里返回 `None`，不会进入 `roster`，也不参与 UID 检查。
 
-```rust
-let keeper = read(begin)?;
-let address = read(keeper + familiarity.club)?;
-```
+### 人员区块偏移
 
-正常的主控记录应该指向可读的 keeper 和俱乐部。读取 keeper 或俱乐部指针失败时直接返回 `Err`，而不是跳过：跳过会让调用方拿到不完整的结果却仍然返回成功。严格报错至少能暴露数据与预期不一致。
+球员对象先按 RTTI 类名确认类型，再按类选择 layout 的人员区块偏移：`db::ACTUAL_PLAYER` 用 0，`db::ACTUAL_PLAYER_AND_NON_PLAYER` 用 `0xF8`，其他类报错。具体见 [players.md](players.md)。
 
-### 俱乐部类名
+### 空结果
 
-`keeper_club` 调用 [teams.md](teams.md) 的 `check_club`，确认 keeper 指向的确实是 `db::CLUB`，而不是任意可读对象。`class_of` 从对象开头的 vtable 读出 RTTI 类名；读不出类名或类名不对都返回 `the club at ... is not a club`。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
-
-### 地址
-
-俱乐部对象只用地址标识：同一个俱乐部对象可能通过多条关联关系再次出现，第二次出现时直接报错，不静默去重。地址只在当前进程内有效；工具如果要跨进程保存，只应保存俱乐部 UID，不能保存这个地址。
-
-这里不读 `layout.club.uid`。需要俱乐部 UID 的调用方可以按 `address + layout.club.uid` 自行读取；库内部只关心对象地址。
+所有球队都没有读到真实球员时，`roster` 为空；`duplicate` 对空 UID 列表返回 `the address list is empty`。这里不再区分是球队没有对象，还是对象全是灰人。
 
 ## 必要性
 
-上游公开了 `Session::manager_place`、`FamiliarityLayout` 和 `Process::read_u64`，但没有一个公开函数直接返回“人类经理控制的俱乐部和球队”。剩下的这段就是把这些零件连起来：
+这一层把“控制哪些俱乐部和球队”与“球队里有哪些球员”连起来：
 
 ```text
-静态指针 → 训练经理 → keeper 列表的 begin → 第一个 keeper 的俱乐部 → 关联球队所属的俱乐部 → 每个俱乐部的球队
+club::keeper_club   主控俱乐部
+teams               球队列表、关联球队、球队 UID
+players             每个球员的字段
 ```
 
-俱乐部类名校验、关联球队展开和重复检测是这个项目自己的约束，不是上游 API 的一部分。
+球队范围的判断集中在 `human.rs`，`teams.rs` 只提供底层读取，`players.rs` 只处理单个球员。增长规则在 Python 里，见 [../python/docs/boost.md](../python/docs/boost.md)；写回由 [players.md](players.md) 的 `write_player_ability` 完成。
 
-如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。
+桥的 `players` 和 `fm27-team-players` 都直接复用 `human_team_players`，Python 写回时用 `Player::address`，不用再走一遍名单。

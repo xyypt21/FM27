@@ -7,9 +7,9 @@
 | 文档 | 内容 |
 | --- | --- |
 | [bridge.md](bridge.md) | 供 Python 等外部程序使用的 JSON 桥 |
-| [human.md](human.md) | 训练经理 → 人类经理控制的所有球队 |
+| [club.md](club.md) | 训练经理 → 人类经理控制的俱乐部 |
+| [human.md](human.md) | 受控俱乐部和关联球队 → 球队和球员 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
-| [squad.md](squad.md) | 受控球队 → 球员名单 |
 | [teams.md](teams.md) | 球队类型、球队列表和关联球队 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
@@ -18,18 +18,18 @@
 ## 模块
 
 ```rust
+mod club;
 mod human;
 mod players;
-mod squad;
 mod teams;
 mod upstream;
 ```
 
 | 模块 | 内容 |
 | --- | --- |
-| `human` | 训练经理 → 人类经理控制的所有球队，含关联俱乐部 |
+| `club` | 训练经理 → 人类经理控制的俱乐部 |
+| `human` | 受控俱乐部 + 关联球队 → 球队和球员 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
-| `squad` | 受控球队 → 球员名单 |
 | `teams` | 球队类型、俱乐部球队列表和关联球队 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
@@ -40,11 +40,9 @@ connect / connect_writable
    │
    ▼
 managed_teams (human)
-   ├─ keeper_club ──► 训练经理的第一个 keeper
-   └─ linked_clubs ──► 关联球队所属的俱乐部
-   │
-   ▼
-team_addresses ──► PointerList
+   ├─ club::keeper_club ──► 训练经理的第一个 keeper
+   ├─ team_addresses ──► PointerList
+   └─ linked_teams ──► 关联球队
    │
    ▼
 read_team ──► Team
@@ -56,16 +54,15 @@ human_team_players ──► PointerList + read_player
 write_player_ability ──► 校验 UID、旧 CA、PA 后写回
 ```
 
-`human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部，最后展开每个俱乐部的球队，直接返回 `Team`。`teams` 提供球队列表、关联球队和球队 UID 的底层读取。`squad` 遍历这些球队读球员。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
+`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表、关联球队和球队 UID 的底层读取。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
 
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
 pub use fmlibre_core::Session;
 
-pub use human::managed_teams;
+pub use human::{human_team_players, managed_teams};
 pub use players::{Player, write_player_ability};
-pub use squad::human_team_players;
 pub use teams::Team;
 
 pub struct GameStatus { ... }
@@ -160,7 +157,7 @@ pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String>
 pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), String>
 ```
 
-`human`、`teams`、`players`、`squad` 都通过这三个读取函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
+`club`、`human`、`teams`、`players` 都通过这三个读取函数读内存。上游的 `Process::read_u16` / `read_u32` / `read_u64` 返回 `fmlibre_mem::Error`，每个调用点都写 `map_err` 会很重复，错误格式也容易不一致。这里集中转换，失败时统一为：
 
 ```text
 could not read 0x<地址>: <上游错误>
@@ -197,7 +194,7 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String>
 pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 ```
 
-只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_teams` 和 `squad` 里收集都走它，不静默去重。
+只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_teams` 和 `human::human_team_players` 里收集都走它，不静默去重。
 
 ## 测试
 
@@ -220,7 +217,7 @@ mod tests;
 
 - 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
 - 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖 `fmlibre-core` / `fmlibre-mem`。
-- 固定宽度的读写也放在这里，`human`、`teams`、`players`、`squad` 共用同一套错误文本，不再各写一遍 `map_err`。
+- 固定宽度的读写也放在这里，`club`、`human`、`teams`、`players` 共用同一套错误文本，不再各写一遍 `map_err`。
 - 这里不做扫描、不解析命令行。库负责“连上、读，以及把 CA 写回”。
 
 上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是锁死实现。

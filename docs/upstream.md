@@ -12,9 +12,9 @@ crates/fm27-read/src/upstream.rs
 
 ```text
 players.rs   单个球员对象 → 字段（固定人员区块偏移）
-squad.rs     受控球队 → 名单（调用 PointerList）
-human.rs     训练经理 → 主控俱乐部 → 全部受控球队
-teams.rs     俱乐部 → 球队地址 / 关联俱乐部
+club.rs      训练经理 → 主控俱乐部
+human.rs     主控俱乐部 + 关联球队 → 球队和球员
+teams.rs     俱乐部 → 球队地址 / 关联球队
 ```
 
 ## 来源与许可
