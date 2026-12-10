@@ -177,6 +177,30 @@ write_u16(&session.process, object + p.at(p.current_ability, shift), ability)
 
 写入要求 `session` 由 `connect_writable` 打开；只读会话会在 `write_u16` 里被上游拒绝。
 
+## `write_player_ability`
+
+```rust
+pub fn write_player_ability(
+    session: &Session,
+    object: u64,
+    expected_uid: u32,
+    expected_ca: u16,
+    new_ca: u16,
+) -> Result<(), String>
+```
+
+供桥和以后的图形界面使用。调用方通常先读到一份名单，过一段时间再把计划写回；这时不能假设地址上还是同一个人。写入按顺序做五步：
+
+1. 确认会话有写权限，`new_ca` 在 `1..=200`；
+2. 用 `player_kind` 确认对象仍是普通球员或球员兼教练；
+3. 读地址上的 UID，必须等于 `expected_uid`；
+4. 读地址上的 CA，必须等于 `expected_ca`，也就是计划时的旧值；
+5. 写入后回读，必须等于 `new_ca`。
+
+任一步失败都返回 `Err`，不写入或不做第二次尝试。UID 和 CA 的校验是分开的：UID 对上但 CA 变了，说明计划已经过期，重新读名单即可；UID 对不上，说明地址被复用，必须丢弃整份计划。
+
+`write_current_ability` 仍然是 CLI 内部用的快速路径，不做这些校验；CLI 的读取和写入在同一次调用里完成，且失败就退出。桥用这个带校验的版本，避免 Python 保存的地址和旧 CA 过期后写错人。
+
 ## 必要性
 
 上游公开了 `PlayerLayout::at`、`read_name_entry`、`FmDate::from_raw` 这些零件，也公开了 `read_players` / `read_player_details`。但前者要扫完整球员表，后者要先有 `PlayerSummary`；工具只需要球队名单里的单个对象。

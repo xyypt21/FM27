@@ -13,17 +13,41 @@ mod squad;
 mod teams;
 mod upstream;
 
-use fmlibre_core::{ArraySource, Session, find_game};
+use fmlibre_core::{ArraySource, find_game};
 use fmlibre_mem::Process;
+
+pub use fmlibre_core::Session;
 
 pub use boost::PlannedChange;
 pub use boost::{
     AbilityAges, boost_human_team_abilities, plan_human_team_abilities, validate_boost,
 };
 pub use human::{Club, managed_clubs};
-pub use players::Player;
+pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;
 pub use teams::{Team, managed_teams};
+
+/// 一次读取到的游戏状态，供界面显示和读档判断。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameStatus {
+    /// `YYYY-MM-DD`；读不到日期时为 `None`。
+    pub game_date: Option<String>,
+    /// 游戏启动以来读过的存档数；读不到时为 `None`。
+    pub loads: Option<u64>,
+    /// 当前会话是否可以写（只改 CA）。
+    pub writable: bool,
+}
+
+/// 读取当前日期、存档计数和写入权限。
+pub fn game_status(session: &Session) -> GameStatus {
+    GameStatus {
+        game_date: session
+            .game_date()
+            .map(|date| format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)),
+        loads: session.loads(),
+        writable: session.process.can_write(),
+    }
+}
 
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。
 pub fn connect() -> Result<Session, String> {

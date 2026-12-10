@@ -59,15 +59,22 @@ human_team_players ──► PointerList + read_player
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
+pub use fmlibre_core::Session;
+
 pub use boost::{AbilityAges, boost_human_team_abilities, plan_human_team_abilities, validate_boost};
 pub use boost::PlannedChange;
 pub use human::{Club, managed_clubs};
-pub use players::Player;
+pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;
 pub use teams::{Team, managed_teams};
+
+pub struct GameStatus { ... }
+pub fn game_status(session: &Session) -> GameStatus
 ```
 
 这样工具看到的是“俱乐部”“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
+
+`Session` 是上游的会话类型。CLI 不需要直接写它的名字；桥要把会话保存在自己的进程里，所以要能引用这个类型，又不必直接依赖 `fmlibre-core`。
 
 ## `#![cfg(windows)]`
 
@@ -107,6 +114,40 @@ Session::connect(process, ArraySource::ProfileFirst)
 - `ArraySource::ProfileFirst`：有可用的 build profile 就按它定位，缺的部分再搜索。`ScanOnly` 会跳过 profile、全部靠扫描，对这一版没有必要。
 
 失败时统一转成 `String`。工具只关心“有没有读到”和“为什么没读到”，用不上上游的 `SessionError` 分类。
+
+## `game_status`
+
+```rust
+pub struct GameStatus {
+    pub game_date: Option<String>,
+    pub loads: Option<u64>,
+    pub writable: bool,
+}
+
+pub fn game_status(session: &Session) -> GameStatus
+```
+
+把界面需要的三项状态一次读出：游戏日期格式化成 `YYYY-MM-DD`、游戏自己的存档计数、当前会话有没有写权限。
+
+日期和存档计数读不到时返回 `None`，不报错。桥的 `status` 命令会一直轮询这个函数，读档或游戏未加载存档的瞬间不应该让整个进程退出。是否把 `None` 当成错误由调用方决定：`month-ca` 在监视循环里继续等待，桥把 `None` 原样交给 Python。
+
+`writable` 来自 `session.process.can_write()`。桥让调用方在 `connect` 时选择只读或读写；这里只报告实际拿到的权限。
+
+## 带校验的写入
+
+`players::write_player_ability` 由 `lib` 重新导出，供桥使用：
+
+```rust
+pub fn write_player_ability(
+    session: &Session,
+    object: u64,
+    expected_uid: u32,
+    expected_ca: u16,
+    new_ca: u16,
+) -> Result<(), String>
+```
+
+CLI 的计划和写入在同一次进程里完成，地址不会过期；桥的计划由 Python 保存，写入可能隔一段时间，所以多一层校验。详细步骤见 [players.md](players.md#write_player_ability)。
 
 ## 读取函数
 
@@ -164,6 +205,7 @@ pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 src/boost.rs              → src/boost/tests.rs
 src/players.rs            → src/players/tests.rs
 tools/month-ca/src/watch.rs → tools/month-ca/src/watch/tests.rs
+tools/bridge/src/main.rs  → tools/bridge/src/tests.rs
 ```
 
 ```rust

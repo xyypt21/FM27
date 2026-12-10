@@ -62,6 +62,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fm27-bridge"
+version = "0.1.0"
+dependencies = [
+ "fm27-read",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fm27-human-club"
 version = "0.1.0"
 dependencies = [

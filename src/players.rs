@@ -166,5 +166,48 @@ pub(crate) fn write_current_ability(
     )
 }
 
+/// 带校验地写回 CA：地址上的 UID 和 CA 都必须还是计划时的值，写完再读回确认。
+///
+/// 用于预览和实际写入之间可能隔了一段时间的场景，避免名单或 CA 变化后写错人。
+pub fn write_player_ability(
+    session: &Session,
+    object: u64,
+    expected_uid: u32,
+    expected_ca: u16,
+    new_ca: u16,
+) -> Result<(), String> {
+    if !session.process.can_write() {
+        return Err("the game was opened read-only".to_owned());
+    }
+    check_ability(new_ca)?;
+    let (process, p) = (&session.process, &session.layout.player);
+    let Some(shift) = player_kind(session, object)?.shift() else {
+        return Err(format!(
+            "player object {object:#x}: virtual players have no ability fields"
+        ));
+    };
+    let uid = read_u32(process, object + p.at(p.uid, shift))?;
+    if uid != expected_uid {
+        return Err(format!(
+            "player object {object:#x}: expected UID {expected_uid}, found {uid}"
+        ));
+    }
+    let at = object + p.at(p.current_ability, shift);
+    let ca = read_u16(process, at)?;
+    if ca != expected_ca {
+        return Err(format!(
+            "player {expected_uid}: expected CA {expected_ca}, found {ca}"
+        ));
+    }
+    write_u16(process, at, new_ca)?;
+    let after = read_u16(process, at)?;
+    if after != new_ca {
+        return Err(format!(
+            "player {expected_uid}: wrote CA {new_ca}, read back {after}"
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests;
