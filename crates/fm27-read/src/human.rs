@@ -48,7 +48,7 @@ pub fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
             }
         }
     }
-    let uids: Vec<u32> = roster.iter().map(|player| player.uid).collect();
+    let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
     duplicate(&uids)?;
     Ok(roster)
 }

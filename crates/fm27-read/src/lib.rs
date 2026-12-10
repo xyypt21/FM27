@@ -122,34 +122,17 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
     Ok(age)
 }
 
-/// 可以参与重复检测的值：能比较，并能生成报错时的文本。
-pub(crate) trait DuplicateKey: PartialEq {
-    fn describe(&self) -> String;
-}
-
-impl DuplicateKey for u64 {
-    fn describe(&self) -> String {
-        format!("{self:#x}")
-    }
-}
-
-impl DuplicateKey for u32 {
-    fn describe(&self) -> String {
-        self.to_string()
-    }
-}
-
 /// 检查列表：空列表和重复值都报错。
 ///
-/// 不要求值是内存地址；俱乐部地址、球队地址、球员 UID 等都可以。调用方先把条目收集完，
-/// 最后调用一次。
-pub(crate) fn duplicate<T: DuplicateKey>(values: &[T]) -> Result<(), String> {
+/// 只接收 `u64`，俱乐部地址、球队地址和球员 UID 都可以先转成 `u64` 再传入。调用方先把
+/// 条目收集完，最后调用一次。
+pub(crate) fn duplicate(values: &[u64]) -> Result<(), String> {
     if values.is_empty() {
         return Err("the list is empty".to_owned());
     }
     for (index, value) in values.iter().enumerate() {
         if values[..index].contains(value) {
-            return Err(format!("{} appears more than once", value.describe()));
+            return Err(format!("{value:#x} appears more than once"));
         }
     }
     Ok(())

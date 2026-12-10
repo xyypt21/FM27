@@ -191,10 +191,10 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String>
 俱乐部、球队和球员 UID 都需要检查重复，重复检测放在这里，由多个模块共用：
 
 ```rust
-pub(crate) fn duplicate<T: DuplicateKey>(values: &[T]) -> Result<(), String>
+pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 ```
 
-不要求值是内存地址：空列表返回 `the list is empty`，出现第二次的值返回 `<值> appears more than once`。`u64` 按十六进制输出（地址），`u32` 按十进制输出（球员 UID）。调用方先把条目收集完，最后调用一次；`human::managed_teams` 和 `human::human_team_players` 里收集都走它，不静默去重。
+只接收 `u64`：空列表返回 `the list is empty`，出现第二次的值返回 `0x... appears more than once`。球员 UID 是 `u32`，调用前用 `u64::from` 转成 `u64`。调用方先把条目收集完，最后调用一次；`human::managed_teams` 和 `human::human_team_players` 里收集都走它，不静默去重。
 
 ## 测试
 
