@@ -21,7 +21,7 @@ teams.rs     俱乐部 → 球队地址 / 关联球队
 
 ```text
 仓库：https://github.com/tozmoz/FMLibreEditor
-提交：35a2c4c469e745fb2683032b7433fffc8e3e1d83
+提交：a54aa0d277cc768fe0af42c8792c799014f1d33a
 许可：GPL-3.0-or-later（与本仓库一致）
 ```
 

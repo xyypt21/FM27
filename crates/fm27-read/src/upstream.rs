@@ -1,7 +1,7 @@
 //! 上游 `fmlibre-core` 的逐字副本，只把 `pub(crate)` 改成了 `pub`。
 //!
 //! 来源：<https://github.com/tozmoz/FMLibreEditor>，commit
-//! `35a2c4c469e745fb2683032b7433fffc8e3e1d83`。
+//! `a54aa0d277cc768fe0af42c8792c799014f1d33a`。
 //! 许可：GPL-3.0-or-later，与本仓库一致。
 //!
 //! 这里只放上游代码，不放本仓库自己的逻辑。复制是因为上游把它们标成了
