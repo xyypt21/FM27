@@ -19,15 +19,12 @@
 
 use std::io::{self, BufRead, BufWriter, Write};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use fm27_read::{Session, connect, connect_writable};
 
-use crate::ca::write_ca;
 use crate::command::Command;
-use crate::players::players;
-use crate::response::{failure, not_connected, success};
-use crate::status::status;
+use crate::handlers::{players, status, write_ca};
 
 /// 运行桥的主循环，直到收到 `quit` 或标准输入关闭。
 pub(crate) fn run_bridge() {
@@ -95,4 +92,16 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> (Value, bool)
         },
         Command::Quit => (success(Value::Null), true),
     }
+}
+
+fn success(data: Value) -> Value {
+    json!({ "ok": true, "data": data })
+}
+
+fn failure(message: impl Into<String>) -> Value {
+    json!({ "ok": false, "error": message.into() })
+}
+
+fn not_connected() -> Value {
+    failure(r#"not connected; send {"cmd":"connect"} first"#)
 }

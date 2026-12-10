@@ -212,7 +212,7 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 
 ```text
 crates/fm27-read/src/tests.rs       fm27-read 的单元测试（对应 lib.rs 和 players.rs）
-crates/fm27-bridge/src/tests.rs     fm27-bridge 的协议测试（对应 command.rs、bridge.rs 和 status.rs）
+crates/fm27-bridge/src/tests.rs     fm27-bridge 的协议测试（对应 command.rs、bridge.rs 和 handlers.rs）
 python/tests/                     不需要游戏的 Python 测试
 ```
 

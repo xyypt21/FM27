@@ -2,7 +2,7 @@
 
 供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入仍然全部由 `fm27-read` 完成，桥只做协议转换。
 
-桥是独立 crate `crates/fm27-bridge`：`src/bridge.rs` 只保留主循环和命令分发，请求解析在 `src/command.rs`，名单、状态和写入分别放在 `src/players.rs`、`src/status.rs`、`src/ca.rs`。它只依赖 `fm27-read` 的公开 API 和 `serde` / `serde_json`。
+桥是独立 crate `crates/fm27-bridge`：`src/bridge.rs` 保留主循环、命令分发和响应封装，请求类型在 `src/command.rs`，`status`、`players` 和 `write_ca` 的处理集中在 `src/handlers.rs`。它只依赖 `fm27-read` 的公开 API 和 `serde` / `serde_json`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -213,12 +213,9 @@ cargo test -p fm27-bridge
 ## 代码结构
 
 ```text
-crates/fm27-bridge/src/bridge.rs        主循环和命令分发
+crates/fm27-bridge/src/bridge.rs        主循环、命令分发和响应封装
 crates/fm27-bridge/src/command.rs       请求和 CA 写入的协议类型
-crates/fm27-bridge/src/players.rs       players 命令
-crates/fm27-bridge/src/status.rs        status 命令
-crates/fm27-bridge/src/ca.rs            write_ca 命令
-crates/fm27-bridge/src/response.rs      成功和失败响应
+crates/fm27-bridge/src/handlers.rs      status、players 和 write_ca
 crates/fm27-bridge/src/tests.rs         不需要游戏的协议测试
 crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
 ```

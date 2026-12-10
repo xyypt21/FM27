@@ -1,4 +1,4 @@
-//! `fm27-bridge` 的协议解析测试，对应 `command.rs`、`bridge.rs` 和 `status.rs`。
+//! `fm27-bridge` 的协议解析测试，对应 `command.rs`、`bridge.rs` 和 `handlers.rs`。
 
 use serde_json::json;
 
@@ -6,7 +6,7 @@ use fm27_read::Player;
 
 use crate::bridge::run;
 use crate::command::{CaChange, Command};
-use crate::status::status;
+use crate::handlers::status;
 
 fn parse(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
