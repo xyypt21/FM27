@@ -425,11 +425,6 @@ class App(tk.Tk):
                 self._close_bridge()
                 raise
             self._show_status(status)
-            if not status.connected:
-                self._close_bridge()
-                self._log("game closed; reconnecting")
-                self._message_var.set("the game closed; reconnecting")
-                return
             now = Observation.from_status(status)
             if now is None:
                 self._message_var.set("waiting for the in-game date")
@@ -557,7 +552,6 @@ class App(tk.Tk):
             self._bridge.close()
             self._bridge = None
             self._players_loaded = False
-            self._baseline = None
 
     def _on_close(self) -> None:
         try:

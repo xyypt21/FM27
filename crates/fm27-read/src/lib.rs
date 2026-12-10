@@ -12,8 +12,8 @@ mod players;
 mod teams;
 mod upstream;
 
-use fmlibre_core::{ArraySource, GAME_EXE, find_game};
-use fmlibre_mem::{Process, find_processes};
+use fmlibre_core::{ArraySource, find_game};
+use fmlibre_mem::Process;
 
 pub use fmlibre_core::Session;
 
@@ -41,17 +41,6 @@ pub fn game_status(session: &Session) -> GameStatus {
         loads: session.loads(),
         writable: session.process.can_write(),
     }
-}
-
-/// 会话打开的游戏进程是否还在运行。
-///
-/// 游戏退出后旧 `Session` 的进程句柄仍然存在，但所有读取都会失败；
-/// 用进程列表确认 PID 是否还在，避免把空日期误当成“游戏正在读档”。
-pub fn game_running(session: &Session) -> bool {
-    let pid = session.process.pid();
-    find_processes(GAME_EXE)
-        .map(|entries| entries.iter().any(|entry| entry.pid == pid))
-        .unwrap_or(false)
 }
 
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。

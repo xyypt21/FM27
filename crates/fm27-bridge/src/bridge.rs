@@ -21,7 +21,7 @@ use std::io::{self, BufRead, BufWriter, Write};
 
 use serde_json::{Value, json};
 
-use fm27_read::{Session, connect, connect_writable, game_running};
+use fm27_read::{Session, connect, connect_writable};
 
 use crate::command::Command;
 use crate::handlers::{players, status, write_ca};
@@ -75,41 +75,22 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> (Value, bool)
                 Err(error) => (failure(error), false),
             }
         }
-        Command::Status => {
-            drop_dead_session(session);
-            (success(status(session.as_ref())), false)
-        }
-        Command::Players => {
-            drop_dead_session(session);
-            match session.as_ref() {
-                None => (not_connected(), false),
-                Some(session) => match players(session) {
-                    Ok(data) => (success(data), false),
-                    Err(error) => (failure(error), false),
-                },
-            }
-        }
-        Command::WriteCa { changes } => {
-            drop_dead_session(session);
-            match session.as_ref() {
-                None => (not_connected(), false),
-                Some(session) => match write_ca(session, changes) {
-                    Ok(data) => (success(data), false),
-                    Err(error) => (failure(error), false),
-                },
-            }
-        }
+        Command::Status => (success(status(session.as_ref())), false),
+        Command::Players => match session.as_ref() {
+            None => (not_connected(), false),
+            Some(session) => match players(session) {
+                Ok(data) => (success(data), false),
+                Err(error) => (failure(error), false),
+            },
+        },
+        Command::WriteCa { changes } => match session.as_ref() {
+            None => (not_connected(), false),
+            Some(session) => match write_ca(session, changes) {
+                Ok(data) => (success(data), false),
+                Err(error) => (failure(error), false),
+            },
+        },
         Command::Quit => (success(Value::Null), true),
-    }
-}
-
-/// 游戏进程退出后丢弃旧会话，让下一次 `connect` 重新打开。
-fn drop_dead_session(session: &mut Option<Session>) {
-    if session
-        .as_ref()
-        .is_some_and(|session| !game_running(session))
-    {
-        *session = None;
     }
 }
 

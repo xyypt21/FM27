@@ -67,7 +67,7 @@ cargo build -p fm27-bridge
 {"connected":true,"game_date":"2026-07-13","loads":3,"writable":false}
 ```
 
-`game_date` 和 `loads` 读不到时是 `null`。界面可以每几秒调用一次，用来刷新状态栏和判断读档。游戏进程退出后，`status` 会丢弃旧会话并返回 `{"connected":false}`；下一次 `connect` 重新查找游戏。
+`game_date` 和 `loads` 读不到时是 `null`。界面可以每几秒调用一次，用来刷新状态栏和判断读档。
 
 ### `players`
 
@@ -194,7 +194,7 @@ Windows 下用 `pythonw.exe` 启动界面时，`subprocess.Popen` 要加 `creati
 
 ## 生命周期与安全
 
-会话只存在于桥进程里。游戏退出后，`status` 返回 `{"connected":false}` 并清掉旧会话，`players` 和 `write_ca` 返回未连接错误；调用方重新发一次 `connect` 即可。`status` 不会自动重连。
+会话只存在于桥进程里。游戏退出、读档切换或进程重启后，读取会返回错误；调用方重新发一次 `connect` 即可。`status` 不会自动重连。
 
 `write_ca` 的 UID、旧 CA 和 PA 校验能避免把计划写到错误的人身上，但不能防止两个桥同时写同一名球员。需要长期运行时，应由界面保证只启动一个桥进程。
 
