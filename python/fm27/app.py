@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import datetime
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
 from .boost import AbilityAges
-from .bridge import BridgeError
 from .controller import POLL_INTERVAL_MS, Controller
 from .dialogs import GrowthSettingsDialog
 from .model import Change, Status
-from .monitor import MonthError
 from .ui import fill_table, make_table, status_text
 
 
@@ -43,11 +41,8 @@ class App(tk.Tk):
         header = ttk.Frame(outer)
         header.pack(fill="x")
 
-        ttk.Button(header, text="Refresh status", command=self._on_refresh).pack(
-            side="left"
-        )
         ttk.Button(header, text="Growth settings", command=self._on_settings).pack(
-            side="left", padx=(6, 0)
+            side="left"
         )
         ttk.Label(header, textvariable=self._status_var).pack(side="right")
 
@@ -121,30 +116,8 @@ class App(tk.Tk):
         self._watching = True
         self._schedule_watch(0)
 
-    def _on_refresh(self) -> None:
-        self._with_busy(self._controller.refresh)
-
     def _on_settings(self) -> None:
         GrowthSettingsDialog(self)
-
-    def _with_busy(self, action: Callable[[], object]) -> None:
-        self.configure(cursor="watch")
-        self.update_idletasks()
-        try:
-            action()
-        except (
-            BridgeError,
-            OSError,
-            ValueError,
-            KeyError,
-            TypeError,
-            MonthError,
-            RuntimeError,
-        ) as error:
-            self._show_error(error)
-        finally:
-            self.configure(cursor="")
-            self.update_idletasks()
 
     def _schedule_watch(self, delay_ms: int = POLL_INTERVAL_MS) -> None:
         if not self._watching:
@@ -172,16 +145,6 @@ class App(tk.Tk):
         self._log_text.insert("end", f"{stamp}  {message}\n")
         self._log_text.see("end")
         self._log_text.configure(state="disabled")
-
-    def _show_error(self, error: Exception) -> None:
-        text = str(error)
-        if (
-            "the club at 0x0 is not a club" in text
-            or "the training manager was not found" in text
-        ):
-            text += "\n\nLoad a save and continue the game; the window reconnects automatically."
-        self._log(f"error: {text}")
-        messagebox.showerror("FM27 CA", text, parent=self)
 
     def _on_close(self) -> None:
         try:

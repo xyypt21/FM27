@@ -15,9 +15,8 @@
 
 ## 布局
 
-顶部两个按钮：
+顶部只有一个按钮：
 
-- `Refresh status`：调用 `Controller.refresh`；
 - `Growth settings`：打开 `GrowthSettingsDialog`。
 
 右侧是状态文字，显示 `Connecting...`、`Disconnected` 或 `Connected | 日期 | loads N`。
@@ -33,10 +32,6 @@
 
 `__init__` 创建 `Controller(self)`，安排 `after(0, self._startup)`。`_startup` 打开监视并立即执行第一次 `_watch_tick`，所以界面一启动就会自动连接、读取球员并生成预览。
 
-## 刷新
-
-`_on_refresh` 用 `_with_busy` 包住 `Controller.refresh`。`_with_busy` 会改鼠标指针，统一捕获 `BridgeError`、`OSError`、`ValueError`、`KeyError`、`TypeError`、`MonthError` 和 `RuntimeError`，交给 `_show_error` 显示。
-
 ## 月份监视
 
 `_schedule_watch` 用 `after` 安排下一次 `_watch_tick`；`_watch_tick` 调用 `Controller.tick`，并在 `finally` 里安排下一轮。`_on_close` 会取消还没执行的 `after`。
@@ -49,7 +44,7 @@
 
 ## 日志与错误
 
-`_log` 在 `Log` 页追加带 `HH:MM:SS` 的行，并自动滚到底部。`_show_error` 把错误写进日志再弹 `messagebox`；遇到 `the club at 0x0 is not a club` 或 `the training manager was not found` 时会额外提示先读档并继续游戏。
+`_log` 在 `Log` 页追加带 `HH:MM:SS` 的行，并自动滚到底部。界面不再弹错误框，`Controller.tick` 把所有错误写进日志；遇到读档相关错误时直接看日志里的提示。
 
 ## 关闭
 

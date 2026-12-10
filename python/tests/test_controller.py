@@ -74,7 +74,7 @@ def controller_with(bridge: FakeBridge) -> tuple[Controller, Listener]:
     listener = Listener()
     with patch("fm27.controller.Bridge.start", return_value=bridge):
         controller = Controller(listener)
-        controller.refresh()
+        controller.tick()
     return controller, listener
 
 
@@ -92,7 +92,7 @@ class SameStateTests(unittest.TestCase):
 
 
 class ControllerTests(unittest.TestCase):
-    def test_refresh_reads_players_and_previews(self) -> None:
+    def test_tick_reads_players_and_previews(self) -> None:
         bridge = FakeBridge()
         controller, listener = controller_with(bridge)
 

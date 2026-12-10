@@ -34,21 +34,6 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 读取或更新 `delta` 和 `AbilityAges`。更新后写一条日志，默认值是 `delta=1`、年龄 `24/22/20/18`。
 
-### `refresh`
-
-```python
-def refresh(self) -> tuple[Player, ...]
-```
-
-依次执行：
-
-1. `_ensure_bridge` 确保桥进程已启动；
-2. 读 `status`，通过 `on_status` 更新状态栏；
-3. 读 `players`，通过 `on_counts` 更新球员总人数；
-4. 用当前参数生成预览，通过 `on_preview(changes, select=True)` 填表并切页。
-
-`_ensure_bridge` 只在没有桥时启动进程。桥自己会以只读方式连接游戏；连接失败时桥进程退出，下一次读取会报错，界面随后重新启动它。
-
 ### `write_pending`
 
 ```python
@@ -79,6 +64,8 @@ def tick(self) -> None
 4. 如果还没读过球员，读取球员、生成第一次预览并记录人数；
 5. 没有基线时只记录基线，不写入；
 6. 有基线时调用 `monitor.compare`，然后把基线更新为当前观察。
+
+`_ensure_bridge` 只在没有桥时启动进程。桥自己会以只读方式连接游戏；连接失败时桥进程退出，下一次读取会报错，界面随后重新启动它。
 
 `compare` 的三种结果：
 

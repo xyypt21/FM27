@@ -70,18 +70,6 @@ class Controller:
             f"{ages.ninety_age}/{ages.growth_age}"
         )
 
-    def refresh(self) -> tuple[Player, ...]:
-        """重新连接、读取球员并生成预览。"""
-        self._ensure_bridge()
-        status = self._refresh_status()
-        players = self._load_players()
-        changes = self._plan(status, players)
-        self._listener.on_log(
-            f"refreshed: {len(players)} players; {len(changes)} would gain CA; "
-            f"date {status.game_date or 'unknown'}, loads {status.loads}"
-        )
-        return players
-
     def write_pending(self) -> WriteResult:
         """写入当前预览；游戏状态变化时丢弃计划。"""
         self._ensure_bridge()
@@ -198,11 +186,6 @@ class Controller:
         self._listener.on_log("started the bridge; connecting read-only")
         return bridge
 
-    def _refresh_status(self) -> Status:
-        status = self._require_bridge().status()
-        self._listener.on_status(status)
-        return status
-
     def _load_players(self) -> tuple[Player, ...]:
         players = self._require_bridge().players()
         self._count_players(players)
@@ -236,7 +219,7 @@ class Controller:
         try:
             players = self._require_bridge().players()
         except (BridgeError, OSError, KeyError, TypeError) as error:
-            self._listener.on_log(f"could not refresh players: {error}")
+            self._listener.on_log(f"could not reload players: {error}")
             return
         self._count_players(players)
 

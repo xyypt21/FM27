@@ -41,7 +41,6 @@ python -m fm27
 ## 界面功能
 
 - 启动后自动连接游戏，读取状态和名单，自动做一次预览，并开始月份监视；连接失败时每 10 秒自动重试；
-- `Refresh status`：刷新日期和存档计数，重新读取球员名单并自动预览；
 - `Growth settings`：打开对话框修改 `Delta` 和四个年龄档，按 `OK` 时校验；
 - 月份前进时自动写入，不需要确认，也没有单独的写入按钮；
 - `Log` 页：记录连接、读档、月份推进、写入结果和错误。
@@ -120,4 +119,4 @@ python -m unittest discover -s python/tests -t python
 
 - `bridge not found`：先运行 `cargo build -p fm27-bridge`；
 - `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后界面会自动重连；
-- `the bridge is not running`：等待自动重连，或按 `Refresh status` 立即重试。
+- `the bridge is not running`：等待自动重试。
