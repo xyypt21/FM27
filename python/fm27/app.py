@@ -130,6 +130,8 @@ class App(tk.Tk):
         self._pending_status: Status | None = None
         self._players_loaded = False
         self._last_watch_error: str | None = None
+        self._player_count = 0
+        self._preview_count = 0
         self._delta = 1
         self._ages = AbilityAges(
             growth_age=24,
@@ -140,7 +142,7 @@ class App(tk.Tk):
 
         self._status_var = tk.StringVar(value="Connecting...")
         self._message_var = tk.StringVar(value="Waiting for FM27; retrying every 10 seconds.")
-        self._auto_write = tk.BooleanVar(value=False)
+        self._counts_var = tk.StringVar(value="Players 0 | Preview 0")
 
         self._build_layout()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -159,18 +161,6 @@ class App(tk.Tk):
         ttk.Button(header, text="Growth settings", command=self._on_settings).pack(
             side="left", padx=(6, 0)
         )
-        ttk.Button(header, text="Preview CA", command=self._on_preview).pack(
-            side="left", padx=(6, 0)
-        )
-        ttk.Button(header, text="Write changes", command=self._on_write).pack(
-            side="left", padx=(6, 0)
-        )
-        ttk.Checkbutton(
-            header,
-            text="Auto-write on month change",
-            variable=self._auto_write,
-            command=self._on_auto_write,
-        ).pack(side="left", padx=(12, 0))
         ttk.Label(header, textvariable=self._status_var).pack(side="right")
 
         self._notebook = ttk.Notebook(outer)
@@ -216,7 +206,12 @@ class App(tk.Tk):
         log_scrollbar.grid(row=0, column=1, sticky="ns")
         self._notebook.add(log_tab, text="Log")
 
-        ttk.Label(outer, textvariable=self._message_var).pack(fill="x", pady=(8, 0))
+        footer = ttk.Frame(outer)
+        footer.pack(fill="x", pady=(8, 0))
+        ttk.Label(footer, textvariable=self._counts_var).pack(side="left")
+        ttk.Label(footer, textvariable=self._message_var).pack(
+            side="left", padx=(12, 0), fill="x", expand=True
+        )
 
     def _make_table(
         self,
@@ -250,18 +245,6 @@ class App(tk.Tk):
 
     def _on_settings(self) -> None:
         GrowthSettingsDialog(self)
-
-    def _on_auto_write(self) -> None:
-        if self._auto_write.get():
-            self._log("auto-write is on")
-        else:
-            self._log("auto-write is off")
-
-    def _on_preview(self) -> None:
-        self._with_busy("Planning changes...", self._preview)
-
-    def _on_write(self) -> None:
-        self._with_busy("Writing changes...", self._write_pending)
 
     def _with_busy(self, message: str, action: Callable[[], object]) -> None:
         self._message_var.set(message)
@@ -302,9 +285,10 @@ class App(tk.Tk):
         self._ensure_bridge()
         status = self._refresh_status()
         players = self._load_players()
+        changes = self._plan(status, players)
         self._message_var.set(
-            f"{len(players)} players; date {status.game_date or 'unknown'}, "
-            f"loads {status.loads}"
+            f"{len(players)} players; {len(changes)} would gain CA; "
+            f"date {status.game_date or 'unknown'}, loads {status.loads}"
         )
         return players
 
@@ -324,6 +308,9 @@ class App(tk.Tk):
         return players
 
     def _show_players(self, players: Iterable[Player]) -> None:
+        ordered = sorted(players, key=lambda player: (player.age, player.name.casefold()))
+        self._player_count = len(ordered)
+        self._update_counts()
         self._fill(
             self._players_tree,
             (
@@ -335,19 +322,17 @@ class App(tk.Tk):
                     player.current_ability,
                     player.potential_ability,
                 )
-                for player in players
+                for player in ordered
             ),
         )
 
-    def _preview(self) -> tuple[Change, ...]:
-        self._ensure_bridge()
-        status = self._refresh_status()
-        changes = self._plan(status)
-        self._message_var.set(f"{len(changes)} players would gain CA; nothing written")
-        return changes
-
-    def _plan(self, status: Status) -> tuple[Change, ...]:
-        players = self._require_bridge().players()
+    def _plan(
+        self,
+        status: Status,
+        players: Iterable[Player] | None = None,
+    ) -> tuple[Change, ...]:
+        if players is None:
+            players = self._require_bridge().players()
         changes = boost.plan(players, self._delta, self._ages)
         self._fill_preview(changes)
         self._pending_changes = changes
@@ -356,6 +341,11 @@ class App(tk.Tk):
         return changes
 
     def _fill_preview(self, changes: Iterable[Change]) -> None:
+        ordered = sorted(
+            changes, key=lambda change: (change.age, change.name.casefold())
+        )
+        self._preview_count = len(ordered)
+        self._update_counts()
         self._fill(
             self._preview_tree,
             (
@@ -367,7 +357,7 @@ class App(tk.Tk):
                     change.new_ca,
                     change.potential_ability,
                 )
-                for change in changes
+                for change in ordered
             ),
         )
 
@@ -405,6 +395,7 @@ class App(tk.Tk):
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 
         self._clear_pending()
+        self._fill_preview(())
         self._message_var.set(f"Wrote CA for {len(result.written)} players")
         self._load_players_quietly()
         return result
@@ -442,7 +433,10 @@ class App(tk.Tk):
             if not self._players_loaded:
                 players = self._load_players()
                 self._log(f"loaded {len(players)} players")
-                self._preview()
+                changes = self._plan(status, players)
+                self._message_var.set(
+                    f"{len(players)} players; {len(changes)} would gain CA"
+                )
 
             if self._baseline is None:
                 self._baseline = now
@@ -453,6 +447,7 @@ class App(tk.Tk):
             self._baseline = now
             if action is MonthAction.LOADED:
                 self._clear_pending()
+                self._fill_preview(())
                 players = self._load_players()
                 self._log(
                     f"save loaded; reloaded {len(players)} players, "
@@ -464,15 +459,16 @@ class App(tk.Tk):
                     f"{now.label()}: month advanced; "
                     f"{len(changes)} players would gain CA"
                 )
-                if self._auto_write.get():
+                if changes:
                     self._write_pending()
                     self._log(f"{now.label()}: wrote CA automatically")
                 else:
-                    self._log("preview ready; press Write changes")
+                    self._log(f"{now.label()}: no CA changes")
             self._last_watch_error = None
         except MonthError as error:
             self._baseline = None
             self._clear_pending()
+            self._fill_preview(())
             self._log(f"month check failed: {error}; baseline reset")
         except (
             BridgeError,
@@ -510,6 +506,11 @@ class App(tk.Tk):
     def _clear_pending(self) -> None:
         self._pending_changes = ()
         self._pending_status = None
+
+    def _update_counts(self) -> None:
+        self._counts_var.set(
+            f"Players {self._player_count} | Preview {self._preview_count}"
+        )
 
     def _show_status(self, status: Status | None) -> None:
         if status is None or not status.connected:
