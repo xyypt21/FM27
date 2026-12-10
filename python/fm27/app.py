@@ -1,4 +1,4 @@
-"""Tkinter 界面：预览下一个月会加多少 CA，确认写入，并按月份自动监视。"""
+"""Tkinter 界面：自动连接游戏，预览下一个月会加多少 CA，并按月份自动监视。"""
 
 from __future__ import annotations
 
@@ -28,8 +28,92 @@ def same_state(left: Status | None, right: Status | None) -> bool:
     return before is not None and before == now
 
 
+class GrowthSettingsDialog(tk.Toplevel):
+    """编辑 Delta 和四个年龄档；按 OK 时校验并写回主窗口。"""
+
+    def __init__(self, parent: "App") -> None:
+        super().__init__(parent)
+        self.title("Growth settings")
+        self.resizable(False, False)
+        self.transient(parent)
+        self._parent = parent
+
+        delta, ages = parent.settings()
+        self._delta = tk.IntVar(value=delta)
+        self._growth = tk.IntVar(value=ages.growth_age)
+        self._ninety = tk.IntVar(value=ages.ninety_age)
+        self._eighty = tk.IntVar(value=ages.eighty_age)
+        self._seventy = tk.IntVar(value=ages.seventy_age)
+        self._error = tk.StringVar()
+
+        body = ttk.Frame(self, padding=12)
+        body.pack(fill="both", expand=True)
+
+        rows = (
+            ("Delta", self._delta, 1, 200),
+            ("Growth age", self._growth, 1, 100),
+            ("90% age", self._ninety, 1, 100),
+            ("80% age", self._eighty, 1, 100),
+            ("70% age", self._seventy, 1, 100),
+        )
+        for row, (label, variable, minimum, maximum) in enumerate(rows):
+            ttk.Label(body, text=label).grid(row=row, column=0, sticky="w", pady=2)
+            ttk.Spinbox(
+                body,
+                from_=minimum,
+                to=maximum,
+                width=8,
+                textvariable=variable,
+            ).grid(row=row, column=1, sticky="w", padx=(10, 0), pady=2)
+
+        tk.Label(body, textvariable=self._error, fg="red", anchor="w").grid(
+            row=len(rows), column=0, columnspan=2, sticky="w", pady=(6, 0)
+        )
+
+        buttons = ttk.Frame(body)
+        buttons.grid(row=len(rows) + 1, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
+        ttk.Button(buttons, text="OK", command=self._on_ok).pack(
+            side="right", padx=(0, 6)
+        )
+
+        self.bind("<Return>", lambda _event: self._on_ok())
+        self.bind("<Escape>", lambda _event: self.destroy())
+        self._center(parent)
+        self.grab_set()
+
+    def _on_ok(self) -> None:
+        try:
+            delta = self._read_int(self._delta, "Delta")
+            ages = AbilityAges(
+                growth_age=self._read_int(self._growth, "Growth age"),
+                ninety_age=self._read_int(self._ninety, "90% age"),
+                eighty_age=self._read_int(self._eighty, "80% age"),
+                seventy_age=self._read_int(self._seventy, "70% age"),
+            )
+            boost.validate_boost(delta, ages)
+        except ValueError as error:
+            self._error.set(str(error))
+            return
+        self._parent.apply_settings(delta, ages)
+        self.destroy()
+
+    @staticmethod
+    def _read_int(variable: tk.IntVar, label: str) -> int:
+        try:
+            return int(variable.get())
+        except (tk.TclError, ValueError) as error:
+            raise ValueError(f"{label} must be an integer") from error
+
+    def _center(self, parent: tk.Misc) -> None:
+        self.update_idletasks()
+        x = parent.winfo_rootx() + (parent.winfo_width() - self.winfo_width()) // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_height()) // 2
+        self.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+
+
 class App(tk.Tk):
-    """主窗口：只读预览、确认写入和月份监视。"""
+    """主窗口：自动连接、只读预览、确认写入和月份监视。"""
 
     def __init__(self, executable: str | Path | None = None) -> None:
         super().__init__()
@@ -44,20 +128,23 @@ class App(tk.Tk):
         self._baseline: Observation | None = None
         self._pending_changes: tuple[Change, ...] = ()
         self._pending_status: Status | None = None
-
-        self._status_var = tk.StringVar(value="Disconnected")
-        self._message_var = tk.StringVar(
-            value="Build the bridge, start FM27, then connect."
+        self._players_loaded = False
+        self._last_watch_error: str | None = None
+        self._delta = 1
+        self._ages = AbilityAges(
+            growth_age=24,
+            ninety_age=22,
+            eighty_age=20,
+            seventy_age=18,
         )
-        self._delta_var = tk.IntVar(value=1)
-        self._growth_var = tk.IntVar(value=24)
-        self._ninety_var = tk.IntVar(value=22)
-        self._eighty_var = tk.IntVar(value=20)
-        self._seventy_var = tk.IntVar(value=18)
+
+        self._status_var = tk.StringVar(value="Connecting...")
+        self._message_var = tk.StringVar(value="Waiting for FM27; retrying every 10 seconds.")
         self._auto_write = tk.BooleanVar(value=False)
 
         self._build_layout()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.after(0, self._startup)
 
     def _build_layout(self) -> None:
         outer = ttk.Frame(self, padding=10)
@@ -66,59 +153,25 @@ class App(tk.Tk):
         header = ttk.Frame(outer)
         header.pack(fill="x")
 
-        ttk.Button(header, text="Connect", command=self._on_connect).pack(side="left")
-        ttk.Button(header, text="Disconnect", command=self._on_disconnect).pack(
+        ttk.Button(header, text="Refresh status", command=self._on_refresh).pack(
+            side="left"
+        )
+        ttk.Button(header, text="Growth settings", command=self._on_settings).pack(
             side="left", padx=(6, 0)
         )
-        ttk.Button(header, text="Refresh status", command=self._on_status).pack(
+        ttk.Button(header, text="Preview CA", command=self._on_preview).pack(
             side="left", padx=(6, 0)
         )
-        ttk.Button(header, text="Load players", command=self._on_players).pack(
+        ttk.Button(header, text="Write changes", command=self._on_write).pack(
             side="left", padx=(6, 0)
         )
-        ttk.Label(header, textvariable=self._status_var).pack(side="right")
-
-        settings = ttk.LabelFrame(outer, text="Growth settings", padding=8)
-        settings.pack(fill="x", pady=(10, 0))
-
-        ttk.Label(settings, text="Delta").grid(row=0, column=0, sticky="w")
-        ttk.Spinbox(
-            settings, from_=1, to=200, width=6, textvariable=self._delta_var
-        ).grid(row=0, column=1, padx=(4, 14))
-
-        for column, (label, variable) in enumerate(
-            (
-                ("Growth age", self._growth_var),
-                ("90% age", self._ninety_var),
-                ("80% age", self._eighty_var),
-                ("70% age", self._seventy_var),
-            ),
-            start=2,
-        ):
-            ttk.Label(settings, text=label).grid(row=0, column=column * 2, sticky="w")
-            ttk.Spinbox(
-                settings, from_=1, to=100, width=5, textvariable=variable
-            ).grid(row=0, column=column * 2 + 1, padx=(4, 14))
-
-        ttk.Button(settings, text="Preview CA", command=self._on_preview).grid(
-            row=0, column=12, padx=(6, 0)
-        )
-        ttk.Button(settings, text="Write changes", command=self._on_write).grid(
-            row=0, column=13, padx=(6, 0)
-        )
-
         ttk.Checkbutton(
-            settings, text="Auto-write on month change", variable=self._auto_write
-        ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(8, 0))
-        self._start_button = ttk.Button(
-            settings, text="Start watching", command=self._on_start_watch
-        )
-        self._start_button.grid(row=1, column=3, padx=(6, 0), pady=(8, 0))
-        self._stop_button = ttk.Button(
-            settings, text="Stop watching", command=self._on_stop_watch
-        )
-        self._stop_button.grid(row=1, column=4, padx=(6, 0), pady=(8, 0))
-        self._stop_button.state(["disabled"])
+            header,
+            text="Auto-write on month change",
+            variable=self._auto_write,
+            command=self._on_auto_write,
+        ).pack(side="left", padx=(12, 0))
+        ttk.Label(header, textvariable=self._status_var).pack(side="right")
 
         self._notebook = ttk.Notebook(outer)
         self._notebook.pack(fill="both", expand=True, pady=(10, 0))
@@ -187,50 +240,28 @@ class App(tk.Tk):
         scrollbar.grid(row=0, column=1, sticky="ns")
         return tree
 
-    def _on_connect(self) -> None:
-        self._with_busy("Connecting...", self._connect)
+    def _startup(self) -> None:
+        self._log("starting; auto-connecting to the game")
+        self._watching = True
+        self._schedule_watch(0)
 
-    def _connect(self) -> None:
-        self._stop_watch()
-        if self._bridge is None:
-            self._bridge = Bridge.start(self._executable)
-        try:
-            status = self._bridge.connect(writable=False)
-            self._show_status(status)
-            self._load_players()
-            self._preview()
-            self._log("connected in read-only mode")
-        except (BridgeError, OSError, ValueError, KeyError, TypeError):
-            self._close_bridge()
-            self._show_status(None)
-            self._clear_tables()
-            raise
+    def _on_refresh(self) -> None:
+        self._with_busy("Reading status...", self._refresh)
 
-    def _on_disconnect(self) -> None:
-        self._stop_watch()
-        self._close_bridge()
-        self._clear_tables()
-        self._show_status(None)
-        self._message_var.set("Disconnected")
+    def _on_settings(self) -> None:
+        GrowthSettingsDialog(self)
 
-    def _on_status(self) -> None:
-        self._with_busy("Reading status...", self._refresh_status)
-
-    def _on_players(self) -> None:
-        self._with_busy("Reading players...", self._load_players)
+    def _on_auto_write(self) -> None:
+        if self._auto_write.get():
+            self._log("auto-write is on")
+        else:
+            self._log("auto-write is off")
 
     def _on_preview(self) -> None:
         self._with_busy("Planning changes...", self._preview)
 
     def _on_write(self) -> None:
         self._with_busy("Writing changes...", self._write_pending)
-
-    def _on_start_watch(self) -> None:
-        self._with_busy("Starting watch...", self._start_watch)
-
-    def _on_stop_watch(self) -> None:
-        self._stop_watch()
-        self._log("watching stopped")
 
     def _with_busy(self, message: str, action: Callable[[], object]) -> None:
         self._message_var.set(message)
@@ -252,6 +283,31 @@ class App(tk.Tk):
             self.configure(cursor="")
             self.update_idletasks()
 
+    def _ensure_bridge(self) -> Bridge:
+        if self._bridge is not None:
+            return self._bridge
+        bridge = Bridge.start(self._executable)
+        try:
+            status = bridge.connect(writable=False)
+        except Exception:
+            bridge.close()
+            raise
+        self._bridge = bridge
+        self._players_loaded = False
+        self._show_status(status)
+        self._log("connected in read-only mode")
+        return bridge
+
+    def _refresh(self) -> tuple[Player, ...]:
+        self._ensure_bridge()
+        status = self._refresh_status()
+        players = self._load_players()
+        self._message_var.set(
+            f"{len(players)} players; date {status.game_date or 'unknown'}, "
+            f"loads {status.loads}"
+        )
+        return players
+
     def _refresh_status(self) -> Status:
         status = self._require_bridge().status()
         self._show_status(status)
@@ -262,6 +318,12 @@ class App(tk.Tk):
 
     def _load_players(self) -> tuple[Player, ...]:
         players = self._require_bridge().players()
+        self._show_players(players)
+        self._players_loaded = True
+        self._message_var.set(f"{len(players)} players")
+        return players
+
+    def _show_players(self, players: Iterable[Player]) -> None:
         self._fill(
             self._players_tree,
             (
@@ -276,19 +338,17 @@ class App(tk.Tk):
                 for player in players
             ),
         )
-        self._message_var.set(f"{len(players)} players")
-        return players
 
     def _preview(self) -> tuple[Change, ...]:
+        self._ensure_bridge()
         status = self._refresh_status()
         changes = self._plan(status)
         self._message_var.set(f"{len(changes)} players would gain CA; nothing written")
         return changes
 
     def _plan(self, status: Status) -> tuple[Change, ...]:
-        delta, ages = self._read_settings()
         players = self._require_bridge().players()
-        changes = boost.plan(players, delta, ages)
+        changes = boost.plan(players, self._delta, self._ages)
         self._fill_preview(changes)
         self._pending_changes = changes
         self._pending_status = status
@@ -312,6 +372,7 @@ class App(tk.Tk):
         )
 
     def _write_pending(self) -> WriteResult:
+        self._ensure_bridge()
         bridge = self._require_bridge()
         changes = self._pending_changes
         expected = self._pending_status
@@ -350,49 +411,11 @@ class App(tk.Tk):
 
     def _load_players_quietly(self) -> None:
         try:
-            bridge = self._require_bridge()
-            players = bridge.players()
+            players = self._require_bridge().players()
         except (BridgeError, OSError, KeyError, TypeError) as error:
             self._log(f"could not refresh players: {error}")
             return
-        self._fill(
-            self._players_tree,
-            (
-                (
-                    player.uid,
-                    player.name,
-                    player.age_text,
-                    player.current_ability,
-                    player.potential_ability,
-                )
-                for player in players
-            ),
-        )
-
-    def _start_watch(self) -> None:
-        if self._watching:
-            return
-        bridge = self._require_bridge()
-        if self._auto_write.get():
-            status = bridge.status()
-            if not status.writable:
-                status = bridge.connect(writable=True)
-                self._show_status(status)
-            self._log("auto-write is on; opened a writable session")
-        self._watching = True
-        self._baseline = None
-        self._start_button.state(["disabled"])
-        self._stop_button.state(["!disabled"])
-        self._log("watching started; polling every 10 seconds")
-        self._schedule_watch(0)
-
-    def _stop_watch(self) -> None:
-        self._watching = False
-        if self._watch_job is not None:
-            self.after_cancel(self._watch_job)
-            self._watch_job = None
-        self._start_button.state(["!disabled"])
-        self._stop_button.state(["disabled"])
+        self._show_players(players)
 
     def _schedule_watch(self, delay_ms: int = POLL_INTERVAL_MS) -> None:
         if not self._watching:
@@ -404,12 +427,22 @@ class App(tk.Tk):
         if not self._watching:
             return
         try:
-            status = self._require_bridge().status()
+            bridge = self._ensure_bridge()
+            try:
+                status = bridge.status()
+            except (BridgeError, OSError):
+                self._close_bridge()
+                raise
             self._show_status(status)
             now = Observation.from_status(status)
             if now is None:
                 self._message_var.set("waiting for the in-game date")
                 return
+
+            if not self._players_loaded:
+                players = self._load_players()
+                self._log(f"loaded {len(players)} players")
+                self._preview()
 
             if self._baseline is None:
                 self._baseline = now
@@ -419,7 +452,12 @@ class App(tk.Tk):
             action = compare(self._baseline, now)
             self._baseline = now
             if action is MonthAction.LOADED:
-                self._log(f"save loaded; baseline reset to {now.label()}")
+                self._clear_pending()
+                players = self._load_players()
+                self._log(
+                    f"save loaded; reloaded {len(players)} players, "
+                    f"baseline reset to {now.label()}"
+                )
             elif action is MonthAction.ADVANCED:
                 changes = self._plan(status)
                 self._log(
@@ -430,40 +468,43 @@ class App(tk.Tk):
                     self._write_pending()
                     self._log(f"{now.label()}: wrote CA automatically")
                 else:
-                    self._stop_watch()
                     self._log("preview ready; press Write changes")
+            self._last_watch_error = None
+        except MonthError as error:
+            self._baseline = None
+            self._clear_pending()
+            self._log(f"month check failed: {error}; baseline reset")
         except (
             BridgeError,
             OSError,
             ValueError,
             KeyError,
             TypeError,
-            MonthError,
             RuntimeError,
         ) as error:
-            self._stop_watch()
-            self._show_error(error)
+            message = str(error)
+            if message != self._last_watch_error:
+                self._log(f"watch error: {message}")
+                self._last_watch_error = message
+            self._message_var.set(message)
         finally:
             self._schedule_watch()
 
-    def _read_settings(self) -> tuple[int, AbilityAges]:
-        return self._read_int(self._delta_var, "Delta"), AbilityAges(
-            growth_age=self._read_int(self._growth_var, "Growth age"),
-            ninety_age=self._read_int(self._ninety_var, "90% age"),
-            eighty_age=self._read_int(self._eighty_var, "80% age"),
-            seventy_age=self._read_int(self._seventy_var, "70% age"),
-        )
+    def settings(self) -> tuple[int, AbilityAges]:
+        return self._delta, self._ages
 
-    @staticmethod
-    def _read_int(variable: tk.IntVar, label: str) -> int:
-        try:
-            return int(variable.get())
-        except (tk.TclError, ValueError) as error:
-            raise ValueError(f"{label} must be an integer") from error
+    def apply_settings(self, delta: int, ages: AbilityAges) -> None:
+        self._delta = delta
+        self._ages = ages
+        self._log(
+            "growth settings: "
+            f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
+            f"{ages.ninety_age}/{ages.growth_age}"
+        )
 
     def _require_bridge(self) -> Bridge:
         if self._bridge is None:
-            raise BridgeError("connect to the game first")
+            raise BridgeError("the game is not connected")
         return self._bridge
 
     def _clear_pending(self) -> None:
@@ -490,12 +531,6 @@ class App(tk.Tk):
         for row in rows:
             tree.insert("", "end", values=row)
 
-    def _clear_tables(self) -> None:
-        for tree in (self._players_tree, self._preview_tree):
-            for item in tree.get_children():
-                tree.delete(item)
-        self._clear_pending()
-
     def _log(self, message: str) -> None:
         stamp = datetime.now().strftime("%H:%M:%S")
         self._log_text.configure(state="normal")
@@ -506,7 +541,7 @@ class App(tk.Tk):
     def _show_error(self, error: Exception) -> None:
         text = str(error)
         if "the club at 0x0 is not a club" in text or "the training manager was not found" in text:
-            text += "\n\nLoad a save and continue the game, then press Connect again."
+            text += "\n\nLoad a save and continue the game; the window reconnects automatically."
         self._message_var.set(text)
         self._log(f"error: {text}")
         messagebox.showerror("FM27 CA", text, parent=self)
@@ -515,10 +550,14 @@ class App(tk.Tk):
         if self._bridge is not None:
             self._bridge.close()
             self._bridge = None
+            self._players_loaded = False
 
     def _on_close(self) -> None:
         try:
-            self._stop_watch()
+            self._watching = False
+            if self._watch_job is not None:
+                self.after_cancel(self._watch_job)
+                self._watch_job = None
             self._close_bridge()
         finally:
             self.destroy()

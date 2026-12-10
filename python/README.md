@@ -40,18 +40,15 @@ python -m fm27
 
 ## 界面功能
 
-- `Connect`：以只读方式连接游戏，读取状态、名单，并做一次预览；
-- `Disconnect`：停止监视、关闭桥进程、清空表格；
-- `Refresh status`：只刷新日期、存档计数和写权限；
-- `Load players`：重新读取人类经理控制的所有球队球员；
-- `Preview CA`：按 `Delta` 和四个年龄档计算会改哪些球员，只显示，不写入；
+- 启动后自动连接游戏，读取状态和名单，做一次预览，并开始月份监视；连接失败时每 10 秒自动重试；
+- `Refresh status`：刷新日期、存档计数和写权限，并重新读取球员名单；
+- `Growth settings`：打开对话框修改 `Delta` 和四个年龄档，按 `OK` 时校验；
+- `Preview CA`：按当前参数计算会改哪些球员，只显示，不写入；
 - `Write changes`：把当前预览逐条写回；需要时自动把会话升级为读写；
-- `Start watching`：每 10 秒检查一次日期，月份前进一个月时重新预览；
-- `Stop watching`：停止轮询；
 - `Auto-write on month change`：月份前进时直接写入，不等待确认；
 - `Log` 页：记录连接、读档、月份推进、写入结果和错误。
 
-`Players` 页显示 UID、姓名、类型、年龄、CA、PA；`Preview` 页显示旧 CA 和预计新 CA。
+月份监视始终开启，每 10 秒检查一次日期。`Players` 页显示 UID、姓名、类型、年龄、CA、PA；`Preview` 页显示旧 CA 和预计新 CA。
 
 ## 增长规则
 
@@ -74,12 +71,12 @@ Growth age  24
 轮询间隔写死 10 秒。
 
 - 第一次读到日期时只记基线，不写；
-- 存档计数变化时判定为读档，只重置基线，不写；
+- 存档计数变化时判定为读档，只重置基线并重新读取球员，不写；
 - 月份没变时什么也不做；
 - 月份前进正好一个月时重新计算计划；
-- 日期倒退或一次跳过一个月时报错并停止监视；
-- 开启自动写入时，写入失败会停止监视并显示原因；
-- 关闭自动写入时，预览后停止监视，等用户按 `Write changes`。
+- 日期倒退或一次跳过一个月时记录错误、重置基线并继续监视；
+- 开启自动写入时，写入失败会记录错误并继续监视；
+- 关闭自动写入时，预览后继续监视，等用户按 `Write changes`。
 
 写前会再读一次日期和存档计数；和预览时不一致就丢弃计划，要求重新预览。写入失败的球员不会重试，避免同一月份重复加 CA。
 
@@ -87,7 +84,7 @@ Growth age  24
 
 - 连接默认只读，只有按 `Write changes` 或开启自动写入时才打开读写会话；
 - 写入前比较日期和存档计数；
-- Rust 在写入时重新确认 UID、旧 CA 和 PA；
+- Rust 在写入时重新读取 PA，拒绝高于 PA 的新 CA；
 - 写入后回读确认；
 - 单条失败会显示在日志和错误框里，不会静默跳过。
 
@@ -122,5 +119,5 @@ python -m unittest discover -s python/tests -t python
 ## 常见错误
 
 - `bridge not found`：先运行 `cargo build -p fm27-bridge`；
-- `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后再按 `Connect`；
-- `not connected`：先按 `Connect`。
+- `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后界面会自动重连；
+- `the game is not connected`：等待自动重连，或按 `Refresh status` 立即重试。
