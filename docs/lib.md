@@ -201,8 +201,7 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
 
 ```text
-crates/fm27-read/src/lib.rs       → crates/fm27-read/src/tests.rs
-crates/fm27-read/src/players.rs   → crates/fm27-read/src/players/tests.rs
+crates/fm27-read/src/tests.rs       fm27-read 的单元测试（对应 lib.rs 和 players.rs）
 crates/fm27-bridge/src/bridge.rs  → crates/fm27-bridge/src/bridge/tests.rs
 python/tests/                     不需要游戏的 Python 测试
 ```
@@ -212,7 +211,7 @@ python/tests/                     不需要游戏的 Python 测试
 mod tests;
 ```
 
-测试文件里的 `super` 仍然指向源文件模块，因此能直接读私有函数和结构体，不需要为了测试放宽公开性。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到 `age_in_tenths` 这类内部逻辑。增长规则的测试在 Python 里，见 `python/tests/test_boost.py`。
+`fm27-read` 的测试都放在 `src/tests.rs`，对应 crate 根模块的 `mod tests;`。为了从测试模块访问 `players.rs` 里的私有函数，`age_in_tenths` 和 `validate_abilities` 声明为 `pub(crate)`，仍然不对外公开。`bridge` 的测试按模块放在自己的 `tests.rs`。测试文件里的 `super` 指向声明它的模块，因此能直接读该模块的私有函数和结构体。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到这些内部逻辑。增长规则的测试在 Python 里，见 `python/tests/test_boost.py`。
 
 ## 必要性
 

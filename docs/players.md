@@ -100,7 +100,7 @@ let potential_ability = read_u16(process, at(p.potential_ability))?;
 ### 取值范围
 
 ```rust
-fn validate_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String>
+pub(crate) fn validate_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String>
 ```
 
 - 年龄由 `age_in_tenths` 调用 `lib::check_age` 检查，必须在 `1.0..=100.0` 岁，也就是 `10..=1000` 个十分之一年；
@@ -141,7 +141,7 @@ validate_abilities(current_ability, potential_ability)
 ### `age_in_tenths`
 
 ```rust
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String>
+pub(crate) fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String>
 ```
 
 年龄以十分之一年为单位，截断到一位小数。已满整岁直接用上游的 `FmDate::age_on`，不再自己比较月日、减一整年；今年生日用 `FmDate::plus_years` 算，2 月 29 日在非闰年会自动落到 2 月 28 日，不会构造不存在的日期。不足一年的部分按“今年生日到今天”的天数计算，并且统一按每年 365 天折算，不区分闰年。这个近似只影响小数部分，显示到一位小数时误差可接受。中间用 `i32`，最后交给 `lib::check_age`，所以输出是已经校验过的 `u16`。出生日期晚于游戏日期时 `age_on` 直接返回 `None`，这里转成错误。差一天满 23 岁算 22.9 岁，不会进位成 23.0。

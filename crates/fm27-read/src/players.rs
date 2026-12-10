@@ -114,7 +114,10 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 }
 
 /// 校验 CA 和 PA：都必须 `1..=200`，且 CA 不能高于 PA。
-fn validate_abilities(current_ability: u16, potential_ability: u16) -> Result<(), String> {
+pub(crate) fn validate_abilities(
+    current_ability: u16,
+    potential_ability: u16,
+) -> Result<(), String> {
     check_ability(current_ability)?;
     check_ability(potential_ability)?;
     if current_ability > potential_ability {
@@ -133,7 +136,7 @@ const DAYS_PER_YEAR: i32 = 365;
 /// 已满整岁直接用上游的 [`FmDate::age_on`]；不足一年的部分按“今年生日”和“今天”
 /// 在当年日历里的第几天求差，再按固定 365 天折算。出生日期晚于游戏日期时
 /// `age_on` 返回 `None`。
-fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
+pub(crate) fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
     let years = date_of_birth
         .age_on(today)
         .ok_or_else(|| "the date of birth is later than the in-game date".to_owned())?;
@@ -195,6 +198,3 @@ pub fn write_player_ability(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;
