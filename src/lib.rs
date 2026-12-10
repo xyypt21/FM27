@@ -7,6 +7,7 @@
 #![cfg(windows)]
 
 mod boost;
+mod bridge;
 mod human;
 mod players;
 mod squad;
@@ -22,6 +23,7 @@ pub use boost::PlannedChange;
 pub use boost::{
     AbilityAges, boost_human_team_abilities, plan_human_team_abilities, validate_boost,
 };
+pub use bridge::run_bridge;
 pub use human::{Club, managed_clubs};
 pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;

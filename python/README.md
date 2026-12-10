@@ -17,7 +17,7 @@ fm27-read
 在仓库根目录：
 
 ```text
-cargo build -p fm27-bridge
+cargo build -p fm27-read --bin fm27-bridge
 ```
 
 成功后使用 `target/debug/fm27-bridge.exe`。如果桥放在别处，设置环境变量 `FM27_BRIDGE` 或启动时传 `--bridge <路径>`。
@@ -77,7 +77,7 @@ python/
   tests/           纯 Python 单元测试，不需要游戏
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `tools/bridge` 的客户端。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `src/bridge.rs` 的客户端。
 
 ## 测试
 

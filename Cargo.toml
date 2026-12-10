@@ -10,6 +10,8 @@ authors.workspace = true
 [dependencies]
 fmlibre-core.workspace = true
 fmlibre-mem.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [workspace]
 resolver = "3"
@@ -27,7 +29,7 @@ authors = ["FMLibreEditor contributors"]
 fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 
-# 桥的 JSON 协议；只有 tools/bridge 使用。
+# JSON 协议；由 src/bridge.rs 和 src/bin/fm27-bridge.rs 使用。
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

@@ -1,12 +1,13 @@
 # `lib.rs`
 
-根 crate `fm27-read` 的入口。它把游戏连接和对外类型收在一起，`tools/` 下的二进制只依赖这个库。
+根 crate `fm27-read` 的入口。它把游戏连接、对外类型和 JSON 桥收在一起；`tools/` 和 `src/bin/` 下的二进制只依赖这个库。
 
 ## 文档索引
 
 | 文档 | 内容 |
 | --- | --- |
 | [boost.md](boost.md) | 按年龄增加球员 CA、CA/PA 上限与写回 |
+| [bridge.md](bridge.md) | 供 Python 等外部程序使用的 JSON 桥 |
 | [human.md](human.md) | 训练经理 → 人类经理控制的所有俱乐部 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
 | [squad.md](squad.md) | 受控球队 → 球员名单 |
@@ -17,6 +18,7 @@
 
 ```rust
 mod boost;
+mod bridge;
 mod human;
 mod players;
 mod squad;
@@ -27,6 +29,7 @@ mod upstream;
 | 模块 | 内容 |
 | --- | --- |
 | `boost` | 按年龄增加 CA，按 PA 比例限制并写回 |
+| `bridge` | 逐行 JSON 协议，供 Python 等外部程序调用 |
 | `human` | 训练经理 → 人类经理控制的所有俱乐部，含关联俱乐部 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 受控球队 → 球员名单 |
@@ -63,6 +66,7 @@ pub use fmlibre_core::Session;
 
 pub use boost::{AbilityAges, boost_human_team_abilities, plan_human_team_abilities, validate_boost};
 pub use boost::PlannedChange;
+pub use bridge::run_bridge;
 pub use human::{Club, managed_clubs};
 pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;
@@ -75,6 +79,8 @@ pub fn game_status(session: &Session) -> GameStatus
 这样工具看到的是“俱乐部”“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
 
 `Session` 是上游的会话类型。CLI 不需要直接写它的名字；桥要把会话保存在自己的进程里，所以要能引用这个类型，又不必直接依赖 `fmlibre-core`。
+
+`run_bridge` 是库里唯一的无参数入口，只负责跑标准输入输出循环。具体协议、`Command` 和 JSON 响应在 [bridge.md](bridge.md)。因为桥和读取逻辑在同一个 crate，`src/bridge.rs` 可以直接用 `pub(crate)` 的写回函数，不需要为了桥把内部实现全部公开。代价是库的依赖里多了 `serde` 和 `serde_json`，所有使用 `fm27-read` 的二进制都会编译它们。
 
 ## `#![cfg(windows)]`
 
@@ -204,8 +210,8 @@ pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 ```text
 src/boost.rs              → src/boost/tests.rs
 src/players.rs            → src/players/tests.rs
+src/bridge.rs             → src/bridge/tests.rs
 tools/month-ca/src/watch.rs → tools/month-ca/src/watch/tests.rs
-tools/bridge/src/main.rs  → tools/bridge/src/tests.rs
 ```
 
 ```rust

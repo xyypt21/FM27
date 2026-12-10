@@ -1,4 +1,4 @@
-"""桥返回的只读数据；字段和 `tools/bridge` 的 JSON 一一对应。"""
+"""桥返回的只读数据；字段和 `src/bridge.rs` 的 JSON 一一对应。"""
 
 from dataclasses import dataclass
 

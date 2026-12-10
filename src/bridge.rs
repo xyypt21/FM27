@@ -19,17 +19,43 @@
 //! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，
 //! 调用方重新发送 `connect` 即可。只做定向读取和 CA 写入，不扫描总表。
 
-#![cfg(windows)]
-
 use std::io::{self, BufRead, BufWriter, Write};
 
-use fm27_read::{
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::{
     AbilityAges, PlannedChange, Player, Session, boost_human_team_abilities, connect,
     connect_writable, game_status, human_team_players, plan_human_team_abilities,
     write_player_ability,
 };
-use serde::Deserialize;
-use serde_json::{Value, json};
+
+/// 运行桥的主循环，直到收到 `quit` 或标准输入关闭。
+pub fn run_bridge() {
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+    let mut out = BufWriter::new(stdout.lock());
+    let mut session: Option<Session> = None;
+
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else {
+            break;
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let (response, quit) = run(&mut session, &line);
+        if writeln!(out, "{response}")
+            .and_then(|()| out.flush())
+            .is_err()
+        {
+            break;
+        }
+        if quit {
+            break;
+        }
+    }
+}
 
 /// 一个请求；未知的 `cmd` 由 serde 报错并作为错误响应返回。
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -86,32 +112,6 @@ struct CaChange {
 
 fn writable_by_default() -> bool {
     true
-}
-
-fn main() {
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    let mut out = BufWriter::new(stdout.lock());
-    let mut session: Option<Session> = None;
-
-    for line in stdin.lock().lines() {
-        let Ok(line) = line else {
-            break;
-        };
-        if line.trim().is_empty() {
-            continue;
-        }
-        let (response, quit) = run(&mut session, &line);
-        if writeln!(out, "{response}")
-            .and_then(|()| out.flush())
-            .is_err()
-        {
-            break;
-        }
-        if quit {
-            break;
-        }
-    }
 }
 
 /// 处理一行请求，返回要写回的响应和是否在写回后退出。
