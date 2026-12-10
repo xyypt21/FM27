@@ -57,7 +57,7 @@ pub(crate) fn run_bridge() {
 /// 一个请求；未知的 `cmd` 由 serde 报错并作为错误响应返回。
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
-enum Command {
+pub(crate) enum Command {
     Connect {
         #[serde(default = "writable_by_default")]
         writable: bool,
@@ -72,21 +72,21 @@ enum Command {
 
 /// 一次 CA 写入：完整的球员读取结果和要写的新 CA。
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-struct CaChange {
-    player: CaPlayer,
-    new_ca: u16,
+pub(crate) struct CaChange {
+    pub(crate) player: CaPlayer,
+    pub(crate) new_ca: u16,
 }
 
 /// 桥协议里的球员字段；以后写入需要更多字段时直接从这里加。
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-struct CaPlayer {
-    uid: u32,
-    name: String,
-    address: u64,
-    kind: u64,
-    age: u16,
-    current_ability: u16,
-    potential_ability: u16,
+pub(crate) struct CaPlayer {
+    pub(crate) uid: u32,
+    pub(crate) name: String,
+    pub(crate) address: u64,
+    pub(crate) kind: u64,
+    pub(crate) age: u16,
+    pub(crate) current_ability: u16,
+    pub(crate) potential_ability: u16,
 }
 
 impl From<CaPlayer> for Player {
@@ -108,7 +108,7 @@ fn writable_by_default() -> bool {
 }
 
 /// 处理一行请求，返回要写回的响应和是否在写回后退出。
-fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
+pub(crate) fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
     let command = match serde_json::from_str(request) {
         Ok(command) => command,
         Err(error) => return (failure(format!("invalid request: {error}")), false),
@@ -149,7 +149,7 @@ fn run(session: &mut Option<Session>, request: &str) -> (Value, bool) {
 }
 
 /// 连接状态；未连接也返回成功，方便调用方轮询。
-fn status(session: Option<&Session>) -> Value {
+pub(crate) fn status(session: Option<&Session>) -> Value {
     match session {
         None => json!({ "connected": false }),
         Some(session) => {
@@ -209,6 +209,3 @@ fn failure(message: impl Into<String>) -> Value {
 fn not_connected() -> Value {
     failure(r#"not connected; send {"cmd":"connect"} first"#)
 }
-
-#[cfg(test)]
-mod tests;

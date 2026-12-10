@@ -200,7 +200,7 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 
 ```text
 crates/fm27-read/src/tests.rs       fm27-read 的单元测试（对应 lib.rs 和 players.rs）
-crates/fm27-bridge/src/bridge.rs  → crates/fm27-bridge/src/bridge/tests.rs
+crates/fm27-bridge/src/tests.rs     fm27-bridge 的协议测试（对应 bridge.rs）
 python/tests/                     不需要游戏的 Python 测试
 ```
 
@@ -209,7 +209,7 @@ python/tests/                     不需要游戏的 Python 测试
 mod tests;
 ```
 
-`fm27-read` 的测试都放在 `src/tests.rs`，对应 crate 根模块的 `mod tests;`。为了从测试模块访问 `players.rs` 里的私有函数，`age_in_tenths` 和 `validate_abilities` 声明为 `pub(crate)`，仍然不对外公开。`bridge` 的测试按模块放在自己的 `tests.rs`。测试文件里的 `super` 指向声明它的模块，因此能直接读该模块的私有函数和结构体。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到这些内部逻辑。增长规则的测试在 Python 里，见 `python/tests/test_boost.py`。
+`fm27-read` 和 `fm27-bridge` 的测试都放在各自 crate 的 `src/tests.rs`，对应 crate 根模块的 `mod tests;`。为了从测试模块访问内部函数，`fm27-read` 的 `age_in_tenths`、`validate_abilities` 和 `fm27-bridge` 的 `Command`、`run`、`status` 等声明为 `pub(crate)`，仍然不对外公开。测试文件里的 `crate` 指向 crate 根，因此能访问同 crate 的内部项。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到这些内部逻辑。增长规则的测试在 Python 里，见 `python/tests/test_boost.py`。
 
 ## 必要性
 

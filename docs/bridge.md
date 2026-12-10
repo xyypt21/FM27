@@ -214,7 +214,7 @@ cargo test -p fm27-bridge
 
 ```text
 crates/fm27-bridge/src/bridge.rs        请求解析、命令分发、JSON 响应
-crates/fm27-bridge/src/bridge/tests.rs  不需要游戏的协议测试
+crates/fm27-bridge/src/tests.rs         不需要游戏的协议测试
 crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
 ```
 

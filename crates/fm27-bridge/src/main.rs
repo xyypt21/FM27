@@ -4,6 +4,9 @@
 
 mod bridge;
 
+#[cfg(test)]
+mod tests;
+
 fn main() {
     bridge::run_bridge();
 }

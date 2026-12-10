@@ -1,6 +1,8 @@
+//! `fm27-bridge` 的协议解析测试，对应 `bridge.rs`。
+
 use serde_json::json;
 
-use super::{CaChange, CaPlayer, Command, run, status};
+use crate::bridge::{CaChange, CaPlayer, Command, run, status};
 
 fn parse(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
