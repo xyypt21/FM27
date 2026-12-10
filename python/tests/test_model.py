@@ -64,6 +64,7 @@ class ModelTests(unittest.TestCase):
 
         self.assertEqual(change.current_ability, 100)
         self.assertEqual(change.new_ca, 102)
+        self.assertEqual(change.ceiling, 120)
 
 
 if __name__ == "__main__":

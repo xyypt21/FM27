@@ -130,6 +130,7 @@ class App(tk.Tk):
         self._pending_status: Status | None = None
         self._players_loaded = False
         self._last_watch_error: str | None = None
+        self._waiting_for_date = False
         self._player_count = 0
         self._preview_count = 0
         self._delta = 1
@@ -141,8 +142,7 @@ class App(tk.Tk):
         )
 
         self._status_var = tk.StringVar(value="Connecting...")
-        self._message_var = tk.StringVar(value="Waiting for FM27; retrying every 10 seconds.")
-        self._counts_var = tk.StringVar(value="Players 0 | Preview 0")
+        self._counts_var = tk.StringVar(value="Players 0 | Will gain CA 0")
 
         self._build_layout()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
@@ -166,20 +166,6 @@ class App(tk.Tk):
         self._notebook = ttk.Notebook(outer)
         self._notebook.pack(fill="both", expand=True, pady=(10, 0))
 
-        players_tab = ttk.Frame(self._notebook)
-        self._players_tree = self._make_table(
-            players_tab,
-            (
-                ("uid", "UID", 110, "w"),
-                ("name", "Name", 300, "w"),
-                ("kind", "Type", 100, "w"),
-                ("age", "Age", 70, "e"),
-                ("ca", "CA", 70, "e"),
-                ("pa", "PA", 70, "e"),
-            ),
-        )
-        self._notebook.add(players_tab, text="Players")
-
         preview_tab = ttk.Frame(self._notebook)
         self._preview_tree = self._make_table(
             preview_tab,
@@ -188,6 +174,7 @@ class App(tk.Tk):
                 ("name", "Name", 300, "w"),
                 ("age", "Age", 70, "e"),
                 ("ca", "CA", 70, "e"),
+                ("ceiling", "CA limit", 80, "e"),
                 ("new_ca", "New CA", 80, "e"),
                 ("pa", "PA", 70, "e"),
             ),
@@ -209,9 +196,6 @@ class App(tk.Tk):
         footer = ttk.Frame(outer)
         footer.pack(fill="x", pady=(8, 0))
         ttk.Label(footer, textvariable=self._counts_var).pack(side="left")
-        ttk.Label(footer, textvariable=self._message_var).pack(
-            side="left", padx=(12, 0), fill="x", expand=True
-        )
 
     def _make_table(
         self,
@@ -241,13 +225,12 @@ class App(tk.Tk):
         self._schedule_watch(0)
 
     def _on_refresh(self) -> None:
-        self._with_busy("Reading status...", self._refresh)
+        self._with_busy(self._refresh)
 
     def _on_settings(self) -> None:
         GrowthSettingsDialog(self)
 
-    def _with_busy(self, message: str, action: Callable[[], object]) -> None:
-        self._message_var.set(message)
+    def _with_busy(self, action: Callable[[], object]) -> None:
         self.configure(cursor="watch")
         self.update_idletasks()
         try:
@@ -286,8 +269,8 @@ class App(tk.Tk):
         status = self._refresh_status()
         players = self._load_players()
         changes = self._plan(status, players)
-        self._message_var.set(
-            f"{len(players)} players; {len(changes)} would gain CA; "
+        self._log(
+            f"refreshed: {len(players)} players; {len(changes)} would gain CA; "
             f"date {status.game_date or 'unknown'}, loads {status.loads}"
         )
         return players
@@ -295,36 +278,17 @@ class App(tk.Tk):
     def _refresh_status(self) -> Status:
         status = self._require_bridge().status()
         self._show_status(status)
-        self._message_var.set(
-            f"Date {status.game_date or 'unknown'}, loads {status.loads}"
-        )
         return status
 
     def _load_players(self) -> tuple[Player, ...]:
         players = self._require_bridge().players()
-        self._show_players(players)
+        self._count_players(players)
         self._players_loaded = True
-        self._message_var.set(f"{len(players)} players")
         return players
 
-    def _show_players(self, players: Iterable[Player]) -> None:
-        ordered = sorted(players, key=lambda player: (player.age, player.name.casefold()))
-        self._player_count = len(ordered)
+    def _count_players(self, players: Iterable[Player]) -> None:
+        self._player_count = len(tuple(players))
         self._update_counts()
-        self._fill(
-            self._players_tree,
-            (
-                (
-                    player.uid,
-                    player.name,
-                    player.kind_text,
-                    player.age_text,
-                    player.current_ability,
-                    player.potential_ability,
-                )
-                for player in ordered
-            ),
-        )
 
     def _plan(
         self,
@@ -337,7 +301,7 @@ class App(tk.Tk):
         self._fill_preview(changes)
         self._pending_changes = changes
         self._pending_status = status
-        self._notebook.select(1)
+        self._notebook.select(0)
         return changes
 
     def _fill_preview(self, changes: Iterable[Change]) -> None:
@@ -346,20 +310,20 @@ class App(tk.Tk):
         )
         self._preview_count = len(ordered)
         self._update_counts()
-        self._fill(
-            self._preview_tree,
-            (
+        rows = []
+        for change in ordered:
+            rows.append(
                 (
                     change.uid,
                     change.name,
                     change.age_text,
                     change.current_ability,
+                    change.ceiling,
                     change.new_ca,
                     change.potential_ability,
                 )
-                for change in ordered
-            ),
-        )
+            )
+        self._fill(self._preview_tree, rows)
 
     def _write_pending(self) -> WriteResult:
         self._ensure_bridge()
@@ -396,7 +360,7 @@ class App(tk.Tk):
 
         self._clear_pending()
         self._fill_preview(())
-        self._message_var.set(f"Wrote CA for {len(result.written)} players")
+        self._log(f"wrote CA for {len(result.written)} players")
         self._load_players_quietly()
         return result
 
@@ -406,7 +370,7 @@ class App(tk.Tk):
         except (BridgeError, OSError, KeyError, TypeError) as error:
             self._log(f"could not refresh players: {error}")
             return
-        self._show_players(players)
+        self._count_players(players)
 
     def _schedule_watch(self, delay_ms: int = POLL_INTERVAL_MS) -> None:
         if not self._watching:
@@ -427,15 +391,18 @@ class App(tk.Tk):
             self._show_status(status)
             now = Observation.from_status(status)
             if now is None:
-                self._message_var.set("waiting for the in-game date")
+                if not self._waiting_for_date:
+                    self._log("waiting for the in-game date")
+                    self._waiting_for_date = True
                 return
+            self._waiting_for_date = False
 
             if not self._players_loaded:
                 players = self._load_players()
-                self._log(f"loaded {len(players)} players")
                 changes = self._plan(status, players)
-                self._message_var.set(
-                    f"{len(players)} players; {len(changes)} would gain CA"
+                self._log(
+                    f"loaded {len(players)} players; "
+                    f"{len(changes)} would gain CA"
                 )
 
             if self._baseline is None:
@@ -482,7 +449,6 @@ class App(tk.Tk):
             if message != self._last_watch_error:
                 self._log(f"watch error: {message}")
                 self._last_watch_error = message
-            self._message_var.set(message)
         finally:
             self._schedule_watch()
 
@@ -509,7 +475,7 @@ class App(tk.Tk):
 
     def _update_counts(self) -> None:
         self._counts_var.set(
-            f"Players {self._player_count} | Preview {self._preview_count}"
+            f"Players {self._player_count} | Will gain CA {self._preview_count}"
         )
 
     def _show_status(self, status: Status | None) -> None:
@@ -543,7 +509,6 @@ class App(tk.Tk):
         text = str(error)
         if "the club at 0x0 is not a club" in text or "the training manager was not found" in text:
             text += "\n\nLoad a save and continue the game; the window reconnects automatically."
-        self._message_var.set(text)
         self._log(f"error: {text}")
         messagebox.showerror("FM27 CA", text, parent=self)
 

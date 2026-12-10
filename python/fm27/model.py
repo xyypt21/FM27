@@ -120,6 +120,7 @@ class Change:
     current_ability: int
     new_ca: int
     potential_ability: int
+    ceiling: int
 
     @classmethod
     def from_raw(cls, raw: dict) -> "Change":
@@ -132,6 +133,7 @@ class Change:
             current_ability=raw["current_ability"],
             new_ca=raw["new_ca"],
             potential_ability=raw["potential_ability"],
+            ceiling=raw.get("ceiling", raw["potential_ability"]),
         )
 
     @property

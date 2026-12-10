@@ -37,7 +37,7 @@ def same_state(left: Status | None, right: Status | None) -> bool
 - `_pending_changes`、`_pending_status`：当前预览的计划和生成计划时的游戏状态；
 - `_players_loaded`：是否已经读过球员；
 - `_last_watch_error`：上一次监视错误，用来避免每 10 秒重复写日志；
-- `_player_count`、`_preview_count`：底部计数；
+- `_player_count`、`_preview_count`：左下角的两个人数；
 - `_delta`、`_ages`：当前增长参数。
 
 界面标题是 `FM27 CA`，默认大小 `1020x680`，最小 `800x520`。
@@ -51,13 +51,12 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 右侧是连接状态文字，显示 `Connecting...`、`Disconnected` 或 `Connected | 日期 | loads N | read-only/read-write`。
 
-中间是三个标签页：
+中间是两个标签页：
 
-- `Players`：UID、姓名、类型、年龄、CA、PA；
-- `Preview`：UID、姓名、年龄、旧 CA、新 CA、PA；
+- `Preview`：UID、姓名、年龄、旧 CA、CA 上限、新 CA、PA；
 - `Log`：带时间戳的运行日志。
 
-两个表都按年龄从小到大排序，年龄相同再按 `name.casefold()` 排序。底部左侧固定显示 `Players N | Preview N`，右侧显示最近一条消息。
+`Preview` 按年龄从小到大排序，年龄相同再按 `name.casefold()` 排序。`CA 上限` 是当前年龄档允许的最高 CA，等于 `boost.AbilityAges.ceiling` 的结果。左下角固定显示 `Players N | Will gain CA M`，不再显示其他文字。
 
 ## 启动与连接
 
@@ -80,10 +79,10 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 1. `_ensure_bridge` 确保已连接；
 2. 读 `status`，更新状态栏；
-3. 读 `players`，刷新球员表；
+3. 读 `players`，更新球员总人数；
 4. 用当前参数重新生成预览，并切到 `Preview` 页。
 
-`_load_players` 只在读取成功后把 `_players_loaded` 置为真；`_show_players` 负责排序、更新球员人数和填表。`_load_players_quietly` 在写入成功后重新读球员，失败只写日志，不弹错误框。
+`_load_players` 只在读取成功后把 `_players_loaded` 置为真；`_count_players` 只更新球员总人数，不再维护球员表。`_load_players_quietly` 在写入成功后重新读球员，失败只写日志，不弹错误框。
 
 ## 预览
 
@@ -91,11 +90,11 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 1. 没有传入球员时自己调用 `players`；
 2. 用 `boost.plan` 生成 `Change` 元组；
-3. 填 `Preview` 表并更新预览人数；
+3. 填 `Preview` 表并更新预计增长人数；
 4. 记住 `_pending_changes` 和 `_pending_status`；
 5. 自动切到 `Preview` 页。
 
-`_fill_preview` 传空元组时清空表并把预览人数置零。
+`_fill_preview` 传空元组时清空表并把预计增长人数置零。表里的 `CA 上限` 直接取 `Change.ceiling`，和 `boost.plan` 用的是同一个 `AbilityAges.ceiling` 结果。
 
 ## 自动写入
 
@@ -106,7 +105,7 @@ def same_state(left: Status | None, right: Status | None) -> bool
 3. 如果会话还是只读，重新 `connect(writable=True)`，再比较一次状态；
 4. 调 `bridge.write_ca(changes)`；
 5. 有 `failed` 时清空待写计划，把前三条原因拼进错误信息抛出；
-6. 全部成功时清空待写计划和预览表，显示写入人数，再安静地重读球员。
+6. 全部成功时清空待写计划和预览表，日志记录写入人数，再安静地重读球员。
 
 同一批里成功的条目不会回滚，失败的条目也不会自动重试，避免同一月份重复加 CA。
 
@@ -118,7 +117,7 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 1. `_ensure_bridge` 确保连接；
 2. 读 `status`；如果 `status` 调用本身失败，关闭桥并把异常交给统一错误处理；
-3. 更新状态栏，转成 `Observation`；没有日期就显示 `waiting for the in-game date` 并结束这一轮；
+3. 更新状态栏，转成 `Observation`；没有日期时只在第一次记一条 `waiting for the in-game date` 日志，然后结束这一轮；
 4. 如果还没读过球员，读取球员、生成第一次预览并记录人数；
 5. 没有基线时只记录基线，不写入；
 6. 有基线时调用 `monitor.compare`，然后把基线更新为当前观察。
@@ -135,7 +134,7 @@ def same_state(left: Status | None, right: Status | None) -> bool
 
 `_show_status` 在 `None` 或 `connected=False` 时显示 `Disconnected`；连接时显示日期、存档数（未知时写 `unknown`）和 `read-only`/`read-write`。
 
-`_update_counts` 更新底部 `Players N | Preview N`。`_log` 在 `Log` 页追加带 `HH:MM:SS` 的行，并自动滚到底部。`_show_error` 把错误同时放进底部消息和日志，再弹 `messagebox`；遇到 `the club at 0x0 is not a club` 或 `the training manager was not found` 时会额外提示先读档并继续游戏。
+`_update_counts` 更新左下角的 `Players N | Will gain CA M`，除此之外不再显示其他文字。`_log` 在 `Log` 页追加带 `HH:MM:SS` 的行，并自动滚到底部。`_show_error` 把错误写进日志再弹 `messagebox`；遇到 `the club at 0x0 is not a club` 或 `the training manager was not found` 时会额外提示先读档并继续游戏。
 
 ## 关闭
 

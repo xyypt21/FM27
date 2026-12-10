@@ -4,7 +4,7 @@
 
 ## `BridgeError`
 
-桥返回 `ok:false`、进程退出、管道读写失败或响应格式不对时，统一抛 `BridgeError`。界面捕获它并显示在底部和日志里。
+桥返回 `ok:false`、进程退出、管道读写失败或响应格式不对时，统一抛 `BridgeError`。界面捕获它，写进日志并弹出错误框。
 
 ## `default_bridge_path`
 

@@ -60,7 +60,7 @@ def plan(
 5. 把 CA 增加 `delta`，不超过上限；
 6. 只返回 `new_ca > current_ability` 的条目。
 
-`Change` 包含 UID、姓名、地址、当前 CA、预计新 CA 和 PA。地址只在当前游戏进程内有效，写回时原样传给桥。
+`Change` 包含 UID、姓名、地址、当前 CA、预计新 CA、PA 和 CA 上限。地址只在当前游戏进程内有效，写回时原样传给桥。
 
 ## 写入
 

@@ -94,9 +94,10 @@ class Change:
     current_ability: int
     new_ca: int
     potential_ability: int
+    ceiling: int
 ```
 
-它比 `Player` 多一个 `new_ca`。`address`、`kind`、`age` 和 PA 都从原球员复制，写入时一起发回桥。`from_raw` 和 `age_text` 与 `Player` 的行为一致。
+它比 `Player` 多一个 `new_ca` 和 `ceiling`。`ceiling` 是这个年龄档允许的最高 CA，由 `plan` 算好后直接带进界面，预览表不再重复计算。`address`、`kind`、`age` 和 PA 都从原球员复制，写入时一起发回桥。`from_raw` 和 `age_text` 与 `Player` 的行为一致。
 
 ## 写入结果
 

@@ -126,8 +126,8 @@ class BridgeTests(unittest.TestCase):
         )
         client = Bridge(fake, Path("fm27-bridge.exe"))
         changes = (
-            Change(1, "A B", 4096, 0, 245, 100, 102, 120),
-            Change(2, "C D", 8192, 0, 200, 90, 92, 110),
+            Change(1, "A B", 4096, 0, 245, 100, 102, 120, 120),
+            Change(2, "C D", 8192, 0, 200, 90, 92, 110, 110),
         )
 
         result = client.write_ca(changes)

@@ -93,6 +93,7 @@ def plan(
                     current_ability=player.current_ability,
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
+                    ceiling=ceiling,
                 )
             )
     return tuple(changes)
