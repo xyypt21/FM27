@@ -1,6 +1,6 @@
 # `players.rs`
 
-把一个球员对象地址变成工具需要的字段：UID、姓名、年龄、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../crates/fm27-read/src/upstream.rs)。
+把一个球员对象地址变成工具需要的字段：UID、姓名、类型、年龄、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../crates/fm27-read/src/upstream.rs)。
 
 ## `Player`
 
@@ -9,6 +9,7 @@ pub struct Player {
     pub name: String,
     pub uid: u32,
     pub address: u64,
+    pub kind: &'static str,
     pub age: u16,
     pub current_ability: u16,
     pub potential_ability: u16,
@@ -17,7 +18,7 @@ pub struct Player {
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
-`address` 是球员对象地址，只在当前进程内有效；`write_player_ability` 用它写回 CA。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
+`address` 是球员对象地址，只在当前进程内有效；`write_player_ability` 用它写回 CA。`kind` 是固定字符串：`actual` 表示普通球员，`coach` 表示球员兼教练；`read_player` 跳过灰人，所以不会是 `virtual`。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
 
 `Player` 同时是库对外的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。
 
@@ -59,7 +60,7 @@ let Some(shift) = player_kind(session, object)?.shift() else {
 };
 ```
 
-`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回 `None`。`read_player` 遇到 `None` 直接返回 `Ok(None)`，所以灰人不会读字段；`write_player_ability` 收到灰人时返回错误。
+`PlayerKind::shift` 返回 `Actual` / `Coach` 的偏移，对 `Virtual` 返回 `None`。`read_player` 遇到 `None` 直接返回 `Ok(None)`，所以灰人不会读字段；`write_player_ability` 收到灰人时返回错误。`PlayerKind::as_str` 只在 `read_player` 里使用，把类型写成 `Player.kind` 的 `actual` / `coach`；`Player` 里不会出现 `virtual`。
 
 类名读不出、或其他类，`player_kind` 返回 `Err`，错误文本带上对象地址和实际类名。名单里出现非球员对象说明名单和读取逻辑不匹配，应当让工具报错，而不是悄悄少人。
 

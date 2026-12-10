@@ -172,6 +172,7 @@ fn player_json(player: &Player) -> Value {
         "uid": player.uid,
         "name": player.name,
         "address": player.address,
+        "kind": player.kind,
         "age": player.age,
         "current_ability": player.current_ability,
         "potential_ability": player.potential_ability,

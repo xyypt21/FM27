@@ -29,14 +29,16 @@ pub struct Player {
     pub uid: u32,
     /// 球员对象地址；只在本次进程内有效，写回 CA 时使用。
     pub address: u64,
+    /// 对象类型；`read_player` 不会返回虚拟球员。
+    pub kind: &'static str,
     /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
     pub age: u16,
     pub current_ability: u16,
     pub potential_ability: u16,
 }
 
-/// 名单里可能出现的球员对象类型，按 RTTI 类名区分。
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// 名单里可能出现的球员对象类型，按 RTTI 类名区分；只在读取时用来选择字段偏移。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PlayerKind {
     /// 普通球员，人员区块用偏移 0。
     Actual,
@@ -47,6 +49,15 @@ pub(crate) enum PlayerKind {
 }
 
 impl PlayerKind {
+    /// 写进 `Player.kind` 的短名称。
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Actual => "actual",
+            Self::Coach => "coach",
+            Self::Virtual => "virtual",
+        }
+    }
+
     /// 人员区块偏移；虚拟球员没有可读字段，返回 `None`。
     fn shift(self) -> Option<u64> {
         match self {
@@ -80,7 +91,8 @@ pub(crate) fn player_kind(session: &Session, object: u64) -> Result<PlayerKind, 
 /// 灰人没有真实能力字段，直接返回 `None`；其他类名不对或字段读不出时返回错误。
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player_kind(session, object)?.shift() else {
+    let kind = player_kind(session, object)?;
+    let Some(shift) = kind.shift() else {
         return Ok(None);
     };
     let at = |offset: u64| object + p.at(offset, shift);
@@ -107,6 +119,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         name: format!("{first_name} {last_name}"),
         uid,
         address: object,
+        kind: kind.as_str(),
         age,
         current_ability,
         potential_ability,

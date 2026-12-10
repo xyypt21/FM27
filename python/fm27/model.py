@@ -30,6 +30,7 @@ class Player:
     uid: int
     name: str
     address: int
+    kind: str
     age: int
     current_ability: int
     potential_ability: int
@@ -40,6 +41,7 @@ class Player:
             uid=raw["uid"],
             name=raw["name"],
             address=raw["address"],
+            kind=raw["kind"],
             age=raw["age"],
             current_ability=raw["current_ability"],
             potential_ability=raw["potential_ability"],
@@ -48,6 +50,10 @@ class Player:
     @property
     def age_text(self) -> str:
         return format_age(self.age)
+
+    @property
+    def kind_text(self) -> str:
+        return "Player/coach" if self.kind == "coach" else "Player"
 
 
 @dataclass(frozen=True)

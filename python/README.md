@@ -51,7 +51,7 @@ python -m fm27
 - `Auto-write on month change`：月份前进时直接写入，不等待确认；
 - `Log` 页：记录连接、读档、月份推进、写入结果和错误。
 
-`Players` 页显示 UID、姓名、年龄、CA、PA；`Preview` 页显示旧 CA 和预计新 CA。
+`Players` 页显示 UID、姓名、类型、年龄、CA、PA；`Preview` 页显示旧 CA 和预计新 CA。
 
 ## 增长规则
 

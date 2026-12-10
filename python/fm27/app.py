@@ -128,7 +128,8 @@ class App(tk.Tk):
             players_tab,
             (
                 ("uid", "UID", 110, "w"),
-                ("name", "Name", 320, "w"),
+                ("name", "Name", 300, "w"),
+                ("kind", "Type", 100, "w"),
                 ("age", "Age", 70, "e"),
                 ("ca", "CA", 70, "e"),
                 ("pa", "PA", 70, "e"),
@@ -267,6 +268,7 @@ class App(tk.Tk):
                 (
                     player.uid,
                     player.name,
+                    player.kind_text,
                     player.age_text,
                     player.current_ability,
                     player.potential_ability,

@@ -18,6 +18,7 @@ def player(uid: int, age: int, ca: int, pa: int) -> Player:
         uid=uid,
         name=f"Player {uid}",
         address=uid * 4096,
+        kind="actual",
         age=age,
         current_ability=ca,
         potential_ability=pa,
