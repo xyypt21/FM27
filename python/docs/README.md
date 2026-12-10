@@ -4,11 +4,14 @@
 
 ```text
 app.py
-  ├─ bridge.py ── 启动 fm27-bridge.exe，收发一行 JSON
-  │                 └─ 进程内持有 Session，读写游戏内存
-  ├─ boost.py ─── 按年龄档和 PA 比例算出 Change
-  ├─ monitor.py ─ 比较两次日期，判断月份前进或读档
-  └─ model.py ─── 上述模块共用的数据类
+  ├─ controller.py ─ 桥会话、预览、自动写入和月份监视
+  │   ├─ bridge.py ── 启动 fm27-bridge.exe，收发一行 JSON
+  │   │                 └─ 进程内持有 Session，读写游戏内存
+  │   ├─ boost.py ─── 按年龄档和 PA 比例算出 Change
+  │   ├─ monitor.py ─ 比较两次日期，判断月份前进或读档
+  │   └─ model.py ─── 上述模块共用的数据类
+  ├─ dialogs.py ─── 增长设置对话框
+  └─ ui.py ──────── 表格、居中和状态栏文字
 ```
 
 | 文件 | 文档 | 作用 |
@@ -17,7 +20,10 @@ app.py
 | `bridge.py` | [bridge.md](bridge.md) | 桥进程的生命周期、JSON 协议和客户端方法 |
 | `boost.py` | [boost.md](boost.md) | 年龄档、PA 上限和增长计划 |
 | `monitor.py` | [monitor.md](monitor.md) | 月份差、读档判断和日期错误 |
-| `app.py` | [app.md](app.md) | Tkinter 界面、自动连接、自动预览和自动写入 |
+| `controller.py` | [controller.md](controller.md) | 桥会话、预览、自动写入和月份监视 |
+| `app.py` | [app.md](app.md) | Tkinter 窗口、布局和 `Controller` 回调 |
+| `dialogs.py` | [app.md](app.md) | 增长设置对话框 |
+| `ui.py` | [app.md](app.md) | 表格、居中和状态栏文字 |
 | `__init__.py` | 本文“入口” | 包标记，只有一句说明 |
 | `__main__.py` | 本文“入口” | `python -m fm27` 的入口 |
 
@@ -42,6 +48,8 @@ app.py
   → 界面清空预览并重新读球员
 ```
 
+以上流程由 `controller.Controller.tick` 驱动，界面只负责显示回调和定时调度。
+
 ## 测试
 
 在仓库根目录运行：
@@ -50,4 +58,4 @@ app.py
 python -m unittest discover -s python/tests -t python
 ```
 
-测试不连接游戏，只覆盖增长规则、月份比较、协议封装和字段转换。
+测试不连接游戏，只覆盖增长规则、月份比较、协议封装、字段转换和控制器状态机。

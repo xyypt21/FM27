@@ -27,7 +27,7 @@ cargo build -p fm27-bridge
 ## 启动
 
 ```text
-python python/fm27_preview.py
+python python/fm27_preview.pyw
 ```
 
 也可以在 `python/` 目录下：
@@ -94,10 +94,13 @@ python/
     model.py       Status、Player、Change、Observation、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
-    app.py         tkinter 界面
+    controller.py  桥会话、预览、自动写入和月份监视
+    ui.py          表格、居中和状态栏文字
+    dialogs.py     增长设置对话框
+    app.py         tkinter 窗口和布局
     __main__.py    python -m fm27 入口
   docs/           各模块说明，入口是 docs/README.md
-  fm27_preview.py  直接脚本入口
+  fm27_preview.pyw 直接脚本入口
   tests/           不需要游戏的单元测试
 ```
 
