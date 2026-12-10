@@ -534,7 +534,7 @@ def main() -> None:
     parser.add_argument(
         "--bridge",
         type=Path,
-        help="path to fm27-bridge.exe; defaults to target/debug or FM27_BRIDGE",
+        help="path to fm27-bridge.exe; defaults to the program directory or target/debug",
     )
     arguments = parser.parse_args()
     App(arguments.bridge).mainloop()

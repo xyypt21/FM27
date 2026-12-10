@@ -1,5 +1,6 @@
 import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -180,12 +181,23 @@ class BridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(BridgeError, "closed"):
             client.call("status")
 
-    def test_bridge_path_can_be_overridden(self) -> None:
-        with patch.dict("os.environ", {"FM27_BRIDGE": "D:/tools/fm27-bridge.exe"}):
-            self.assertEqual(
-                default_bridge_path(),
-                Path("D:/tools/fm27-bridge.exe"),
-            )
+    def test_bridge_path_prefers_the_program_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            executable = Path(folder) / "fm27-bridge.exe"
+            executable.touch()
+            with patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27_preview.pyw")]):
+                self.assertEqual(default_bridge_path(), executable)
+
+    def test_bridge_path_falls_back_to_target_debug(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            with patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27_preview.pyw")]):
+                self.assertEqual(
+                    default_bridge_path(),
+                    Path(__file__).resolve().parents[2]
+                    / "target"
+                    / "debug"
+                    / "fm27-bridge.exe",
+                )
 
 
 if __name__ == "__main__":

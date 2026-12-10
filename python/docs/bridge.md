@@ -14,10 +14,10 @@ def default_bridge_path() -> Path
 
 优先级：
 
-1. 环境变量 `FM27_BRIDGE`，支持 `~`；
+1. 程序同目录的 `fm27-bridge.exe`；
 2. 仓库根目录的 `target/debug/fm27-bridge.exe`。
 
-仓库根目录按 `bridge.py` 的位置向上两级计算，所以从任意工作目录启动都能找到构建产物。
+程序目录在打包后取 `sys.executable` 的目录，否则取启动脚本 `sys.argv[0]` 的目录。仓库根目录按 `bridge.py` 的位置向上两级计算，所以从任意工作目录启动都能找到构建产物。
 
 ## `Bridge.start`
 

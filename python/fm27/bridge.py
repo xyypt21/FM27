@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import threading
 from collections.abc import Iterable
 from pathlib import Path
@@ -17,10 +18,14 @@ class BridgeError(RuntimeError):
 
 
 def default_bridge_path() -> Path:
-    """默认使用仓库 `target/debug` 里的桥；可以用 `FM27_BRIDGE` 覆盖。"""
-    override = os.environ.get("FM27_BRIDGE")
-    if override:
-        return Path(override).expanduser()
+    """优先使用程序同目录的桥，否则回退到仓库的 `target/debug`。"""
+    if getattr(sys, "frozen", False):
+        base = Path(sys.executable).resolve().parent
+    else:
+        base = Path(sys.argv[0]).resolve().parent
+    local = base / "fm27-bridge.exe"
+    if local.is_file():
+        return local
     return Path(__file__).resolve().parents[2] / "target" / "debug" / "fm27-bridge.exe"
 
 

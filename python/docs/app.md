@@ -146,7 +146,7 @@ def same_state(left: Status | None, right: Status | None) -> bool
 def main() -> None
 ```
 
-`main` 用 `argparse` 接受一个可选参数 `--bridge`，不传时使用 `Bridge.default_bridge_path()` 的规则（`FM27_BRIDGE` 或 `target/debug/fm27-bridge.exe`），然后创建 `App` 并进入 `mainloop()`。
+`main` 用 `argparse` 接受一个可选参数 `--bridge`，不传时使用 `Bridge.default_bridge_path()` 的规则（程序同目录，否则仓库的 `target/debug/fm27-bridge.exe`），然后创建 `App` 并进入 `mainloop()`。
 
 ## 已知边界
 
