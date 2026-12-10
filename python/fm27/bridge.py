@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import threading
 from collections.abc import Iterable
+from contextlib import suppress
 from pathlib import Path
 
 from .model import Change, Failed, Player, Status, WriteResult, Written
@@ -44,7 +44,7 @@ class Bridge:
             raise BridgeError(
                 f"bridge not found at {path}; run `cargo build -p fm27-bridge` first"
             )
-        creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        creationflags = subprocess.CREATE_NO_WINDOW
         process = subprocess.Popen(
             [str(path)],
             stdin=subprocess.PIPE,
@@ -56,8 +56,8 @@ class Bridge:
         )
         return cls(process)
 
-    def call(self, cmd: str, **fields: object) -> object:
-        """发送一条命令；只接受 `ok` 为真或假的响应。"""
+    def call(self, cmd: str, **fields: object) -> dict[str, object]:
+        """发送一条命令，返回响应里的 `data` 对象。"""
         with self._lock:
             if self._closed:
                 raise BridgeError("the bridge is closed")
@@ -74,31 +74,27 @@ class Bridge:
 
             try:
                 answer = json.loads(line)
-            except json.JSONDecodeError as error:
-                raise BridgeError(
-                    f"the bridge sent an unexpected response: {line.rstrip()}"
-                ) from error
+            except json.JSONDecodeError:
+                answer = None
             if not isinstance(answer, dict):
                 raise BridgeError(
-                    f"the bridge sent an unexpected response: {answer!r}"
+                    f"the bridge sent an unexpected response: {line.rstrip()}"
                 )
 
-            if answer.get("ok") is True:
-                return answer.get("data")
             if answer.get("ok") is False:
                 raise BridgeError(str(answer.get("error", "unknown bridge error")))
-            raise BridgeError(f"the bridge sent an unexpected response: {answer!r}")
+            data = answer.get("data") if answer.get("ok") is True else None
+            if not isinstance(data, dict):
+                raise BridgeError(
+                    f"the bridge sent an unexpected response: {line.rstrip()}"
+                )
+            return data
 
     def status(self) -> Status:
-        raw = self.call("status")
-        if not isinstance(raw, dict):
-            raise BridgeError(f"unexpected status response: {raw!r}")
-        return Status.from_raw(raw)
+        return Status.from_raw(self.call("status"))
 
     def players(self) -> tuple[Player, ...]:
         raw = self.call("players")
-        if not isinstance(raw, dict):
-            raise BridgeError(f"unexpected players response: {raw!r}")
         return tuple(Player.from_raw(item) for item in raw["players"])
 
     def write_ca(self, changes: Iterable[Change]) -> WriteResult:
@@ -119,8 +115,6 @@ class Bridge:
             for change in changes
         ]
         raw = self.call("write_ca", changes=payload)
-        if not isinstance(raw, dict):
-            raise BridgeError(f"unexpected write_ca response: {raw!r}")
         return WriteResult(
             written=tuple(
                 Written(uid=item["uid"], new_ca=item["new_ca"])
@@ -133,7 +127,7 @@ class Bridge:
         )
 
     def close(self) -> None:
-        """请求桥退出，超时后强制结束。可重复调用。"""
+        """关闭标准输入并等待桥退出；可重复调用。"""
         with self._lock:
             if self._closed:
                 return
@@ -141,10 +135,8 @@ class Bridge:
             process = self._process
             if process.poll() is None:
                 if process.stdin is not None:
-                    try:
+                    with suppress(OSError):
                         process.stdin.close()
-                    except OSError:
-                        pass
                 try:
                     process.wait(timeout=2)
                 except subprocess.TimeoutExpired:
@@ -152,7 +144,5 @@ class Bridge:
                     process.wait(timeout=2)
             for stream in (process.stdin, process.stdout):
                 if stream is not None:
-                    try:
+                    with suppress(OSError):
                         stream.close()
-                    except OSError:
-                        pass

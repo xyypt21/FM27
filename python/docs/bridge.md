@@ -37,7 +37,7 @@ bridge not found at <path>; run `cargo build -p fm27-bridge` first
 ## `Bridge.call`
 
 ```python
-def call(self, cmd: str, **fields: object) -> object
+def call(self, cmd: str, **fields: object) -> dict[str, object]
 ```
 
 这是唯一的收发入口，所有命令都经过它：
@@ -46,14 +46,16 @@ def call(self, cmd: str, **fields: object) -> object
 2. 已经调用过 `close()` 时直接报错；
 3. 把 `{"cmd": cmd, **fields}` 序列化成一行，写入标准输入并刷新；
 4. 读一行标准输出；读不到内容说明桥不可用；
-5. 解析 JSON，只接受 `{"ok": true, ...}` 和 `{"ok": false, ...}` 两种对象；
+5. 解析 JSON，只接受 `{"ok": true, "data": {...}}` 和 `{"ok": false, "error": "..."}` 两种对象；
 6. `ok` 为真时返回 `data`，为假时抛出桥给出的 `error`，其他形状一律报错。
+
+因为现有三个命令的 `data` 都是对象，`call` 直接返回 `dict`；`status`、`players` 和 `write_ca` 不再各自检查响应形状。
 
 可能抛出的错误只有四类：
 
 - `the bridge is closed`：已经调用过 `close()`；
 - `the bridge is not available: ...`：桥进程已退出、管道读写失败，或读到空响应；
-- `the bridge sent an unexpected response: ...`：不是合法 JSON，或不是 `ok` 为布尔值的对象；
+- `the bridge sent an unexpected response: ...`：不是合法 JSON，`ok` 不是布尔值，或 `ok:true` 时 `data` 不是对象；
 - 桥返回的 `error` 文本：`ok:false` 时命令本身失败。
 
 `status` 是查询：桥启动后会话一直存在，正常时返回 `ok:true`，`data` 里带 `game_date` 和 `loads`。桥进程退出或连接失败时会表现为 `the bridge is not available`。
