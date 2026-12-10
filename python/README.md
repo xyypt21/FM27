@@ -96,7 +96,7 @@ python/
     monitor.py     月份和读档比较
     app.py         tkinter 界面
     __main__.py    python -m fm27 入口
-  docs/boost.md    增长规则说明
+  docs/           各模块说明，入口是 docs/README.md
   fm27_preview.py  直接脚本入口
   tests/           不需要游戏的单元测试
 ```

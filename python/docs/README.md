@@ -1,0 +1,53 @@
+# Python 代码文档
+
+本目录按模块说明 `python/fm27` 的实现。Rust 侧只负责读名单和写 CA，Python 负责启动桥、增长规则、月份监视和界面。
+
+```text
+app.py
+  ├─ bridge.py ── 启动 fm27-bridge.exe，收发一行 JSON
+  │                 └─ 进程内持有 Session，读写游戏内存
+  ├─ boost.py ─── 按年龄档和 PA 比例算出 Change
+  ├─ monitor.py ─ 比较两次日期，判断月份前进或读档
+  └─ model.py ─── 上述模块共用的数据类
+```
+
+| 文件 | 文档 | 作用 |
+| --- | --- | --- |
+| `model.py` | [model.md](model.md) | 状态、球员、观察、计划和写入结果的数据类 |
+| `bridge.py` | [bridge.md](bridge.md) | 桥进程的生命周期、JSON 协议和客户端方法 |
+| `boost.py` | [boost.md](boost.md) | 年龄档、PA 上限和增长计划 |
+| `monitor.py` | [monitor.md](monitor.md) | 月份差、读档判断和日期错误 |
+| `app.py` | [app.md](app.md) | Tkinter 界面、自动连接、自动预览和自动写入 |
+| `__init__.py` | 本文“入口” | 包标记，只有一句说明 |
+| `__main__.py` | 本文“入口” | `python -m fm27` 的入口 |
+
+## 入口
+
+`python/fm27/__init__.py` 只声明这个包是“供 Python 界面驱动 `fm27-bridge.exe` 的最小客户端”，不放运行逻辑。
+
+`python/fm27/__main__.py` 在作为模块执行时调用 `app.main()`，所以 `python -m fm27` 和直接运行界面脚本等价。
+
+## 数据流
+
+一次完整的月份增长：
+
+```text
+界面每 10 秒读 status
+  → 日期前进一个月
+  → 读 players（Rust 返回 Player）
+  → boost.plan 生成 Change
+  → 需要写入时把会话升级为读写
+  → Bridge.write_ca 发送完整 Player + new_ca
+  → Rust 检查 PA、写入、回读
+  → 界面清空预览并重新读球员
+```
+
+## 测试
+
+在仓库根目录运行：
+
+```text
+python -m unittest discover -s python/tests -t python
+```
+
+测试不连接游戏，只覆盖增长规则、月份比较、协议封装和字段转换。
