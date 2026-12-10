@@ -17,10 +17,10 @@ use fmlibre_mem::Process;
 
 pub use fmlibre_core::Session;
 
-pub use human::{Club, managed_clubs};
+pub use human::managed_teams;
 pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;
-pub use teams::{Team, managed_teams};
+pub use teams::Team;
 
 /// 一次读取到的游戏状态，供界面显示和读档判断。
 #[derive(Debug, Clone, PartialEq, Eq)]

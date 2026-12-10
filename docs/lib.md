@@ -7,10 +7,10 @@
 | 文档 | 内容 |
 | --- | --- |
 | [bridge.md](bridge.md) | 供 Python 等外部程序使用的 JSON 桥 |
-| [human.md](human.md) | 训练经理 → 人类经理控制的所有俱乐部 |
+| [human.md](human.md) | 训练经理 → 人类经理控制的所有球队 |
 | [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
 | [squad.md](squad.md) | 受控球队 → 球员名单 |
-| [teams.md](teams.md) | 俱乐部 → 球队列表 |
+| [teams.md](teams.md) | 球队类型、球队列表和关联球队 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
 增长规则不在 Rust 里，见 [../python/docs/boost.md](../python/docs/boost.md)。
@@ -27,10 +27,10 @@ mod upstream;
 
 | 模块 | 内容 |
 | --- | --- |
-| `human` | 训练经理 → 人类经理控制的所有俱乐部，含关联俱乐部 |
+| `human` | 训练经理 → 人类经理控制的所有球队，含关联俱乐部 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 受控球队 → 球员名单 |
-| `teams` | 俱乐部 → 它自己的球队 |
+| `teams` | 球队类型、俱乐部球队列表和关联球队 |
 | `upstream` | 上游私有代码的逐字副本，只改公开性 |
 
 调用关系是单向的：
@@ -39,15 +39,16 @@ mod upstream;
 connect / connect_writable
    │
    ▼
-managed_clubs ──► Club
+managed_teams (human)
    ├─ keeper_club ──► 训练经理的第一个 keeper
    └─ linked_clubs ──► 关联球队所属的俱乐部
    │
    ▼
-managed_teams ──► team_addresses ──► PointerList
+team_addresses ──► PointerList
    │
    ▼
-   Team
+read_team ──► Team
+   │
    ▼
 human_team_players ──► PointerList + read_player
    │
@@ -55,23 +56,23 @@ human_team_players ──► PointerList + read_player
 write_player_ability ──► 校验 UID、旧 CA、PA 后写回
 ```
 
-`human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部。`teams` 把每个俱乐部展开成球队。`squad` 遍历这些球队读球员。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
+`human` 从训练经理的 keeper 列表得到受控俱乐部，再用关联球队补上 B 队所属的俱乐部，最后展开每个俱乐部的球队，直接返回 `Team`。`teams` 提供球队列表、关联球队和球队 UID 的底层读取。`squad` 遍历这些球队读球员。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
 
 对外只导出结果和写回操作，不导出内部结构：
 
 ```rust
 pub use fmlibre_core::Session;
 
-pub use human::{Club, managed_clubs};
+pub use human::managed_teams;
 pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;
-pub use teams::{Team, managed_teams};
+pub use teams::Team;
 
 pub struct GameStatus { ... }
 pub fn game_status(session: &Session) -> GameStatus
 ```
 
-这样工具看到的是“俱乐部”“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
+这样工具看到的是“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
 
 `Session` 是上游的会话类型。CLI 不需要直接写它的名字；桥要把会话保存在自己的进程里，所以要能引用这个类型，又不必直接依赖 `fmlibre-core`。
 
@@ -196,7 +197,7 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String>
 pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 ```
 
-只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_clubs`、`teams`、`squad` 里收集都走它，不静默去重。
+只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_teams` 和 `squad` 里收集都走它，不静默去重。
 
 ## 测试
 

@@ -1,29 +1,16 @@
 # `human.rs`
 
-读取“人类经理（主控）控制的所有俱乐部”。一个俱乐部可以有多支球队（第一队、青年队、二队），所以这里只回答“控制哪些俱乐部”，不展开球队，也不读球员。球队在 [teams.md](teams.md)，球员在 [squad.md](squad.md)。全程只沿游戏自己的指针走，不扫描俱乐部总表。
+读取“人类经理（主控）控制的所有球队”。入口是训练经理的 keeper 记录；从这里找到主控俱乐部，再展开它和关联球队所属俱乐部的全部球队。球员在 [squad.md](squad.md)，球队列表和关联球队的底层读取在 [teams.md](teams.md)。全程只沿游戏自己的指针走，不扫描俱乐部总表。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
-| `managed_clubs` | `Vec<Club>` | 人类经理控制的所有俱乐部 |
-| `keeper_club` | `Club` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部，内部使用 |
-| `linked_clubs` | `Vec<Club>` | 关联球队所属的俱乐部，内部使用 |
+| `managed_teams` | `Vec<Team>` | 人类经理控制的所有球队 |
+| `keeper_club` | `u64` | 训练经理 keeper 列表第一个 keeper 记录的俱乐部地址，内部使用 |
 
-## `Club`
-
-```rust
-pub struct Club {
-    pub address: u64,
-}
-```
-
-- `address`：俱乐部对象地址，只在当前进程内有效。读球队列表时直接用它，省掉按 UID 反查对象的一步。
-
-俱乐部和球队是两种对象：俱乐部对应 `db::CLUB`，球队对应 `db::TEAM`，由 [teams.md](teams.md) 的 `Team` 表示。俱乐部没有球员列表，球员挂在球队上。
-
-## `managed_clubs`
+## `managed_teams`
 
 ```rust
-pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
+pub fn managed_teams(session: &Session) -> Result<Vec<Team>, String>
 ```
 
 先取训练经理 keeper 列表里第一个 keeper 记录的俱乐部，再读这个俱乐部运营的关联球队所属的俱乐部：
@@ -31,7 +18,7 @@ pub fn managed_clubs(session: &Session) -> Result<Vec<Club>, String>
 - 第一个 keeper 记录的俱乐部，例如主控俱乐部 `899`；
 - 关联球队（例如 B 队）所属的俱乐部，例如 `876841`。
 
-两类合并；同一个俱乐部出现两次时报错，不静默去重。关联球队只取列表里明确指向的那几支，不会展开成“关联俱乐部名下的所有球队”。
+俱乐部地址只在模块内部使用，不再对外提供 `Club` 类型。合并后的俱乐部列表先检测重复，再用 [teams.md](teams.md) 的 `team_addresses` 读每个俱乐部的 `layout.club.teams` 列表。每支球队通过 `read_team` 读出 UID，最后对球队地址再检测一次重复。
 
 流程：
 
@@ -43,21 +30,22 @@ session.layout.familiarity
   → 训练经理 + familiarity.managers 的 begin
   → 第一个 keeper
   → keeper + familiarity.club
-  → 俱乐部对象
-  → 俱乐部自己的关联球队
+  → 主控俱乐部地址
   → linked_clubs 取关联球队所属的俱乐部
   → 重复俱乐部报错
+  → 每个俱乐部 + layout.club.teams
+  → team_addresses 校验 db::TEAM
+  → read_team 读出球队 UID
+  → 重复球队报错
 ```
-
-关联球队的读取和校验在本文件的 `linked_clubs`；`managed_clubs` 通过它拿到关联球队所属的俱乐部，不直接处理 `Team`。
 
 ## `keeper_club`
 
 ```rust
-fn keeper_club(session: &Session) -> Result<Club, String>
+fn keeper_club(session: &Session) -> Result<u64, String>
 ```
 
-只读训练经理 keeper 列表里第一个 keeper 记录的俱乐部，不含关联球队所属的俱乐部。
+只读训练经理 keeper 列表里第一个 keeper 记录的俱乐部地址，不含关联球队所属的俱乐部。
 
 ### 训练经理
 
@@ -92,16 +80,7 @@ let address = read(keeper + familiarity.club)?;
 
 ### 俱乐部类名
 
-```rust
-let club_class = mangled(CLUB_CLASS);
-if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_str()) {
-    return Err(format!("the club at {address:#x} is not a club"));
-}
-```
-
-`class_of` 从对象开头的 vtable 读出 RTTI 类名，确认 keeper 指向的确实是俱乐部，而不是任意可读对象。读不出类名或类名不对都返回同一个错误。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
-
-`keeper_club` 和 `linked_clubs` 各自做这段检查。关联球队那条路径先确认球队对象是 `db::TEAM`，再读它指向的俱乐部并确认是 `db::CLUB`，类名不对直接报错，不跳过。
+`keeper_club` 调用 [teams.md](teams.md) 的 `check_club`，确认 keeper 指向的确实是 `db::CLUB`，而不是任意可读对象。`class_of` 从对象开头的 vtable 读出 RTTI 类名；读不出类名或类名不对都返回 `the club at ... is not a club`。当前 build 的人类俱乐部类名是 `db::CLUB`；这个名称和 layout 一样绑定 build，版本变化时要一起核对。
 
 ### 地址
 
@@ -109,33 +88,14 @@ if class_of(process, &session.plugin, address).as_deref() != Some(club_class.as_
 
 这里不读 `layout.club.uid`。需要俱乐部 UID 的调用方可以按 `address + layout.club.uid` 自行读取；库内部只关心对象地址。
 
-## `linked_clubs`
-
-```rust
-fn linked_clubs(session: &Session, club: &Club) -> Result<Vec<Club>, String>
-```
-
-读俱乐部对象里的关联球队列表，返回其他俱乐部运营、但由该俱乐部控制的高级球队所属的俱乐部，例如 B 队。`layout.club.linked_teams` 没有放置时直接返回空列表；列表头是三个零时也按空列表处理。
-
-列表通过 [teams.md](teams.md) 的 `team_addresses` 读取，所以每项已经是 `db::TEAM`。之后每条读它指向的俱乐部，并确认是 `db::CLUB`：
-
-```text
-读 team + layout.team.club
-  → 确认是 db::CLUB
-```
-
-不排除当前俱乐部自己：如果某个关联球队指回当前俱乐部，结果里会保留它，由 `managed_clubs` 的重复检测报错。也不去对方的球队列表里核对这支球队，不在这里检测重复；没有关联球队时返回空列表。`managed_clubs` 最后会对合并后的俱乐部列表统一检测重复。
-
-`managed_clubs` 用这个函数展开关联俱乐部，因此它看到的仍然是“俱乐部 → 俱乐部”，不需要处理 `Team`。
-
 ## 必要性
 
-上游公开了 `Session::manager_place`、`FamiliarityLayout` 和 `Process::read_u64`，但没有一个公开函数直接返回“人类经理控制的俱乐部”。剩下的这段就是把这些零件连起来：
+上游公开了 `Session::manager_place`、`FamiliarityLayout` 和 `Process::read_u64`，但没有一个公开函数直接返回“人类经理控制的俱乐部和球队”。剩下的这段就是把这些零件连起来：
 
 ```text
-静态指针 → 训练经理 → keeper 列表的 begin → 第一个 keeper 的俱乐部 → 关联球队所属的俱乐部
+静态指针 → 训练经理 → keeper 列表的 begin → 第一个 keeper 的俱乐部 → 关联球队所属的俱乐部 → 每个俱乐部的球队
 ```
 
-俱乐部类名校验和关联球队展开是这个项目自己的约束，不是上游 API 的一部分。
+俱乐部类名校验、关联球队展开和重复检测是这个项目自己的约束，不是上游 API 的一部分。
 
 如果上游以后公开等价的定向读取，这个文件可以删掉直接调用；在当前版本里，它是必需的一小段连接逻辑。
