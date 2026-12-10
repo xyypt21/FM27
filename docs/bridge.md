@@ -2,7 +2,7 @@
 
 供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入仍然全部由 `fm27-read` 完成，桥只做协议转换。
 
-桥是独立 crate `crates/fm27-bridge`：`src/bridge.rs` 放协议与命令处理，`src/main.rs` 只启动主循环。它只依赖 `fm27-read` 的公开 API 和 `serde` / `serde_json`。
+桥是独立 crate `crates/fm27-bridge`：`src/bridge.rs` 只保留主循环和命令分发，请求解析在 `src/command.rs`，名单、状态和写入分别放在 `src/players.rs`、`src/status.rs`、`src/ca.rs`。它只依赖 `fm27-read` 的公开 API 和 `serde` / `serde_json`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -124,7 +124,7 @@ cargo build -p fm27-bridge
 }
 ```
 
-`player` 的字段和 `players` 返回的一致，桥把它还原成 `Player` 后交给 `write_player_ability`。现在写入只用到 `address`、`kind` 和 PA，带上完整球员是为了以后增加字段时不用再改协议。每条写入都会拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
+`player` 的字段和 `players` 返回的一致，桥直接按 `Player` 反序列化后交给 `write_player_ability`。现在写入只用到 `address`、`kind` 和 PA，带上完整球员是为了以后增加字段时不用再改协议。每条写入都会拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
 
 ### `quit`
 
@@ -213,7 +213,12 @@ cargo test -p fm27-bridge
 ## 代码结构
 
 ```text
-crates/fm27-bridge/src/bridge.rs        请求解析、命令分发、JSON 响应
+crates/fm27-bridge/src/bridge.rs        主循环和命令分发
+crates/fm27-bridge/src/command.rs       请求和 CA 写入的协议类型
+crates/fm27-bridge/src/players.rs       players 命令
+crates/fm27-bridge/src/status.rs        status 命令
+crates/fm27-bridge/src/ca.rs            write_ca 命令
+crates/fm27-bridge/src/response.rs      成功和失败响应
 crates/fm27-bridge/src/tests.rs         不需要游戏的协议测试
 crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
 ```

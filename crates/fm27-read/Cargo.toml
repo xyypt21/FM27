@@ -10,3 +10,4 @@ authors.workspace = true
 [dependencies]
 fmlibre-core.workspace = true
 fmlibre-mem.workspace = true
+serde.workspace = true

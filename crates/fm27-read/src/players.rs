@@ -9,6 +9,7 @@
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
+use serde::Deserialize;
 
 use crate::{check_ability, check_age, read_u16, read_u32, read_u64, write_u16};
 
@@ -21,8 +22,8 @@ const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 /// 虚拟球员（灰人）的类名；名单里可能出现，但没有真实能力字段。
 const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
 
-/// 名单里读出的球员；只包含这个工具需要的字段，可以直接显示。
-#[derive(Debug, Clone)]
+/// 名单里读出的球员；只包含这个工具需要的字段，可以显示，也可以直接从桥的 JSON 反序列化。
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Player {
     /// 名和姓用空格连接。
     pub name: String,

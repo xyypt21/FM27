@@ -83,6 +83,7 @@ version = "0.1.0"
 dependencies = [
  "fmlibre-core",
  "fmlibre-mem",
+ "serde",
 ]
 
 [[package]]

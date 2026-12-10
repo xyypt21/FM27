@@ -3,6 +3,11 @@
 #![cfg(windows)]
 
 mod bridge;
+mod ca;
+mod command;
+mod players;
+mod response;
+mod status;
 
 #[cfg(test)]
 mod tests;

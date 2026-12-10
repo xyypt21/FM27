@@ -19,13 +19,15 @@
 
 use std::io::{self, BufRead, BufWriter, Write};
 
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use fm27_read::{
-    Player, Session, connect, connect_writable, game_status, human_team_players,
-    write_player_ability,
-};
+use fm27_read::{Session, connect, connect_writable};
+
+use crate::ca::write_ca;
+use crate::command::Command;
+use crate::players::players;
+use crate::response::{failure, not_connected, success};
+use crate::status::status;
 
 /// 运行桥的主循环，直到收到 `quit` 或标准输入关闭。
 pub(crate) fn run_bridge() {
@@ -52,59 +54,6 @@ pub(crate) fn run_bridge() {
             break;
         }
     }
-}
-
-/// 一个请求；未知的 `cmd` 由 serde 报错并作为错误响应返回。
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(tag = "cmd", rename_all = "snake_case")]
-pub(crate) enum Command {
-    Connect {
-        #[serde(default = "writable_by_default")]
-        writable: bool,
-    },
-    Status,
-    Players,
-    WriteCa {
-        changes: Vec<CaChange>,
-    },
-    Quit,
-}
-
-/// 一次 CA 写入：完整的球员读取结果和要写的新 CA。
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-pub(crate) struct CaChange {
-    pub(crate) player: CaPlayer,
-    pub(crate) new_ca: u16,
-}
-
-/// 桥协议里的球员字段；以后写入需要更多字段时直接从这里加。
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
-pub(crate) struct CaPlayer {
-    pub(crate) uid: u32,
-    pub(crate) name: String,
-    pub(crate) address: u64,
-    pub(crate) kind: u64,
-    pub(crate) age: u16,
-    pub(crate) current_ability: u16,
-    pub(crate) potential_ability: u16,
-}
-
-impl From<CaPlayer> for Player {
-    fn from(value: CaPlayer) -> Self {
-        Self {
-            name: value.name,
-            uid: value.uid,
-            address: value.address,
-            kind: Some(value.kind),
-            age: value.age,
-            current_ability: value.current_ability,
-            potential_ability: value.potential_ability,
-        }
-    }
-}
-
-fn writable_by_default() -> bool {
-    true
 }
 
 /// 处理一行请求，返回要写回的响应和是否在写回后退出。
@@ -146,66 +95,4 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> (Value, bool)
         },
         Command::Quit => (success(Value::Null), true),
     }
-}
-
-/// 连接状态；未连接也返回成功，方便调用方轮询。
-pub(crate) fn status(session: Option<&Session>) -> Value {
-    match session {
-        None => json!({ "connected": false }),
-        Some(session) => {
-            let status = game_status(session);
-            json!({
-                "connected": true,
-                "game_date": status.game_date,
-                "loads": status.loads,
-                "writable": status.writable,
-            })
-        }
-    }
-}
-
-/// 人类经理控制的所有球队的球员，每名球员按 UID 只出现一次。
-fn players(session: &Session) -> Result<Value, String> {
-    let players = human_team_players(session)?;
-    Ok(json!({
-        "players": players.iter().map(player_json).collect::<Vec<_>>(),
-    }))
-}
-
-/// 逐条写入 CA，单条失败写在独立的 `failed` 里，不影响其他条目。
-fn write_ca(session: &Session, changes: Vec<CaChange>) -> Result<Value, String> {
-    let mut written = Vec::new();
-    let mut failed = Vec::new();
-    for change in changes {
-        let player = Player::from(change.player);
-        match write_player_ability(session, &player, change.new_ca) {
-            Ok(()) => written.push(json!({ "uid": player.uid, "new_ca": change.new_ca })),
-            Err(error) => failed.push(json!({ "uid": player.uid, "reason": error })),
-        }
-    }
-    Ok(json!({ "written": written, "failed": failed }))
-}
-
-fn player_json(player: &Player) -> Value {
-    json!({
-        "uid": player.uid,
-        "name": player.name,
-        "address": player.address,
-        "kind": player.kind,
-        "age": player.age,
-        "current_ability": player.current_ability,
-        "potential_ability": player.potential_ability,
-    })
-}
-
-fn success(data: Value) -> Value {
-    json!({ "ok": true, "data": data })
-}
-
-fn failure(message: impl Into<String>) -> Value {
-    json!({ "ok": false, "error": message.into() })
-}
-
-fn not_connected() -> Value {
-    failure(r#"not connected; send {"cmd":"connect"} first"#)
 }

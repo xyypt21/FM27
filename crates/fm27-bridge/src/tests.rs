@@ -1,11 +1,27 @@
-//! `fm27-bridge` 的协议解析测试，对应 `bridge.rs`。
+//! `fm27-bridge` 的协议解析测试，对应 `command.rs`、`bridge.rs` 和 `status.rs`。
 
 use serde_json::json;
 
-use crate::bridge::{CaChange, CaPlayer, Command, run, status};
+use fm27_read::Player;
+
+use crate::bridge::run;
+use crate::command::{CaChange, Command};
+use crate::status::status;
 
 fn parse(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
+}
+
+fn player() -> Player {
+    Player {
+        name: "A B".to_owned(),
+        uid: 1,
+        address: 4096,
+        kind: Some(0),
+        age: 245,
+        current_ability: 100,
+        potential_ability: 120,
+    }
 }
 
 #[test]
@@ -46,15 +62,7 @@ fn parses_ca_changes() {
         command,
         Command::WriteCa {
             changes: vec![CaChange {
-                player: CaPlayer {
-                    uid: 1,
-                    name: "A B".to_owned(),
-                    address: 4096,
-                    kind: 0,
-                    age: 245,
-                    current_ability: 100,
-                    potential_ability: 120,
-                },
+                player: player(),
                 new_ca: 102,
             }],
         }

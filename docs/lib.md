@@ -73,7 +73,7 @@ pub fn game_status(session: &Session) -> GameStatus
 
 `Session` 是上游的会话类型。CLI 不需要直接写它的名字；桥要把会话保存在自己的进程里，所以要能引用这个类型，又不必直接依赖 `fmlibre-core`。
 
-JSON 桥是独立 crate `crates/fm27-bridge`，只通过这里的公开 API 读取名单、状态和写回 CA。库不再依赖 `serde` / `serde_json`，也不需要为了桥额外公开内部函数。具体协议见 [bridge.md](bridge.md)。
+JSON 桥是独立 crate `crates/fm27-bridge`，只通过这里的公开 API 读取名单、状态和写回 CA。库只为 `Player` 的 `Deserialize` 依赖 `serde`，桥直接把 JSON 里的 `player` 反序列化成 `Player`；其他字段仍由桥自己解析。具体协议见 [bridge.md](bridge.md)。
 
 ## `#![cfg(windows)]`
 
@@ -200,7 +200,7 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 
 ```text
 crates/fm27-read/src/tests.rs       fm27-read 的单元测试（对应 lib.rs 和 players.rs）
-crates/fm27-bridge/src/tests.rs     fm27-bridge 的协议测试（对应 bridge.rs）
+crates/fm27-bridge/src/tests.rs     fm27-bridge 的协议测试（对应 command.rs、bridge.rs 和 status.rs）
 python/tests/                     不需要游戏的 Python 测试
 ```
 
