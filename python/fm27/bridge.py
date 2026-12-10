@@ -38,7 +38,7 @@ class Bridge:
         path = Path(executable).expanduser() if executable else default_bridge_path()
         if not path.is_file():
             raise BridgeError(
-                f"bridge not found at {path}; run `cargo build --bin fm27-bridge` first"
+                f"bridge not found at {path}; run `cargo build -p fm27-bridge` first"
             )
         creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         process = subprocess.Popen(

@@ -22,13 +22,13 @@ use std::io::{self, BufRead, BufWriter, Write};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{
+use fm27_read::{
     Player, Session, connect, connect_writable, game_status, human_team_players,
     write_player_ability,
 };
 
 /// 运行桥的主循环，直到收到 `quit` 或标准输入关闭。
-pub fn run_bridge() {
+pub(crate) fn run_bridge() {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = BufWriter::new(stdout.lock());

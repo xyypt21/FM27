@@ -1,21 +1,6 @@
-[package]
-name = "fm27-read"
-description = "Targeted Football Manager 27 reads and CA writes shared by the tools"
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-authors.workspace = true
-
-[dependencies]
-fmlibre-core.workspace = true
-fmlibre-mem.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-
 [workspace]
 resolver = "3"
-members = ["tools/*"]
+members = ["crates/*", "tools/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,7 +14,7 @@ authors = ["FMLibreEditor contributors"]
 fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 
-# JSON 协议；由 src/bridge.rs 和 src/bin/fm27-bridge.rs 使用。
+# JSON 协议；由 crates/fm27-bridge 使用。
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

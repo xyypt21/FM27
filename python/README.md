@@ -19,7 +19,7 @@ fm27-read
 在仓库根目录：
 
 ```text
-cargo build -p fm27-read --bin fm27-bridge
+cargo build -p fm27-bridge
 ```
 
 成功后使用 `target/debug/fm27-bridge.exe`。如果桥放在别处，设置环境变量 `FM27_BRIDGE` 或启动时传 `--bridge <路径>`。
@@ -107,7 +107,7 @@ python/
   tests/           不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `src/bridge.rs` 的客户端。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `crates/fm27-bridge/src/bridge.rs` 的客户端。
 
 ## 测试
 
@@ -121,7 +121,7 @@ python -m unittest discover -s python/tests -t python
 
 ## 常见错误
 
-- `bridge not found`：先运行 `cargo build -p fm27-read --bin fm27-bridge`；
+- `bridge not found`：先运行 `cargo build -p fm27-bridge`；
 - `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后再按 `Connect`；
 - `not connected`：先按 `Connect`；
 - 写入失败 `expected CA`：预览后游戏里的 CA 变了，重新预览再写。

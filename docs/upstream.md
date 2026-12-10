@@ -3,7 +3,7 @@
 上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改逻辑：函数体、字段、注释都保持上游的样子。
 
 ```text
-src/upstream.rs
+crates/fm27-read/src/upstream.rs
   LONGEST_LIST          上游读取指针列表的上限
   PointerList           上游 transfer.rs 里的 pub(crate) PointerList
 ```

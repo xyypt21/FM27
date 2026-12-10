@@ -1,8 +1,8 @@
-# `bridge.rs`
+# `fm27-bridge`
 
 供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入仍然全部由 `fm27-read` 完成，桥只做协议转换。
 
-桥的实现放在库里的 `src/bridge.rs`，启动入口是 `src/bin/fm27-bridge.rs`；两者在同一个 crate 内，所以桥不需要为了调用私有函数再开一层公开 API。
+桥是独立 crate `crates/fm27-bridge`：`src/bridge.rs` 放协议与命令处理，`src/main.rs` 只启动主循环。它只依赖 `fm27-read` 的公开 API 和 `serde` / `serde_json`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -21,7 +21,7 @@ fm27-read
 在仓库根目录构建：
 
 ```text
-cargo build -p fm27-read --bin fm27-bridge
+cargo build -p fm27-bridge
 ```
 
 产物是 `target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时不连接，收到 `connect` 才建立会话。
@@ -171,7 +171,7 @@ Windows 下用 `pythonw.exe` 启动界面时，`subprocess.Popen` 要加 `creati
 协议解析和未连接时的行为有单元测试：
 
 ```text
-cargo test -p fm27-read bridge
+cargo test -p fm27-bridge
 ```
 
 真正的读取和写入需要游戏正在运行，由使用方自己验证。
@@ -179,9 +179,9 @@ cargo test -p fm27-read bridge
 ## 代码结构
 
 ```text
-src/bridge.rs            请求解析、命令分发、JSON 响应
-src/bridge/tests.rs      不需要游戏的协议测试
-src/bin/fm27-bridge.rs   只调用 run_bridge()
+crates/fm27-bridge/src/bridge.rs        请求解析、命令分发、JSON 响应
+crates/fm27-bridge/src/bridge/tests.rs  不需要游戏的协议测试
+crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
 ```
 
-`run_bridge` 是库里唯一的桥入口；会话保存在桥进程内，`Session` 不会跨进程传递。
+`run_bridge` 是桥 crate 内的入口；会话保存在桥进程内，`Session` 不会跨进程传递。

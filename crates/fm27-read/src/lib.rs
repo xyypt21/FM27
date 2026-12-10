@@ -1,12 +1,11 @@
 //! 工具共用的 FM27 定向读取与少量写入。
 //!
-//! 实现放在这里的 `src/`；`tools/` 下只保留参数与输出，业务读取都在这个库里。
+//! 实现放在 `crates/fm27-read/src/`；`tools/` 下只保留参数与输出，业务读取都在这个库里。
 //! 只使用上游维护的 layout 与 profile，从游戏自己的指针开始读取，不扫描俱乐部总表、
 //! 球员总表或插件内存。
 
 #![cfg(windows)]
 
-mod bridge;
 mod human;
 mod players;
 mod squad;
@@ -18,7 +17,6 @@ use fmlibre_mem::Process;
 
 pub use fmlibre_core::Session;
 
-pub use bridge::run_bridge;
 pub use human::{Club, managed_clubs};
 pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;

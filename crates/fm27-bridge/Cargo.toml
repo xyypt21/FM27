@@ -1,0 +1,13 @@
+[package]
+name = "fm27-bridge"
+description = "Line-based JSON bridge for driving fm27-read from Python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fm27-read = { path = "../fm27-read" }
+serde.workspace = true
+serde_json.workspace = true

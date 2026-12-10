@@ -2,6 +2,8 @@
 
 #![cfg(windows)]
 
+mod bridge;
+
 fn main() {
-    fm27_read::run_bridge();
+    bridge::run_bridge();
 }

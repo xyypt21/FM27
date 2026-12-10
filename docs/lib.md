@@ -1,6 +1,6 @@
 # `lib.rs`
 
-根 crate `fm27-read` 的入口。它把游戏连接、对外类型和 JSON 桥收在一起；`tools/` 和 `src/bin/` 下的二进制只依赖这个库。
+`crates/fm27-read` 的库入口。它提供游戏连接、对外类型和 CA 写入；`tools/` 与 `crates/fm27-bridge` 只依赖这个库。
 
 ## 文档索引
 
@@ -18,7 +18,6 @@
 ## 模块
 
 ```rust
-mod bridge;
 mod human;
 mod players;
 mod squad;
@@ -28,7 +27,6 @@ mod upstream;
 
 | 模块 | 内容 |
 | --- | --- |
-| `bridge` | 逐行 JSON 协议，供 Python 等外部程序调用 |
 | `human` | 训练经理 → 人类经理控制的所有俱乐部，含关联俱乐部 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
 | `squad` | 受控球队 → 球员名单 |
@@ -64,7 +62,6 @@ write_player_ability ──► 校验 UID、旧 CA、PA 后写回
 ```rust
 pub use fmlibre_core::Session;
 
-pub use bridge::run_bridge;
 pub use human::{Club, managed_clubs};
 pub use players::{Player, write_player_ability};
 pub use squad::human_team_players;
@@ -78,7 +75,7 @@ pub fn game_status(session: &Session) -> GameStatus
 
 `Session` 是上游的会话类型。CLI 不需要直接写它的名字；桥要把会话保存在自己的进程里，所以要能引用这个类型，又不必直接依赖 `fmlibre-core`。
 
-`run_bridge` 是库里唯一的无参数入口，只负责跑标准输入输出循环。具体协议、`Command` 和 JSON 响应在 [bridge.md](bridge.md)。因为桥和读取逻辑在同一个 crate，`src/bridge.rs` 可以直接用 `pub(crate)` 的写回函数，不需要为了桥把内部实现全部公开。代价是库的依赖里多了 `serde` 和 `serde_json`，所有使用 `fm27-read` 的二进制都会编译它们。
+JSON 桥是独立 crate `crates/fm27-bridge`，只通过这里的公开 API 读取名单、状态和写回 CA。库不再依赖 `serde` / `serde_json`，也不需要为了桥额外公开内部函数。具体协议见 [bridge.md](bridge.md)。
 
 ## `#![cfg(windows)]`
 
@@ -206,9 +203,9 @@ pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
 只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
 
 ```text
-src/players.rs            → src/players/tests.rs
-src/bridge.rs             → src/bridge/tests.rs
-python/tests/             不需要游戏的 Python 测试
+crates/fm27-read/src/players.rs   → crates/fm27-read/src/players/tests.rs
+crates/fm27-bridge/src/bridge.rs  → crates/fm27-bridge/src/bridge/tests.rs
+python/tests/                     不需要游戏的 Python 测试
 ```
 
 ```rust

@@ -8,4 +8,4 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
-fm27-read = { path = "../.." }
+fm27-read = { path = "../../crates/fm27-read" }
