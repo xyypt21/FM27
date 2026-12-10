@@ -52,8 +52,7 @@ def call(self, cmd: str, **fields: object) -> object
 可能抛出的错误：
 
 - `the bridge is closed`：已经调用过 `close()`；
-- `the bridge process has exited`：桥进程自己退出了；
-- `could not talk to the bridge: ...`：管道读写失败；
+- `the bridge is not available: ...`：桥进程已退出，或管道读写失败；
 - `the bridge closed the connection`：读到了空行；
 - `invalid bridge response: ...`：返回的不是合法 JSON；
 - `unexpected bridge response: ...`：不是带 `ok` 的对象；

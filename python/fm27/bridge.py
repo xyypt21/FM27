@@ -68,17 +68,15 @@ class Bridge:
                 raise BridgeError("the bridge is closed")
             process = self._process
             if process.poll() is not None:
-                raise BridgeError("the bridge process has exited")
+                raise BridgeError("the bridge is not available: the process has exited")
 
             request = json.dumps({"cmd": cmd, **fields}, ensure_ascii=False)
             try:
-                assert process.stdin is not None
-                assert process.stdout is not None
                 process.stdin.write(request + "\n")
                 process.stdin.flush()
                 line = process.stdout.readline()
             except OSError as error:
-                raise BridgeError(f"could not talk to the bridge: {error}") from error
+                raise BridgeError(f"the bridge is not available: {error}") from error
 
             if not line:
                 raise BridgeError("the bridge closed the connection")
