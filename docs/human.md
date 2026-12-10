@@ -73,7 +73,7 @@ duplicate(&uids)?;
 
 ```text
 club::keeper_club   主控俱乐部
-teams               球队列表、关联球队、球队 UID
+teams               球队列表、关联球队
 players             每个球员的字段
 ```
 

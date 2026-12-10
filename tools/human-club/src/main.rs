@@ -8,7 +8,11 @@
 
 use std::process::ExitCode;
 
-use fm27_read::{connect, managed_teams};
+use fm27_read::{Session, connect, managed_teams};
+
+/// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
+/// 都从同一个字段读自己的 UID。`+0x10` 是同一值的副本，`+0x08` 是另一个内部 ID。
+const TEAM_UID: u64 = 0x0C;
 
 fn main() -> ExitCode {
     match run() {
@@ -29,6 +33,14 @@ fn run() -> Result<Vec<u32>, String> {
     let session = connect()?;
     managed_teams(&session)?
         .iter()
-        .map(|team| team.uid(&session))
+        .map(|team| team_uid(&session, team.address))
         .collect()
+}
+
+fn team_uid(session: &Session, address: u64) -> Result<u32, String> {
+    let at = address + TEAM_UID;
+    session
+        .process
+        .read_u32(at)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))
 }

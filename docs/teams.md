@@ -1,12 +1,11 @@
 # `teams.rs`
 
-球队相关读取：球队类型、俱乐部的球队列表、关联球队，以及球队自己的 UID。人类经理最终控制哪些球队由 [human.md](human.md) 的 `managed_teams` 决定；这里提供它需要的底层函数，不决定控制范围。
+球队相关读取：球队类型、俱乐部的球队列表和关联球队。人类经理最终控制哪些球队由 [human.md](human.md) 的 `managed_teams` 决定；这里提供它需要的底层函数，不决定控制范围。
 
 俱乐部和球队是两种对象：俱乐部对应 `db::CLUB`，由 [club.md](club.md) 读取；球队是本文件的 `Team`，对应 `db::TEAM`。俱乐部地址只作为函数参数使用。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
-| `Team::uid` | `u32` | 按需读球队 UID |
 | `team_addresses` | `Vec<u64>` | 一个俱乐部某个球队列表里的球队地址，内部使用 |
 | `linked_teams` | `Vec<u64>` | 俱乐部关联球队列表里的球队地址，内部使用 |
 
@@ -18,17 +17,9 @@ pub struct Team {
 }
 ```
 
-`address` 是球队对象地址，只在当前进程内有效。和 [club.md](club.md) 的 `Club` 一样，`Team` 只保存地址，不预先读取 UID；需要 UID 时调用 `Team::uid`。
+`address` 是球队对象地址，只在当前进程内有效。和 [club.md](club.md) 的 `Club` 一样，`Team` 只保存地址，不预先读取 UID。
 
-球队属于哪个俱乐部由 [human.md](human.md) 在读取时确定，不存进 `Team`。球队 UID 当前 build 位于球队对象 `+0x0C`；每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
-
-## `Team::uid`
-
-```rust
-pub fn uid(&self, session: &Session) -> Result<u32, String>
-```
-
-从 `self.address + TEAM_UID` 读出 2 字节 UID。读取失败时把地址和上游错误一起返回，不跳过这支球队。`managed_teams` 不调用它，只有 `fm27-human-club` 需要输出 UID 时才读。
+球队属于哪个俱乐部由 [human.md](human.md) 在读取时确定，不存进 `Team`。球队 UID 只有 `fm27-human-club` 需要，读取逻辑放在该工具里；当前 build 位于球队对象 `+0x0C`，每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
 ## `team_addresses`
 

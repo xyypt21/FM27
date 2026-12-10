@@ -45,7 +45,7 @@ managed_teams (human)
    └─ linked_teams ──► 关联球队
    │
    ▼
-Team { address } ──► Team::uid（按需）
+Team { address }
    │
    ▼
 human_team_players ──► PointerList + read_player
@@ -54,7 +54,7 @@ human_team_players ──► PointerList + read_player
 write_player_ability ──► 校验 UID、旧 CA、PA 后写回
 ```
 
-`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表、关联球队和球队 UID 的底层读取。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
+`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
 
 对外只导出结果和写回操作，不导出内部结构：
 

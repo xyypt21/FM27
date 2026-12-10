@@ -6,31 +6,19 @@
 use fmlibre_core::Session;
 use fmlibre_core::rtti::{class_of, mangled};
 
-use crate::read_u32;
 use crate::upstream::PointerList;
 
 /// 球队对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const TEAM_CLASS: &str = "db::TEAM";
 
-/// 球队 UID。上游 `TeamLayout` 没有放置它，这是当前 build 实机确认的偏移；每支球队
-/// 都从同一个字段读自己的 UID，不依赖也不保证等于所属俱乐部的 UID。
-const TEAM_UID: u64 = 0x0C;
-
 /// 一支球队，对应 `db::TEAM`。
 ///
-/// 和 `club::Club` 一样只保存对象地址；UID 在需要时用 [`Team::uid`] 读取。
+/// 和 `club::Club` 一样只保存对象地址；UID 由需要它的工具按当前 build 的偏移自行读取。
 /// 球队属于哪个俱乐部由调用方在读取时确定，不存进 `Team`。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Team {
     /// 球队对象地址；只在本次进程内有效。
     pub address: u64,
-}
-
-impl Team {
-    /// 读这支球队的 UID。
-    pub fn uid(&self, session: &Session) -> Result<u32, String> {
-        read_u32(&session.process, self.address + TEAM_UID)
-    }
 }
 
 /// 读俱乐部对象里的关联球队列表。
