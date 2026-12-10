@@ -42,12 +42,12 @@ def refresh(self) -> tuple[Player, ...]
 
 依次执行：
 
-1. `_ensure_bridge` 确保已连接；
+1. `_ensure_bridge` 确保桥进程已启动；
 2. 读 `status`，通过 `on_status` 更新状态栏；
 3. 读 `players`，通过 `on_counts` 更新球员总人数；
 4. 用当前参数生成预览，通过 `on_preview(changes, select=True)` 填表并切页。
 
-`_ensure_bridge` 只在没有桥时启动进程，默认以 `writable=False` 连接；连接失败会先关闭刚启动的桥再抛出异常。
+`_ensure_bridge` 只在没有桥时启动进程。桥自己会以只读方式连接游戏；连接失败时桥进程退出，下一次读取会报错，界面随后重新启动它。
 
 ### `write_pending`
 
@@ -59,10 +59,9 @@ def write_pending(self) -> WriteResult
 
 1. 没有待写计划或没有预览时抛 `preview first; there is nothing to write`；
 2. 重新读 `status`，用 `same_state` 和预览时的状态比较，不一致就丢弃计划并要求重新预览；
-3. 如果会话还是只读，重新 `connect(writable=True)`，再比较一次状态；
-4. 调 `bridge.write_ca(changes)`；
-5. 有 `failed` 时清空待写计划，把前三条原因拼进错误信息抛出；
-6. 全部成功时清空待写计划和预览表，日志记录写入人数，再安静地重读球员。
+3. 调 `bridge.write_ca(changes)`，桥会在写入前自动把只读会话替换成读写会话；
+4. 有 `failed` 时清空待写计划，把前三条原因拼进错误信息抛出；
+5. 全部成功时清空待写计划和预览表，日志记录写入人数，再安静地重读球员。
 
 同一批里成功的条目不会回滚，失败的条目也不会自动重试，避免同一月份重复加 CA。
 

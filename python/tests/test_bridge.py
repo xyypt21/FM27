@@ -56,17 +56,6 @@ class BridgeTests(unittest.TestCase):
             {"cmd": "status"},
         )
 
-    def test_sends_fields(self) -> None:
-        fake = FakeProcess('{"ok":true,"data":{"connected":true}}')
-        client = Bridge(fake)
-
-        client.connect(writable=False)
-
-        self.assertEqual(
-            json.loads(fake.stdin.getvalue()),
-            {"cmd": "connect", "writable": False},
-        )
-
     def test_returns_data(self) -> None:
         client = bridge('{"ok":true,"data":{"connected":false}}')
 
@@ -95,18 +84,6 @@ class BridgeTests(unittest.TestCase):
 
         with self.assertRaises(BridgeError):
             client.call("status")
-
-    def test_connect_defaults_to_read_only(self) -> None:
-        client = bridge(
-            '{"ok":true,"data":{"connected":true,"game_date":"2026-07-13","loads":3,"writable":false}}'
-        )
-
-        status = client.connect()
-
-        self.assertTrue(status.connected)
-        self.assertEqual(status.game_date, "2026-07-13")
-        self.assertEqual(status.loads, 3)
-        self.assertFalse(status.writable)
 
     def test_parses_players(self) -> None:
         client = bridge(

@@ -89,13 +89,6 @@ class Bridge:
                 raise BridgeError(str(answer.get("error", "unknown bridge error")))
             raise BridgeError(f"the bridge sent an unexpected response: {answer!r}")
 
-    def connect(self, writable: bool = False) -> Status:
-        """建立会话；预览阶段固定用只读。"""
-        raw = self.call("connect", writable=writable)
-        if not isinstance(raw, dict):
-            raise BridgeError(f"unexpected connect response: {raw!r}")
-        return Status.from_raw(raw)
-
     def status(self) -> Status:
         raw = self.call("status")
         if not isinstance(raw, dict):

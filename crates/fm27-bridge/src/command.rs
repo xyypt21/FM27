@@ -7,15 +7,9 @@ use fm27_read::Player;
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub(crate) enum Command {
-    Connect {
-        #[serde(default = "writable_by_default")]
-        writable: bool,
-    },
     Status,
     Players,
-    WriteCa {
-        changes: Vec<CaChange>,
-    },
+    WriteCa { changes: Vec<CaChange> },
 }
 
 /// 一次 CA 写入：完整的球员读取结果和要写的新 CA。
@@ -23,8 +17,4 @@ pub(crate) enum Command {
 pub(crate) struct CaChange {
     pub(crate) player: Player,
     pub(crate) new_ca: u16,
-}
-
-fn writable_by_default() -> bool {
-    false
 }

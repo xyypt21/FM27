@@ -3,15 +3,13 @@
 //! 每个请求是一个 JSON 对象，用 `cmd` 选择操作：
 //!
 //! ```text
-//! {"cmd":"connect"}
-//! {"cmd":"connect","writable":false}
 //! {"cmd":"status"}
 //! {"cmd":"players"}
 //! {"cmd":"write_ca","changes":[{"player":{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120},"new_ca":102}]}
 //! ```
 //!
 //! 每个响应是 `{"ok":true,"data":...}` 或 `{"ok":false,"error":"..."}`。
-//! 关闭标准输入时退出。
+//! 启动时自动建立只读会话；`write_ca` 需要写入时会替换成读写会话。关闭标准输入时退出。
 //!
 //! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，
 //! 调用方重新发送 `connect` 即可。只做定向读取和 CA 写入，不扫描总表。
@@ -30,7 +28,13 @@ pub(crate) fn run_bridge() {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = BufWriter::new(stdout.lock());
-    let mut session: Option<Session> = None;
+    let mut session = match connect() {
+        Ok(session) => Some(session),
+        Err(error) => {
+            eprintln!("{error}");
+            return;
+        }
+    };
 
     for line in stdin.lock().lines() {
         let Ok(line) = line else {
@@ -56,21 +60,6 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> Value {
         Err(error) => return failure(format!("invalid request: {error}")),
     };
     match command {
-        Command::Connect { writable } => {
-            let connected = if writable {
-                connect_writable()
-            } else {
-                connect()
-            };
-            match connected {
-                Ok(connected) => {
-                    let data = status(Some(&connected));
-                    *session = Some(connected);
-                    success(data)
-                }
-                Err(error) => failure(error),
-            }
-        }
         Command::Status => success(status(session.as_ref())),
         Command::Players => match session.as_ref() {
             None => not_connected(),
@@ -79,14 +68,28 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> Value {
                 Err(error) => failure(error),
             },
         },
-        Command::WriteCa { changes } => match session.as_ref() {
-            None => not_connected(),
-            Some(session) => match write_ca(session, changes) {
+        Command::WriteCa { changes } => {
+            let session = match writable_session(session) {
+                Ok(session) => session,
+                Err(error) => return failure(error),
+            };
+            match write_ca(session, changes) {
                 Ok(data) => success(data),
                 Err(error) => failure(error),
-            },
-        },
+            }
+        }
     }
+}
+
+/// 写入前确保会话可写；只读会话会被替换成新的读写会话。
+fn writable_session(session: &mut Option<Session>) -> Result<&Session, String> {
+    let writable = session
+        .as_ref()
+        .is_some_and(|session| session.process.can_write());
+    if !writable {
+        *session = Some(connect_writable()?);
+    }
+    Ok(session.as_ref().expect("the session was just connected"))
 }
 
 fn success(data: Value) -> Value {

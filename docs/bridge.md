@@ -24,14 +24,13 @@ fm27-read
 cargo build -p fm27-bridge
 ```
 
-产物是 `target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时不连接，收到 `connect` 才建立会话。
+产物是 `target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥进程启动时自动以只读方式建立会话，连接失败会直接退出，由调用方重新启动。
 
 ## 请求与响应
 
 每个请求用 `cmd` 选择操作：
 
 ```json
-{"cmd":"connect","writable":true}
 {"cmd":"status"}
 {"cmd":"players"}
 {"cmd":"write_ca","changes":[{"player":{"uid":33082938,"name":"Adam Markhiev","address":123456,"kind":0,"age":245,"current_ability":132,"potential_ability":142},"new_ca":134}]}
@@ -48,18 +47,9 @@ cargo build -p fm27-bridge
 
 ## 命令
 
-### `connect`
-
-```json
-{"cmd":"connect"}
-{"cmd":"connect","writable":true}
-```
-
-省略 `writable` 时为 `false`，桥以只读方式打开。预览、查看和月份监视都用这个默认值；只有准备写回 CA 时才传 `writable:true`，桥会替换成可写会话。成功后返回和 `status` 相同的数据。
-
 ### `status`
 
-返回当前连接状态，不需要先 `connect`：
+返回当前连接状态：
 
 ```json
 {"connected":false}
@@ -170,7 +160,6 @@ class Bridge:
 ```python
 bridge = Bridge("target/debug/fm27-bridge.exe")
 print(bridge.call("status"))
-bridge.call("connect", writable=True)
 players = bridge.call("players")["players"]
 bridge.call("write_ca", changes=[
     {
@@ -193,9 +182,9 @@ Windows 下用 `pythonw.exe` 启动界面时，`subprocess.Popen` 要加 `creati
 
 ## 生命周期与安全
 
-会话只存在于桥进程里。游戏退出、读档切换或进程重启后，读取会返回错误；调用方重新发一次 `connect` 即可。`status` 不会自动重连。
+会话只存在于桥进程里。游戏退出、读档切换或进程重启后，读取会返回错误；调用方关闭并重新启动桥进程即可。`status` 不会自动重连。
 
-`write_ca` 的 UID、旧 CA 和 PA 校验能避免把计划写到错误的人身上，但不能防止两个桥同时写同一名球员。需要长期运行时，应由界面保证只启动一个桥进程。
+`write_ca` 每次写入前会检查新 CA 是否高于 PA，写完再回读。但它不能防止两个桥同时写同一名球员。需要长期运行时，应由界面保证只启动一个桥进程。
 
 桥只做定向读取和 CA 写入，不扫描俱乐部总表、球员总表或插件内存。`address` 不能脱离本桥使用，它只是当前进程里的对象地址。
 

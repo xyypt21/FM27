@@ -48,14 +48,8 @@ class Listener:
 class FakeBridge:
     def __init__(self) -> None:
         self.status_value = Status(True, "2026-07-13", 1, False)
-        self.connects: list[bool] = []
         self.closed = False
         self.written: tuple[Change, ...] = ()
-
-    def connect(self, writable: bool = False) -> Status:
-        self.connects.append(writable)
-        self.status_value = Status(True, self.status_value.game_date, 1, writable)
-        return self.status_value
 
     def status(self) -> Status:
         return self.status_value
@@ -65,6 +59,7 @@ class FakeBridge:
 
     def write_ca(self, changes) -> WriteResult:
         self.written = tuple(changes)
+        self.status_value = Status(True, self.status_value.game_date, 1, True)
         return WriteResult(
             written=tuple(
                 Written(uid=change.uid, new_ca=change.new_ca) for change in changes
@@ -102,19 +97,18 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, listener = controller_with(bridge)
 
-        self.assertEqual(bridge.connects, [False])
         self.assertEqual(listener.counts[-1], (1, 1))
         self.assertEqual(listener.selects[-1], True)
         self.assertEqual(listener.previews[-1][0].new_ca, 101)
         self.assertEqual(controller.settings()[0], 1)
 
-    def test_write_pending_opens_a_writable_session(self) -> None:
+    def test_write_pending_lets_the_bridge_open_writable(self) -> None:
         bridge = FakeBridge()
         controller, listener = controller_with(bridge)
 
         controller.write_pending()
 
-        self.assertEqual(bridge.connects, [False, True])
+        self.assertTrue(bridge.status_value.writable)
         self.assertEqual([change.new_ca for change in bridge.written], [101])
         self.assertEqual(listener.counts[-1], (1, 0))
 
@@ -127,7 +121,6 @@ class ControllerTests(unittest.TestCase):
         with patch("fm27.controller.Bridge.start", return_value=bridge):
             controller.tick()
 
-        self.assertEqual(bridge.connects, [False, True])
         self.assertEqual([change.new_ca for change in bridge.written], [101])
 
     def test_apply_settings_stores_the_values(self) -> None:

@@ -16,7 +16,7 @@ def format_age(tenths: int) -> str
 
 ## `Status`
 
-桥的当前状态，对应 `status` 和 `connect` 的返回值：
+桥的当前状态，对应 `status` 的返回值：
 
 ```python
 @dataclass(frozen=True)

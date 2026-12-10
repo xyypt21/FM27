@@ -56,17 +56,9 @@ def call(self, cmd: str, **fields: object) -> object
 - `the bridge sent an unexpected response: ...`：不是合法 JSON，或不是 `ok` 为布尔值的对象；
 - 桥返回的 `error` 文本：`ok:false` 时命令本身失败。
 
-`status` 在未连接时返回的是 `ok:true` 加 `data.connected:false`，所以 `call` 不会抛错；`players` 和 `write_ca` 在未连接时才返回 `ok:false`。
+`status` 是查询，只报告桥里有没有会话；未连接时返回 `ok:true` 加 `data.connected:false`，不会抛错。正常启动后桥会一直持有会话，`connected` 通常为真。
 
 ## 命令方法
-
-### `connect`
-
-```python
-def connect(self, writable: bool = False) -> Status
-```
-
-发送 `connect`，默认建立只读会话。只有准备写 CA 时才传 `writable=True`，桥会把当前会话替换成可写会话。成功后返回 `Status`。
 
 ### `status`
 
@@ -74,7 +66,7 @@ def connect(self, writable: bool = False) -> Status
 def status(self) -> Status
 ```
 
-查询桥里的会话状态，不需要先 `connect`。未连接时返回 `connected=False`。
+查询桥里的会话状态。桥进程启动时会自动以只读方式连接游戏，所以界面不需要再发连接命令。
 
 这是查询，不是探活：桥只回答“我有没有会话”，不会检查游戏进程是否还在。游戏在连接后退出时，桥仍可能回答 `connected=True`，只是日期和存档数变成 `None`。
 
@@ -84,7 +76,7 @@ def status(self) -> Status
 def players(self) -> tuple[Player, ...]
 ```
 
-读取人类经理控制的所有球队的球员，转成 `Player` 元组。未连接或读取失败时抛 `BridgeError`。
+读取人类经理控制的所有球队的球员，转成 `Player` 元组。读取失败时抛 `BridgeError`。
 
 ### `write_ca`
 
@@ -109,7 +101,7 @@ def write_ca(self, changes: Iterable[Change]) -> WriteResult
 }
 ```
 
-整条命令成功时返回 `WriteResult`，单条失败放在 `failed` 里，不会抛异常；只有协议层失败才抛 `BridgeError`。
+整条命令成功时返回 `WriteResult`，单条失败放在 `failed` 里，不会抛异常；只有协议层失败才抛 `BridgeError`。桥在写入前会自动把只读会话替换成读写会话，Python 不需要单独发连接命令。
 
 ### `close`
 
@@ -124,8 +116,8 @@ def close(self) -> None
 ```python
 from fm27.bridge import Bridge
 
-bridge = Bridge.start("target/debug/fm27-bridge.exe")
-status = bridge.connect(writable=False)
+bridge = Bridge.start()
+status = bridge.status()
 players = bridge.players()
 bridge.close()
 ```

@@ -97,15 +97,6 @@ class Controller:
             self._clear_pending()
             raise RuntimeError("the game state changed since the preview; preview again")
 
-        if not status.writable:
-            status = bridge.connect(writable=True)
-            self._listener.on_status(status)
-            if not same_state(status, expected):
-                self._clear_pending()
-                raise RuntimeError(
-                    "the game state changed while opening for writing; preview again"
-                )
-
         result = bridge.write_ca(changes)
         if result.written:
             self._listener.on_log(f"wrote CA for {len(result.written)} players")
@@ -202,15 +193,9 @@ class Controller:
         if self._bridge is not None:
             return self._bridge
         bridge = Bridge.start()
-        try:
-            status = bridge.connect(writable=False)
-        except Exception:
-            bridge.close()
-            raise
         self._bridge = bridge
         self._players_loaded = False
-        self._listener.on_status(status)
-        self._listener.on_log("connected in read-only mode")
+        self._listener.on_log("started the bridge; connecting read-only")
         return bridge
 
     def _refresh_status(self) -> Status:
