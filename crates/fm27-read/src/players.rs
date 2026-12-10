@@ -164,37 +164,50 @@ pub fn write_player_ability(
         return Err("the game was opened read-only".to_owned());
     }
     check_ability(new_ca)?;
-    let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player_kind(session, object)?.shift() else {
-        return Err(format!(
-            "player object {object:#x}: virtual players have no ability fields"
-        ));
-    };
-    let uid = read_u32(process, object + p.at(p.uid, shift))?;
-    if uid != expected_uid {
-        return Err(format!(
-            "player object {object:#x}: expected UID {expected_uid}, found {uid}"
-        ));
-    }
-    let at = object + p.at(p.current_ability, shift);
-    let ca = read_u16(process, at)?;
-    if ca != expected_ca {
-        return Err(format!(
-            "player {expected_uid}: expected CA {expected_ca}, found {ca}"
-        ));
-    }
-    let potential = read_u16(process, object + p.at(p.potential_ability, shift))?;
-    if new_ca > potential {
-        return Err(format!(
-            "player {expected_uid}: new CA {new_ca} is higher than PA {potential}"
-        ));
-    }
-    write_u16(process, at, new_ca)?;
-    let after = read_u16(process, at)?;
+    let at = prepare_ca_write(session, object, expected_uid, expected_ca, new_ca)?;
+    write_u16(&session.process, at, new_ca)?;
+    let after = read_u16(&session.process, at)?;
     if after != new_ca {
         return Err(format!(
             "player {expected_uid}: wrote CA {new_ca}, read back {after}"
         ));
     }
     Ok(())
+}
+
+/// 确认对象、UID、旧 CA 和 PA 都符合计划，返回 CA 的地址；不写入内存。
+fn prepare_ca_write(
+    session: &Session,
+    object: u64,
+    expected_uid: u32,
+    expected_ca: u16,
+    new_ca: u16,
+) -> Result<u64, String> {
+    let (process, p) = (&session.process, &session.layout.player);
+    let Some(shift) = player_kind(session, object)?.shift() else {
+        return Err(format!(
+            "player object {object:#x}: virtual players have no ability fields"
+        ));
+    };
+    let at = |offset| object + p.at(offset, shift);
+    let uid = read_u32(process, at(p.uid))?;
+    if uid != expected_uid {
+        return Err(format!(
+            "player object {object:#x}: expected UID {expected_uid}, found {uid}"
+        ));
+    }
+    let ca_at = at(p.current_ability);
+    let ca = read_u16(process, ca_at)?;
+    if ca != expected_ca {
+        return Err(format!(
+            "player {expected_uid}: expected CA {expected_ca}, found {ca}"
+        ));
+    }
+    let potential = read_u16(process, at(p.potential_ability))?;
+    if new_ca > potential {
+        return Err(format!(
+            "player {expected_uid}: new CA {new_ca} is higher than PA {potential}"
+        ));
+    }
+    Ok(ca_at)
 }

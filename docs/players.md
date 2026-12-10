@@ -177,6 +177,8 @@ pub fn write_player_ability(
 
 任一步失败都返回 `Err`，不写入或不做第二次尝试。UID 和 CA 的校验是分开的：UID 对上但 CA 变了，说明计划已经过期，重新读名单即可；UID 对不上，说明地址被复用，必须丢弃整份计划。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。
 
+校验集中在私有函数 `prepare_ca_write`：它确认对象、UID、旧 CA 和 PA，返回 CA 地址，不写内存。`write_player_ability` 只保留写权限、`new_ca` 范围、写入和回读确认，读起来就是“检查 → 写 → 验证”三步。
+
 CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
 
 ## 必要性
