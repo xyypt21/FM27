@@ -51,11 +51,11 @@ managed_teams(session)
 ### 不重复
 
 ```rust
-let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+let uids: Vec<u32> = roster.iter().map(|player| player.uid).collect();
 duplicate(&uids)?;
 ```
 
-同一名球员只应出现在一份名单里。读完所有球队后，把 UID 收集成 `Vec<u64>` 调用 `lib::duplicate`，第二次出现就报错，不静默去重。同一对象重复出现时 UID 也相同，所以不需要再单独检查对象地址。
+同一名球员只应出现在一份名单里。读完所有球队后，把 UID 收集成 `Vec<u32>` 调用 `lib::duplicate`，第二次出现就报错，不静默去重。同一对象重复出现时 UID 也相同，所以不需要再单独检查对象地址。
 
 灰人在 `read_player` 里返回 `None`，不会进入 `roster`，也不参与 UID 检查。
 
@@ -65,7 +65,7 @@ duplicate(&uids)?;
 
 ### 空结果
 
-所有球队都没有读到真实球员时，`roster` 为空；`duplicate` 对空 UID 列表返回 `the address list is empty`。这里不再区分是球队没有对象，还是对象全是灰人。
+所有球队都没有读到真实球员时，`roster` 为空；`duplicate` 对空列表返回 `the list is empty`。这里不再区分是球队没有对象，还是对象全是灰人。
 
 ## 必要性
 

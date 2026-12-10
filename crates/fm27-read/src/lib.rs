@@ -122,17 +122,38 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
     Ok(age)
 }
 
-/// 检查地址列表：空列表和重复地址都报错。
-///
-/// 调用方先把条目收集完、把地址收集成 `Vec<u64>`，最后调用一次。
-pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String> {
-    if addresses.is_empty() {
-        return Err("the address list is empty".to_owned());
+/// 可以参与重复检测的值：能比较，并能生成报错时的文本。
+pub(crate) trait DuplicateKey: PartialEq {
+    fn describe(&self) -> String;
+}
+
+impl DuplicateKey for u64 {
+    fn describe(&self) -> String {
+        format!("{self:#x}")
     }
-    for (index, address) in addresses.iter().enumerate() {
-        if addresses[..index].contains(address) {
-            return Err(format!("{address:#x} appears more than once"));
+}
+
+impl DuplicateKey for u32 {
+    fn describe(&self) -> String {
+        self.to_string()
+    }
+}
+
+/// 检查列表：空列表和重复值都报错。
+///
+/// 不要求值是内存地址；俱乐部地址、球队地址、球员 UID 等都可以。调用方先把条目收集完，
+/// 最后调用一次。
+pub(crate) fn duplicate<T: DuplicateKey>(values: &[T]) -> Result<(), String> {
+    if values.is_empty() {
+        return Err("the list is empty".to_owned());
+    }
+    for (index, value) in values.iter().enumerate() {
+        if values[..index].contains(value) {
+            return Err(format!("{} appears more than once", value.describe()));
         }
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

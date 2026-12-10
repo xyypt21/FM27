@@ -188,19 +188,20 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String>
 
 ## 重复检测
 
-俱乐部和球队都带对象地址，重复检测放在这里，由两个模块共用：
+俱乐部、球队和球员 UID 都需要检查重复，重复检测放在这里，由多个模块共用：
 
 ```rust
-pub(crate) fn duplicate(addresses: &[u64]) -> Result<(), String>
+pub(crate) fn duplicate<T: DuplicateKey>(values: &[T]) -> Result<(), String>
 ```
 
-只接收地址列表：空列表返回 `the address list is empty`，出现第二次的地址返回 `0x... appears more than once`。调用方先把条目 `push` 完，再把地址收集成 `Vec<u64>`，最后调用一次；`human::managed_teams` 和 `human::human_team_players` 里收集都走它，不静默去重。
+不要求值是内存地址：空列表返回 `the list is empty`，出现第二次的值返回 `<值> appears more than once`。`u64` 按十六进制输出（地址），`u32` 按十进制输出（球员 UID）。调用方先把条目收集完，最后调用一次；`human::managed_teams` 和 `human::human_team_players` 里收集都走它，不静默去重。
 
 ## 测试
 
 只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
 
 ```text
+crates/fm27-read/src/lib.rs       → crates/fm27-read/src/tests.rs
 crates/fm27-read/src/players.rs   → crates/fm27-read/src/players/tests.rs
 crates/fm27-bridge/src/bridge.rs  → crates/fm27-bridge/src/bridge/tests.rs
 python/tests/                     不需要游戏的 Python 测试
