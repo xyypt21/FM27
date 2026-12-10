@@ -27,5 +27,5 @@ pub(crate) struct CaChange {
 }
 
 fn writable_by_default() -> bool {
-    true
+    false
 }

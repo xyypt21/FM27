@@ -28,7 +28,7 @@ fn player() -> Player {
 fn parses_every_command() {
     assert_eq!(
         parse(json!({ "cmd": "connect" })),
-        Command::Connect { writable: true }
+        Command::Connect { writable: false }
     );
     assert_eq!(
         parse(json!({ "cmd": "connect", "writable": false })),

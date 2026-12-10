@@ -53,10 +53,10 @@ cargo build -p fm27-bridge
 
 ```json
 {"cmd":"connect"}
-{"cmd":"connect","writable":false}
+{"cmd":"connect","writable":true}
 ```
 
-省略 `writable` 时为 `true`。成功后会替换已有的会话，并返回和 `status` 相同的数据。只做预览和查看时传 `writable:false`，桥只能读。
+省略 `writable` 时为 `false`，桥以只读方式打开。预览、查看和月份监视都用这个默认值；只有准备写回 CA 时才传 `writable:true`，桥会替换成可写会话。成功后返回和 `status` 相同的数据。
 
 ### `status`
 
