@@ -49,12 +49,8 @@ def center_window(window: tk.Misc, parent: tk.Misc) -> None:
 
 
 def status_text(status: Status | None) -> str:
-    """状态栏文字；未连接时只显示 Disconnected。"""
-    if status is None or not status.connected:
+    """状态栏文字；没有状态时只显示 Disconnected。"""
+    if status is None:
         return "Disconnected"
     loads = "unknown" if status.loads is None else str(status.loads)
-    mode = "read-write" if status.writable else "read-only"
-    return (
-        f"Connected | {status.game_date or 'unknown date'} | "
-        f"loads {loads} | {mode}"
-    )
+    return f"Connected | {status.game_date or 'unknown date'} | loads {loads}"

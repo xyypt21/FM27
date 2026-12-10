@@ -46,7 +46,7 @@ def bridge(*responses: str) -> Bridge:
 
 class BridgeTests(unittest.TestCase):
     def test_sends_one_json_line_per_call(self) -> None:
-        fake = FakeProcess('{"ok":true,"data":{"connected":false}}')
+        fake = FakeProcess('{"ok":true,"data":{"game_date":null,"loads":null}}')
         client = Bridge(fake)
 
         client.call("status")
@@ -57,9 +57,14 @@ class BridgeTests(unittest.TestCase):
         )
 
     def test_returns_data(self) -> None:
-        client = bridge('{"ok":true,"data":{"connected":false}}')
+        client = bridge(
+            '{"ok":true,"data":{"game_date":"2026-07-13","loads":3}}'
+        )
 
-        self.assertEqual(client.status().connected, False)
+        status = client.status()
+
+        self.assertEqual(status.game_date, "2026-07-13")
+        self.assertEqual(status.loads, 3)
 
     def test_raises_on_error_response(self) -> None:
         client = bridge('{"ok":false,"error":"not connected"}')

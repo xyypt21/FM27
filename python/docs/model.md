@@ -21,18 +21,16 @@ def format_age(tenths: int) -> str
 ```python
 @dataclass(frozen=True)
 class Status:
-    connected: bool
     game_date: str | None
     loads: int | None
-    writable: bool
 ```
 
-- `connected`：桥里有没有会话；
 - `game_date`：`YYYY-MM-DD`，读不到时为 `None`；
-- `loads`：游戏启动以来读过的存档数，读不到时为 `None`；
-- `writable`：当前会话能不能写。
+- `loads`：游戏启动以来读过的存档数，读不到时为 `None`。
 
-`Status.from_raw` 用 `raw.get` 读取字段，缺失的日期和存档数会保持 `None`；`connected` 和 `writable` 会转成 `bool`。
+会话由桥自己持有，连接失败时桥进程直接退出，所以 `Status` 不再带 `connected` 和 `writable`。
+
+`Status.from_raw` 用 `raw.get` 读取字段，缺失的日期和存档数会保持 `None`。
 
 ## `Player`
 
@@ -71,7 +69,6 @@ class Observation:
 
 `Observation.from_status` 在这些情况下返回 `None`：
 
-- `status.connected` 为假；
 - `status.game_date` 为空；
 - 日期不是 `年-月-日` 三段整数。
 

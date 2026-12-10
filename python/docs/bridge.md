@@ -56,7 +56,7 @@ def call(self, cmd: str, **fields: object) -> object
 - `the bridge sent an unexpected response: ...`：不是合法 JSON，或不是 `ok` 为布尔值的对象；
 - 桥返回的 `error` 文本：`ok:false` 时命令本身失败。
 
-`status` 是查询，只报告桥里有没有会话；未连接时返回 `ok:true` 加 `data.connected:false`，不会抛错。正常启动后桥会一直持有会话，`connected` 通常为真。
+`status` 是查询：桥启动后会话一直存在，正常时返回 `ok:true`，`data` 里带 `game_date` 和 `loads`。桥进程退出或连接失败时会表现为 `the bridge is not available`。
 
 ## 命令方法
 
@@ -66,9 +66,9 @@ def call(self, cmd: str, **fields: object) -> object
 def status(self) -> Status
 ```
 
-查询桥里的会话状态。桥进程启动时会自动以只读方式连接游戏，所以界面不需要再发连接命令。
+查询当前游戏日期和存档数。桥进程启动时会自动以只读方式连接游戏，所以界面不需要再发连接命令。
 
-这是查询，不是探活：桥只回答“我有没有会话”，不会检查游戏进程是否还在。游戏在连接后退出时，桥仍可能回答 `connected=True`，只是日期和存档数变成 `None`。
+这不是探活：桥不会检查游戏进程是否还在。游戏在连接后退出时，桥仍可能返回旧的会话，日期和存档数变成 `None`。
 
 ### `players`
 

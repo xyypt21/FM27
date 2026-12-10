@@ -47,7 +47,7 @@ class Listener:
 
 class FakeBridge:
     def __init__(self) -> None:
-        self.status_value = Status(True, "2026-07-13", 1, False)
+        self.status_value = Status("2026-07-13", 1)
         self.closed = False
         self.written: tuple[Change, ...] = ()
 
@@ -59,7 +59,6 @@ class FakeBridge:
 
     def write_ca(self, changes) -> WriteResult:
         self.written = tuple(changes)
-        self.status_value = Status(True, self.status_value.game_date, 1, True)
         return WriteResult(
             written=tuple(
                 Written(uid=change.uid, new_ca=change.new_ca) for change in changes
@@ -80,16 +79,16 @@ def controller_with(bridge: FakeBridge) -> tuple[Controller, Listener]:
 
 
 class SameStateTests(unittest.TestCase):
-    def test_ignores_write_mode(self) -> None:
-        read_only = Status(True, "2026-07-13", 1, False)
-        read_write = Status(True, "2026-07-13", 1, True)
-
-        self.assertTrue(same_state(read_only, read_write))
+    def test_compares_date_and_loads(self) -> None:
+        self.assertTrue(
+            same_state(Status("2026-07-13", 1), Status("2026-07-13", 1))
+        )
+        self.assertFalse(
+            same_state(Status("2026-07-13", 1), Status("2026-07-13", 2))
+        )
 
     def test_requires_a_date(self) -> None:
-        self.assertFalse(
-            same_state(Status(True, None, 1, False), Status(True, None, 1, False))
-        )
+        self.assertFalse(same_state(Status(None, 1), Status(None, 1)))
 
 
 class ControllerTests(unittest.TestCase):
@@ -102,13 +101,12 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(listener.previews[-1][0].new_ca, 101)
         self.assertEqual(controller.settings()[0], 1)
 
-    def test_write_pending_lets_the_bridge_open_writable(self) -> None:
+    def test_write_pending_writes_the_preview(self) -> None:
         bridge = FakeBridge()
         controller, listener = controller_with(bridge)
 
         controller.write_pending()
 
-        self.assertTrue(bridge.status_value.writable)
         self.assertEqual([change.new_ca for change in bridge.written], [101])
         self.assertEqual(listener.counts[-1], (1, 0))
 
@@ -117,7 +115,7 @@ class ControllerTests(unittest.TestCase):
         controller, _ = controller_with(bridge)
         with patch("fm27.controller.Bridge.start", return_value=bridge):
             controller.tick()
-        bridge.status_value = Status(True, "2026-08-13", 1, False)
+        bridge.status_value = Status("2026-08-13", 1)
         with patch("fm27.controller.Bridge.start", return_value=bridge):
             controller.tick()
 

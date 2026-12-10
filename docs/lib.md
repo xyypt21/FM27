@@ -121,17 +121,16 @@ Session::connect(process, ArraySource::ProfileFirst)
 pub struct GameStatus {
     pub game_date: Option<String>,
     pub loads: Option<u64>,
-    pub writable: bool,
 }
 
 pub fn game_status(session: &Session) -> GameStatus
 ```
 
-把界面需要的三项状态一次读出：游戏日期格式化成 `YYYY-MM-DD`、游戏自己的存档计数、当前会话有没有写权限。
+把界面需要的两项状态一次读出：游戏日期格式化成 `YYYY-MM-DD`，以及游戏自己的存档计数。
 
 日期和存档计数读不到时返回 `None`，不报错。桥的 `status` 命令会一直轮询这个函数，读档或游戏未加载存档的瞬间不应该让整个进程退出。是否把 `None` 当成错误由调用方决定：Python 的月份监视会继续等待，桥把 `None` 原样交给 Python。
 
-`writable` 来自 `session.process.can_write()`。桥让调用方在 `connect` 时选择只读或读写；这里只报告实际拿到的权限。
+写权限不在这里报告：桥启动时建立只读会话，写入前自己替换成读写会话。
 
 ## CA 写入
 

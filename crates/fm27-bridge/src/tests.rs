@@ -74,8 +74,8 @@ fn reports_an_invalid_request() {
 }
 
 #[test]
-fn status_works_without_a_connection() {
-    assert_eq!(status(None), json!({ "connected": false }));
+fn status_without_a_connection_has_no_date() {
+    assert_eq!(status(None), json!({ "game_date": null, "loads": null }));
 }
 
 #[test]

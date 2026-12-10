@@ -36,17 +36,12 @@ class ObservationTests(unittest.TestCase):
         )
 
     def test_builds_from_status(self) -> None:
-        status = Status(True, "2026-07-13", 3, False)
+        status = Status("2026-07-13", 3)
         self.assertEqual(Observation.from_status(status), observation(2026, 7, 3))
 
     def test_ignores_a_missing_date(self) -> None:
-        self.assertIsNone(Observation.from_status(Status(True, None, 3, False)))
-        self.assertIsNone(
-            Observation.from_status(Status(False, "2026-07-13", 3, False))
-        )
-        self.assertIsNone(
-            Observation.from_status(Status(True, "not a date", 3, False))
-        )
+        self.assertIsNone(Observation.from_status(Status(None, 3)))
+        self.assertIsNone(Observation.from_status(Status("not a date", 3)))
 
 
 class CompareTests(unittest.TestCase):

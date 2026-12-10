@@ -120,4 +120,4 @@ python -m unittest discover -s python/tests -t python
 
 - `bridge not found`：先运行 `cargo build -p fm27-bridge`；
 - `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后界面会自动重连；
-- `the game is not connected`：等待自动重连，或按 `Refresh status` 立即重试。
+- `the bridge is not running`：等待自动重连，或按 `Refresh status` 立即重试。

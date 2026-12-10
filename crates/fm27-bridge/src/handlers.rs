@@ -6,17 +6,15 @@ use fm27_read::{Session, game_status, human_team_players, write_player_ability};
 
 use crate::command::CaChange;
 
-/// 连接状态；未连接也返回成功，方便调用方轮询。
+/// 会话状态；没有会话时日期和存档数都是 null。
 pub(crate) fn status(session: Option<&Session>) -> Value {
     match session {
-        None => json!({ "connected": false }),
+        None => json!({ "game_date": null, "loads": null }),
         Some(session) => {
             let status = game_status(session);
             json!({
-                "connected": true,
                 "game_date": status.game_date,
                 "loads": status.loads,
-                "writable": status.writable,
             })
         }
     }

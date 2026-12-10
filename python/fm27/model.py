@@ -10,18 +10,14 @@ def format_age(tenths: int) -> str:
 
 @dataclass(frozen=True)
 class Status:
-    connected: bool
     game_date: str | None
     loads: int | None
-    writable: bool
 
     @classmethod
     def from_raw(cls, raw: dict) -> "Status":
         return cls(
-            connected=bool(raw.get("connected")),
             game_date=raw.get("game_date"),
             loads=raw.get("loads"),
-            writable=bool(raw.get("writable")),
         )
 
 
@@ -68,7 +64,7 @@ class Observation:
 
     @classmethod
     def from_status(cls, status: Status) -> "Observation | None":
-        if not status.connected or not status.game_date:
+        if not status.game_date:
             return None
         try:
             year, month, _ = (int(part) for part in status.game_date.split("-"))

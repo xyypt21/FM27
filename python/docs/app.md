@@ -20,7 +20,7 @@
 - `Refresh status`：调用 `Controller.refresh`；
 - `Growth settings`：打开 `GrowthSettingsDialog`。
 
-右侧是连接状态文字，显示 `Connecting...`、`Disconnected` 或 `Connected | 日期 | loads N | read-only/read-write`。
+右侧是状态文字，显示 `Connecting...`、`Disconnected` 或 `Connected | 日期 | loads N`。
 
 中间是两个标签页：
 
@@ -70,7 +70,7 @@ def main() -> None
 - `make_table(parent, columns)`：创建带滚动条的只读表格；
 - `fill_table(tree, rows)`：清空表格再写入新行；
 - `center_window(window, parent)`：把对话框放到父窗口中央；
-- `status_text(status)`：把 `Status` 转成状态栏文字，未连接时返回 `Disconnected`。
+- `status_text(status)`：把 `Status` 转成状态栏文字，没有状态时返回 `Disconnected`。
 
 ## `dialogs.py`
 
@@ -83,4 +83,4 @@ def main() -> None
 
 ## 已知边界
 
-`status` 反映的是桥里有没有会话，不是游戏进程是否存活。游戏在连接后退出时，桥可能仍返回 `connected=True` 而日期为 `None`，界面会停在 `waiting for the in-game date`，直到桥进程出错或用户重新启动界面。
+`status` 只反映桥里的会话，不是游戏进程是否存活。游戏在连接后退出时，桥可能仍返回日期为 `None`，界面会停在 `waiting for the in-game date`，直到桥进程出错或用户重新启动界面。

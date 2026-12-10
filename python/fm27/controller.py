@@ -28,7 +28,7 @@ class Listener(Protocol):
 
 
 def same_state(left: Status | None, right: Status | None) -> bool:
-    """比较日期和存档计数；写权限和界面刷新不影响判断。"""
+    """比较日期和存档计数；界面刷新不影响判断。"""
     if left is None or right is None:
         return False
     before = Observation.from_status(left)
@@ -246,7 +246,7 @@ class Controller:
 
     def _require_bridge(self) -> Bridge:
         if self._bridge is None:
-            raise BridgeError("the game is not connected")
+            raise BridgeError("the bridge is not running")
         return self._bridge
 
     def _emit_counts(self) -> None:

@@ -28,18 +28,15 @@ pub struct GameStatus {
     pub game_date: Option<String>,
     /// 游戏启动以来读过的存档数；读不到时为 `None`。
     pub loads: Option<u64>,
-    /// 当前会话是否可以写（只改 CA）。
-    pub writable: bool,
 }
 
-/// 读取当前日期、存档计数和写入权限。
+/// 读取当前日期和存档计数。
 pub fn game_status(session: &Session) -> GameStatus {
     GameStatus {
         game_date: session
             .game_date()
             .map(|date| format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)),
         loads: session.loads(),
-        writable: session.process.can_write(),
     }
 }
 

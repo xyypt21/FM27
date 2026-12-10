@@ -9,25 +9,20 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(format_age(245), "24.5")
         self.assertEqual(format_age(1000), "100.0")
 
-    def test_status_defaults_to_not_connected(self) -> None:
+    def test_status_defaults_to_no_date(self) -> None:
         status = Status.from_raw({})
 
-        self.assertFalse(status.connected)
         self.assertIsNone(status.game_date)
         self.assertIsNone(status.loads)
-        self.assertFalse(status.writable)
 
     def test_reads_status_fields(self) -> None:
         status = Status.from_raw(
             {
-                "connected": True,
                 "game_date": "2026-07-13",
                 "loads": 3,
-                "writable": False,
             }
         )
 
-        self.assertTrue(status.connected)
         self.assertEqual(status.game_date, "2026-07-13")
         self.assertEqual(status.loads, 3)
 

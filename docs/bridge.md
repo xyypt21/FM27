@@ -49,11 +49,11 @@ cargo build -p fm27-bridge
 
 ### `status`
 
-返回当前连接状态：
+返回当前游戏状态：
 
 ```json
-{"connected":false}
-{"connected":true,"game_date":"2026-07-13","loads":3,"writable":false}
+{"game_date":"2026-07-13","loads":3}
+{"game_date":null,"loads":null}
 ```
 
 `game_date` 和 `loads` 读不到时是 `null`。界面可以每几秒调用一次，用来刷新状态栏和判断读档。
