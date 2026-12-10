@@ -51,10 +51,10 @@ Team { address }
 human_team_players ──► PointerList + read_player
    │
    ▼
-write_player_ability ──► 校验 UID、旧 CA、PA 后写回
+write_player_ability ──► 校验 PA 后写回
 ```
 
-`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取和带校验的 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
+`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取和 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
 
 对外只导出结果和写回操作，不导出内部结构：
 
@@ -132,7 +132,7 @@ pub fn game_status(session: &Session) -> GameStatus
 
 `writable` 来自 `session.process.can_write()`。桥让调用方在 `connect` 时选择只读或读写；这里只报告实际拿到的权限。
 
-## 带校验的写入
+## CA 写入
 
 `players::write_player_ability` 由 `lib` 重新导出，供桥使用：
 
@@ -140,13 +140,11 @@ pub fn game_status(session: &Session) -> GameStatus
 pub fn write_player_ability(
     session: &Session,
     object: u64,
-    expected_uid: u32,
-    expected_ca: u16,
     new_ca: u16,
 ) -> Result<(), String>
 ```
 
-CLI 的计划和写入在同一次进程里完成，地址不会过期；桥的计划由 Python 保存，写入可能隔一段时间，所以多一层校验。详细步骤见 [players.md](players.md#write_player_ability)。
+CLI 的计划和写入在同一次进程里完成，地址不会过期。桥的地址由 Python 保存，写入前 Python 会比较游戏日期和存档计数，跨月或读档会要求重新预览。写入本身只检查 PA 上限并回读确认，详细步骤见 [players.md](players.md#write_player_ability)。
 
 ## 读取函数
 

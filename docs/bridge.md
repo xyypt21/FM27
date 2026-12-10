@@ -34,7 +34,7 @@ cargo build -p fm27-bridge
 {"cmd":"connect","writable":true}
 {"cmd":"status"}
 {"cmd":"players"}
-{"cmd":"write_ca","changes":[{"uid":33082938,"address":123456,"ca":132,"new_ca":134}]}
+{"cmd":"write_ca","changes":[{"uid":33082938,"address":123456,"new_ca":134}]}
 {"cmd":"quit"}
 ```
 
@@ -98,11 +98,11 @@ cargo build -p fm27-bridge
 ```json
 {
   "written":[{"uid":33082938,"new_ca":134}],
-  "failed":[{"uid":1,"reason":"player object 0x...: expected UID 1, found 2"}]
+  "failed":[{"uid":1,"reason":"player object 0x...: new CA 205 is higher than PA 180"}]
 }
 ```
 
-每条写入都会重新确认地址上的 UID 和旧 CA，并拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
+每条写入都会确认对象类型、拒绝高于 PA 的新 CA，写完再回读。`uid` 只用于把结果对应回计划，不参与校验。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
 
 ### `quit`
 
@@ -152,7 +152,7 @@ print(bridge.call("status"))
 bridge.call("connect", writable=True)
 players = bridge.call("players")["players"]
 bridge.call("write_ca", changes=[
-    {"uid": 33082938, "address": 123456, "ca": 132, "new_ca": 134},
+    {"uid": 33082938, "address": 123456, "new_ca": 134},
 ])
 bridge.close()
 ```

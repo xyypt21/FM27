@@ -26,7 +26,7 @@ fn parses_ca_changes() {
     let command = parse(json!({
         "cmd": "write_ca",
         "changes": [
-            { "uid": 1, "address": 4096, "ca": 100, "new_ca": 102 },
+            { "uid": 1, "address": 4096, "new_ca": 102 },
         ],
     }));
     assert_eq!(
@@ -35,7 +35,6 @@ fn parses_ca_changes() {
             changes: vec![CaChange {
                 uid: 1,
                 address: 4096,
-                ca: 100,
                 new_ca: 102,
             }],
         }

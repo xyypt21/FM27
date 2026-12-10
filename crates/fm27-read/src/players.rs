@@ -133,40 +133,14 @@ pub(crate) fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16,
     check_age(u16::try_from(tenths).unwrap_or(0))
 }
 
-/// 带校验地写回 CA：地址上的 UID 和 CA 都必须还是计划时的值，新 CA 不能高于 PA，
-/// 写完再读回确认。
+/// 写回 CA：确认对象是普通球员或球员兼教练、新 CA 不高于 PA，写完再读回确认。
 ///
-/// 用于预览和实际写入之间可能隔了一段时间的场景，避免名单或 CA 变化后写错人。
-pub fn write_player_ability(
-    session: &Session,
-    object: u64,
-    expected_uid: u32,
-    expected_ca: u16,
-    new_ca: u16,
-) -> Result<(), String> {
+/// 预览和实际写入通常在同一个界面流程里，间隔很短，所以不再校验 UID 和旧 CA。
+pub fn write_player_ability(session: &Session, object: u64, new_ca: u16) -> Result<(), String> {
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
     check_ability(new_ca)?;
-    let at = prepare_ca_write(session, object, expected_uid, expected_ca, new_ca)?;
-    write_u16(&session.process, at, new_ca)?;
-    let after = read_u16(&session.process, at)?;
-    if after != new_ca {
-        return Err(format!(
-            "player {expected_uid}: wrote CA {new_ca}, read back {after}"
-        ));
-    }
-    Ok(())
-}
-
-/// 确认对象、UID、旧 CA 和 PA 都符合计划，返回 CA 的地址；不写入内存。
-fn prepare_ca_write(
-    session: &Session,
-    object: u64,
-    expected_uid: u32,
-    expected_ca: u16,
-    new_ca: u16,
-) -> Result<u64, String> {
     let (process, p) = (&session.process, &session.layout.player);
     let Some(shift) = player_shift(session, object)? else {
         return Err(format!(
@@ -174,24 +148,19 @@ fn prepare_ca_write(
         ));
     };
     let at = |offset| object + p.at(offset, shift);
-    let uid = read_u32(process, at(p.uid))?;
-    if uid != expected_uid {
-        return Err(format!(
-            "player object {object:#x}: expected UID {expected_uid}, found {uid}"
-        ));
-    }
-    let ca_at = at(p.current_ability);
-    let ca = read_u16(process, ca_at)?;
-    if ca != expected_ca {
-        return Err(format!(
-            "player {expected_uid}: expected CA {expected_ca}, found {ca}"
-        ));
-    }
     let potential = read_u16(process, at(p.potential_ability))?;
     if new_ca > potential {
         return Err(format!(
-            "player {expected_uid}: new CA {new_ca} is higher than PA {potential}"
+            "player object {object:#x}: new CA {new_ca} is higher than PA {potential}"
         ));
     }
-    Ok(ca_at)
+    let ca_at = at(p.current_ability);
+    write_u16(process, ca_at, new_ca)?;
+    let after = read_u16(process, ca_at)?;
+    if after != new_ca {
+        return Err(format!(
+            "player object {object:#x}: wrote CA {new_ca}, read back {after}"
+        ));
+    }
+    Ok(())
 }

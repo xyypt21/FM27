@@ -141,8 +141,8 @@ class BridgeTests(unittest.TestCase):
             {
                 "cmd": "write_ca",
                 "changes": [
-                    {"uid": 1, "address": 4096, "ca": 100, "new_ca": 102},
-                    {"uid": 2, "address": 8192, "ca": 90, "new_ca": 92},
+                    {"uid": 1, "address": 4096, "new_ca": 102},
+                    {"uid": 2, "address": 8192, "new_ca": 92},
                 ],
             },
         )

@@ -7,7 +7,7 @@
 //! {"cmd":"connect","writable":false}
 //! {"cmd":"status"}
 //! {"cmd":"players"}
-//! {"cmd":"write_ca","changes":[{"uid":1,"address":4096,"ca":100,"new_ca":102}]}
+//! {"cmd":"write_ca","changes":[{"uid":1,"address":4096,"new_ca":102}]}
 //! {"cmd":"quit"}
 //! ```
 //!
@@ -70,12 +70,11 @@ enum Command {
     Quit,
 }
 
-/// 一次 CA 写入：地址和 UID 来自 `players` 的返回，`ca` 是读取时的旧值。
+/// 一次 CA 写入：地址和 UID 来自 `players` 的返回，UID 只用于回报结果。
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 struct CaChange {
     uid: u32,
     address: u64,
-    ca: u16,
     new_ca: u16,
 }
 
@@ -148,18 +147,12 @@ fn players(session: &Session) -> Result<Value, String> {
     }))
 }
 
-/// 逐条写入 CA：先确认对象仍是同一名球员，再确认 CA 没变，写在独立的 `failed` 里。
+/// 逐条写入 CA，单条失败写在独立的 `failed` 里，不影响其他条目。
 fn write_ca(session: &Session, changes: &[CaChange]) -> Result<Value, String> {
     let mut written = Vec::new();
     let mut failed = Vec::new();
     for change in changes {
-        match write_player_ability(
-            session,
-            change.address,
-            change.uid,
-            change.ca,
-            change.new_ca,
-        ) {
+        match write_player_ability(session, change.address, change.new_ca) {
             Ok(()) => written.push(json!({ "uid": change.uid, "new_ca": change.new_ca })),
             Err(error) => failed.push(json!({ "uid": change.uid, "reason": error })),
         }

@@ -123,5 +123,4 @@ python -m unittest discover -s python/tests -t python
 
 - `bridge not found`：先运行 `cargo build -p fm27-bridge`；
 - `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后再按 `Connect`；
-- `not connected`：先按 `Connect`；
-- 写入失败 `expected CA`：预览后游戏里的 CA 变了，重新预览再写。
+- `not connected`：先按 `Connect`。

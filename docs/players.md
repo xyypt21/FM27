@@ -155,24 +155,20 @@ PA 是 2 字节，按 `u16` 原样保存，不做符号转换。
 pub fn write_player_ability(
     session: &Session,
     object: u64,
-    expected_uid: u32,
-    expected_ca: u16,
     new_ca: u16,
 ) -> Result<(), String>
 ```
 
-供桥和 Python 界面使用。调用方通常先读到一份名单，过一段时间再把计划写回；这时不能假设地址上还是同一个人。写入按顺序做六步：
+供桥和 Python 界面使用。写入按顺序做四步：
 
 1. 确认会话有写权限，`new_ca` 在 `1..=200`；
 2. 用 `player_shift` 确认对象仍是普通球员或球员兼教练；
-3. 读地址上的 UID，必须等于 `expected_uid`；
-4. 读地址上的 CA，必须等于 `expected_ca`，也就是计划时的旧值；
-5. 读 PA，`new_ca` 不能高于 PA；
-6. 写入后回读，必须等于 `new_ca`。
+3. 读 PA，`new_ca` 不能高于 PA；
+4. 写入后回读，必须等于 `new_ca`。
 
-任一步失败都返回 `Err`，不写入或不做第二次尝试。UID 和 CA 的校验是分开的：UID 对上但 CA 变了，说明计划已经过期，重新读名单即可；UID 对不上，说明地址被复用，必须丢弃整份计划。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。
+任一步失败都返回 `Err`，不写入或不做第二次尝试。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。
 
-校验集中在私有函数 `prepare_ca_write`：它确认对象、UID、旧 CA 和 PA，返回 CA 地址，不写内存。`write_player_ability` 只保留写权限、`new_ca` 范围、写入和回读确认，读起来就是“检查 → 写 → 验证”三步。
+`write_player_ability` 不再校验 UID 和旧 CA。预览和写入通常在同一个界面流程里，间隔很短；Python 在写入前已经比较过游戏日期和存档计数，跨月或读档会直接要求重新预览。
 
 CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
 

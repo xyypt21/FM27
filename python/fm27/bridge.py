@@ -112,7 +112,6 @@ class Bridge:
             {
                 "uid": change.uid,
                 "address": change.address,
-                "ca": change.current_ability,
                 "new_ca": change.new_ca,
             }
             for change in changes
