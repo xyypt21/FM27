@@ -8,7 +8,7 @@
 //! {"cmd":"write_ca","changes":[{"player":{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120},"new_ca":102}]}
 //! ```
 //!
-//! 启动时自动建立只读会话；`write_ca` 需要写入时会替换成读写会话。关闭标准输入时退出。
+//! 启动时自动建立只读会话；`write_ca` 在写入前换成读写会话，写完再切回只读。关闭标准输入时退出。
 //! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，调用方重新启动
 //! 桥进程即可。只做定向读取和 CA 写入，不扫描总表。
 
@@ -63,22 +63,20 @@ pub(crate) fn run(session: &mut Session, request: &str) -> Value {
             Err(error) => failure(error),
         },
         Command::WriteCa { changes } => {
-            let session = match writable_session(session) {
+            let writable = match connect_writable() {
                 Ok(session) => session,
                 Err(error) => return failure(error),
             };
-            match write_ca(session, changes) {
+            *session = writable;
+            let response = match write_ca(session, changes) {
                 Ok(data) => success(data),
                 Err(error) => failure(error),
+            };
+            match connect() {
+                Ok(read_only) => *session = read_only,
+                Err(error) => eprintln!("could not restore the read-only session: {error}"),
             }
+            response
         }
     }
-}
-
-/// 写入前确保会话可写；只读会话会被替换成新的读写会话。
-fn writable_session(session: &mut Session) -> Result<&Session, String> {
-    if !session.process.can_write() {
-        *session = connect_writable()?;
-    }
-    Ok(session)
 }

@@ -103,7 +103,7 @@ def write_ca(self, changes: Iterable[Change]) -> WriteResult
 }
 ```
 
-整条命令成功时返回 `WriteResult`，单条失败放在 `failed` 里，不会抛异常；只有协议层失败才抛 `BridgeError`。桥在写入前会自动把只读会话替换成读写会话，Python 不需要单独发连接命令。
+整条命令成功时返回 `WriteResult`，单条失败放在 `failed` 里，不会抛异常；只有协议层失败才抛 `BridgeError`。桥在写入前会临时建立读写会话，写完再切回只读，Python 不需要单独发连接命令。
 
 ### `close`
 

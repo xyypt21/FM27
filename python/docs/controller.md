@@ -44,7 +44,7 @@ def write_pending(self) -> WriteResult
 
 1. 没有待写计划或没有预览时抛 `preview first; there is nothing to write`；
 2. 重新读 `status`，用 `same_state` 和预览时的状态比较，不一致就丢弃计划并要求重新预览；
-3. 调 `bridge.write_ca(changes)`，桥会在写入前自动把只读会话替换成读写会话；
+3. 调 `bridge.write_ca(changes)`，桥会在写入前临时建立读写会话，写完再切回只读；
 4. 有 `failed` 时清空待写计划，把前三条原因拼进错误信息抛出；
 5. 全部成功时清空待写计划和预览，日志记录写入人数，再安静地重读球员。
 

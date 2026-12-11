@@ -39,7 +39,7 @@ let process = if writable {
 Session::connect(process, ArraySource::ProfileFirst)
 ```
 
-`find_game(None)` 让上游自己找正在运行的 FM27 进程。只读读取用 `connect`，写 CA 前用 `connect_writable`。
+`find_game(None)` 让上游自己找正在运行的 FM27 进程。只读读取用 `connect`；`write_ca` 前用 `connect_writable` 建立读写会话，写完再用 `connect` 切回只读。
 
 `Session::connect` 由上游完成的主要工作：
 
@@ -73,6 +73,6 @@ could not read 0x<地址>: <上游错误>
 
 `read_u16` 多做一步：上游没有 `read_u16`，只提供 `read_bytes`，所以这里读 2 字节后按小端拼成 `u16`。
 
-`write_u16` 只给 `ability::write_player_ability` 用，写失败时输出 `could not write 0x<地址>: <上游错误>`。写入只发生在 `connect_writable` 打开的会话里，且上游只允许写堆数据。
+`write_u16` 只给 `ability::write_player_ability` 用，写失败时输出 `could not write 0x<地址>: <上游错误>`。写入只发生在 `connect_writable` 打开的临时读写会话里，且上游只允许写堆数据；`write_ca` 结束后桥会切回只读会话。
 
 宽度不能互换：用 `read_u64` 读 UID 会把后面的字段也读进来，用 `read_u32` 读指针会截断。`upstream.rs` 是上游逐字副本，仍直接调用 `Process` 的方法，不使用这些函数。

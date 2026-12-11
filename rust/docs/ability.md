@@ -59,4 +59,4 @@ pub(crate) fn write_player_ability(
 
 桥的地址由 Python 保存，写入前 Python 会比较游戏日期和存档计数，跨月或读档会要求重新预览。写入本身不校验 UID、旧 CA，也不再重新读 RTTI 类名；预览和写入在同一次 CLI 流程里，间隔很短。
 
-CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
+CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。桥在写入前一定会用 `connect_writable` 建立读写会话，这里实际不会遇到只读会话；`can_write` 检查仍然保留，防止调用顺序被改坏。

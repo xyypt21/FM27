@@ -39,7 +39,7 @@ cli.py
   → 日期前进一个月
   → 读 players（Rust 返回 Player）
   → boost.plan 生成 Change
-  → 需要写入时把会话升级为读写
+  → 需要写入时临时升级为读写，写完切回只读
   → Bridge.write_ca 发送完整 Player + new_ca
   → Rust 检查 PA、写入、回读
   → 命令行清空预览并重新读球员

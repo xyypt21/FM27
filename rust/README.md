@@ -12,14 +12,14 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时会自动以只读方式连接，执行 `write_ca` 时再切换成读写会话。
+产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时会自动以只读方式连接，执行 `write_ca` 时切成读写会话，写完再切回只读。
 
 ## `src` 文件
 
 | 文件 | 作用 |
 | --- | --- |
 | `main.rs` | 程序入口。声明模块，然后调用 `bridge::run_bridge()`。 |
-| `bridge.rs` | JSON 桥主循环。按行读请求、交给 `protocol` 处理、写回响应；写入前把只读会话换成读写会话。 |
+| `bridge.rs` | JSON 桥主循环。按行读请求、交给 `protocol` 处理、写回响应；写入前换成读写会话，写完再切回只读。 |
 | `protocol.rs` | 协议层。定义 `Command` 和 `CaChange`，实现 `status`、`players`、`write_ca`，并封装统一响应。 |
 | `session.rs` | 连接游戏、读取游戏日期和存档数，以及固定宽度的内存读写。 |
 | `ability.rs` | CA/PA/年龄校验、年龄计算和 CA 写入。 |

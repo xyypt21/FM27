@@ -24,7 +24,7 @@ fm27-bridge.exe（常驻）
 cargo build
 ```
 
-产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥进程启动时自动以只读方式建立会话，连接失败会直接退出，由调用方重新启动。
+产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥进程启动时自动以只读方式建立会话，连接失败会直接退出，由调用方重新启动。每次 `write_ca` 前临时换成读写会话，写完再切回只读。
 
 ## 请求与响应
 
@@ -113,7 +113,7 @@ cargo build
 }
 ```
 
-`player` 的字段和 `players` 返回的一致，桥直接按 `Player` 反序列化后交给 `write_player_ability`。现在写入只用到 `address`、`kind` 和 PA，带上完整球员是为了以后增加字段时不用再改协议。每条写入都会拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。
+`player` 的字段和 `players` 返回的一致，桥直接按 `Player` 反序列化后交给 `write_player_ability`。现在写入只用到 `address`、`kind` 和 PA，带上完整球员是为了以后增加字段时不用再改协议。每条写入都会拒绝高于 PA 的新 CA，写完再回读。单条失败只出现在 `failed` 里，不影响其他条目。整个命令本身始终返回 `ok:true`，调用方要检查 `failed`。命令开始时一定重新建立读写会话，批次结束后一定尝试切回只读；切回失败只记录到标准错误，不改变已经返回的写入结果。
 
 ### 退出
 
