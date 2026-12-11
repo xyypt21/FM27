@@ -75,7 +75,7 @@ class Controller:
             try:
                 status = bridge.status()
             except (BridgeError, OSError):
-                self._close_bridge()
+                self.close()
                 raise
             now = Observation.from_status(status)
             if now is None:
@@ -152,10 +152,6 @@ class Controller:
 
     def close(self) -> None:
         """关闭桥进程并丢弃引用；可重复调用。"""
-        self._close_bridge()
-
-    def _close_bridge(self) -> None:
-        """关闭桥并清空引用。"""
         if self._bridge is not None:
             self._bridge.close()
             self._bridge = None
