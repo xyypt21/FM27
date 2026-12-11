@@ -1,4 +1,4 @@
-"""桥返回的数据、界面用的计划类型和写入结果。"""
+"""桥返回的数据、增长计划和写入结果。"""
 
 from dataclasses import dataclass
 

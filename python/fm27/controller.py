@@ -1,4 +1,4 @@
-"""桥会话、增长计划和月份监视；不依赖 tkinter。"""
+"""桥会话、增长计划和月份监视；由命令行驱动。"""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ POLL_INTERVAL_MS = 10_000
 
 
 class Listener(Protocol):
-    """界面需要实现的数据回调。"""
+    """调用方需要实现的数据回调。"""
 
     def on_status(self, status: Status | None) -> None: ...
 
@@ -28,7 +28,7 @@ class Listener(Protocol):
 
 
 def same_state(left: Status | None, right: Status | None) -> bool:
-    """比较日期和存档计数；界面刷新不影响判断。"""
+    """比较日期和存档计数；重复读取不影响判断。"""
     if left is None or right is None:
         return False
     before = Observation.from_status(left)

@@ -186,13 +186,13 @@ class BridgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             executable = Path(folder) / "fm27-bridge.exe"
             executable.touch()
-            with patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27_preview.pyw")]):
+            with patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27.py")]):
                 self.assertEqual(default_bridge_path(), executable)
 
     def test_bridge_path_falls_back_to_target_debug(self) -> None:
         with (
             tempfile.TemporaryDirectory() as folder,
-            patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27_preview.pyw")]),
+            patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27.py")]),
         ):
             self.assertEqual(
                 default_bridge_path(),

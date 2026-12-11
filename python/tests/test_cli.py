@@ -152,12 +152,13 @@ class CommandTests(unittest.TestCase):
         self.assertIn("watching every 10 seconds", out.getvalue())
         self.assertIn("stopped", out.getvalue())
 
-    def test_no_command_opens_the_window(self) -> None:
-        with patch("fm27.app.main") as app_main:
+    def test_no_command_prints_help(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
             code = cli.main([])
 
         self.assertEqual(code, 0)
-        app_main.assert_called_once_with()
+        self.assertIn("usage: fm27", out.getvalue())
 
 
 class ListenerTests(unittest.TestCase):

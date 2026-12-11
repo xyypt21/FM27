@@ -1,6 +1,6 @@
 # 状态机 `controller.py`
 
-`controller.py` 负责桥会话、预览计划、自动写入和月份监视，不依赖 Tkinter。界面和 `cli.py watch` 通过一组回调接收状态、人数、预览和日志，所以这部分逻辑可以单独测试，也便于换界面。
+`controller.py` 负责桥会话、预览计划、自动写入和月份监视，不处理输出。`cli.py watch` 通过一组回调接收状态、人数、预览和日志，所以这部分逻辑可以单独测试。
 
 ## `Listener`
 
@@ -12,11 +12,11 @@ class Listener(Protocol):
     def on_log(self, message: str) -> None: ...
 ```
 
-`Controller` 只调用这四个方法，不直接操作控件。`select` 为真时界面应切到预览页。
+`Controller` 只调用这四个方法，不直接操作输出。`select` 为真表示这次预览值得显示。
 
 ## `POLL_INTERVAL_MS`
 
-轮询间隔写死 10 秒，和原来的 `fm27-month-ca` 保持一致。`Controller` 不自己调度定时器，由界面用 `after`、`cli.py watch` 用 `sleep` 每 10 秒调用一次 `tick`。
+轮询间隔写死 10 秒，和原来的 `fm27-month-ca` 保持一致。`Controller` 不自己调度定时器，由 `cli.py watch` 用 `sleep` 每 10 秒调用一次 `tick`。
 
 ## `same_state`
 
@@ -24,7 +24,7 @@ class Listener(Protocol):
 def same_state(left: Status | None, right: Status | None) -> bool
 ```
 
-比较两次状态是否还是同一个月、同一个存档：把两者都转成 `Observation` 后比较，界面刷新不影响结果。任意一边为空或没有日期时返回 `False`，写入前用它确认预览没有过期。
+比较两次状态是否还是同一个月、同一个存档：把两者都转成 `Observation` 后比较，重复读取不影响结果。任意一边为空或没有日期时返回 `False`，写入前用它确认预览没有过期。
 
 ## `Controller`
 
@@ -46,7 +46,7 @@ def write_pending(self) -> WriteResult
 2. 重新读 `status`，用 `same_state` 和预览时的状态比较，不一致就丢弃计划并要求重新预览；
 3. 调 `bridge.write_ca(changes)`，桥会在写入前自动把只读会话替换成读写会话；
 4. 有 `failed` 时清空待写计划，把前三条原因拼进错误信息抛出；
-5. 全部成功时清空待写计划和预览表，日志记录写入人数，再安静地重读球员。
+5. 全部成功时清空待写计划和预览，日志记录写入人数，再安静地重读球员。
 
 同一批里成功的条目不会回滚，失败的条目也不会自动重试，避免同一月份重复加 CA。
 
@@ -56,7 +56,7 @@ def write_pending(self) -> WriteResult
 def tick(self) -> None
 ```
 
-执行一轮月份检查，错误写进日志，不抛给界面：
+执行一轮月份检查，错误写进日志，不抛给调用方：
 
 1. `_ensure_bridge` 确保连接；
 2. 读 `status`；如果 `status` 调用本身失败，关闭桥并交给下面的异常处理；
@@ -65,7 +65,7 @@ def tick(self) -> None
 5. 没有基线时只记录基线，不写入；
 6. 有基线时调用 `monitor.compare`，然后把基线更新为当前观察。
 
-`_ensure_bridge` 只在没有桥时启动进程。桥自己会以只读方式连接游戏；连接失败时桥进程退出，下一次读取会报错，界面随后重新启动它。
+`_ensure_bridge` 只在没有桥时启动进程。桥自己会以只读方式连接游戏；连接失败时桥进程退出，下一次读取会报错，下一轮 `tick` 随后重新启动它。
 
 `compare` 的三种结果：
 
@@ -77,8 +77,8 @@ def tick(self) -> None
 
 ### `close`
 
-关闭桥进程并丢弃引用，可重复调用。界面关闭窗口时调用它。
+关闭桥进程并丢弃引用，可重复调用。`watch` 停止时调用它。
 
 ## 人数与日志
 
-`_count_players` 只更新球员总人数，不维护球员表；`_set_preview` 更新预计增长人数并调用 `on_preview`，两者变化后都通过 `on_counts(players, changes)` 通知界面。所有运行日志都走 `on_log`，`Controller` 不知道日志控件是什么。
+`_count_players` 只更新球员总人数，不维护球员表；`_set_preview` 更新预计增长人数并调用 `on_preview`，两者变化后都通过 `on_counts(players, changes)` 通知调用方。所有运行日志都走 `on_log`，`Controller` 不知道输出目标是什么。

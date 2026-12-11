@@ -4,7 +4,7 @@
 
 ## `MonthError`
 
-日期倒退或一次跨过多个月时抛出，继承 `RuntimeError`。界面捕获后重置基线，等待下一次观察。
+日期倒退或一次跨过多个月时抛出，继承 `RuntimeError`。`Controller` 捕获后重置基线，等待下一次观察。
 
 ## `MonthAction`
 
@@ -40,7 +40,7 @@ def compare(previous: Observation, current: Observation) -> MonthAction
 
 `Observation.load_changed` 只在两次 `loads` 都有值且不相等时返回真。任意一次读不到存档数，就无法判断读档，`compare` 会继续比较月份。
 
-`Observation.from_status` 在未连接、没有日期或日期格式不对时返回 `None`。界面拿到 `None` 时不调用 `compare`，只显示等待日期。
+`Observation.from_status` 在未连接、没有日期或日期格式不对时返回 `None`。调用方拿到 `None` 时不调用 `compare`，只记录等待日期。
 
 ## 结果示例
 
@@ -52,6 +52,6 @@ def compare(previous: Observation, current: Observation) -> MonthAction
 | `2026-07`，loads 3 | `2026-09`，loads 3 | `MonthError` |
 | `2026-07`，loads 3 | `2026-06`，loads 3 | `MonthError` |
 
-## 定时由界面负责
+## 定时由 `cli.py watch` 负责
 
-实际轮询在 `app.py` 里，间隔写死 `POLL_INTERVAL_MS = 10_000`。第一次读到日期时只记基线，不调用 `compare`；之后每一轮把旧基线作为 `previous`、新观察作为 `current`。
+实际轮询在 `cli.py` 里，间隔写死 `POLL_INTERVAL_MS = 10_000`。第一次读到日期时只记基线，不调用 `compare`；之后每一轮把旧基线作为 `previous`、新观察作为 `current`。

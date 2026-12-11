@@ -4,7 +4,7 @@
 
 ## `BridgeError`
 
-桥返回 `ok:false`、进程退出、管道读写失败或响应格式不对时，统一抛 `BridgeError`。界面捕获它，写进日志并弹出错误框。
+桥返回 `ok:false`、进程退出、管道读写失败或响应格式不对时，统一抛 `BridgeError`。CLI 捕获它，写进日志并打印错误。
 
 ## `default_bridge_path`
 
@@ -68,7 +68,7 @@ def call(self, cmd: str, **fields: object) -> dict[str, object]
 def status(self) -> Status
 ```
 
-查询当前游戏日期和存档数。桥进程启动时会自动以只读方式连接游戏，所以界面不需要再发连接命令。
+查询当前游戏日期和存档数。桥进程启动时会自动以只读方式连接游戏，所以 CLI 不需要再发连接命令。
 
 这不是探活：桥不会检查游戏进程是否还在。游戏在连接后退出时，桥仍可能返回旧的会话，日期和存档数变成 `None`。
 
@@ -111,7 +111,7 @@ def write_ca(self, changes: Iterable[Change]) -> WriteResult
 def close(self) -> None
 ```
 
-关闭标准输入，最多等 2 秒；超时就 `kill()` 再等 2 秒，最后关闭标准输入输出。可以重复调用，第二次直接返回。界面在断线重连和关闭窗口时调用它。
+关闭标准输入，最多等 2 秒；超时就 `kill()` 再等 2 秒，最后关闭标准输入输出。可以重复调用，第二次直接返回。CLI 在断线重连和 `watch` 停止时调用它。
 
 ## 示例
 
@@ -124,4 +124,4 @@ players = bridge.players()
 bridge.close()
 ```
 
-`Bridge` 内部有锁，但设计上仍由界面单线程串行调用；不要在一个请求还没返回时从另一个线程发第二条。
+`Bridge` 内部有锁，但设计上仍由 CLI 单线程串行调用；不要在一个请求还没返回时从另一个线程发第二条。

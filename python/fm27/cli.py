@@ -275,16 +275,14 @@ def build_parser() -> argparse.ArgumentParser:
     watch = commands.add_parser("watch", help="write CA when the month advances")
     add_growth_options(watch)
 
-    commands.add_parser("ui", help="open the Tkinter window")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if args.command is None or args.command == "ui":
-        from .app import main as app_main
-
-        app_main()
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
         return 0
 
     try:

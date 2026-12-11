@@ -1,6 +1,6 @@
 # 数据模型 `model.py`
 
-`model.py` 只放不可变数据类和一个年龄格式化函数，不启动桥、不读游戏、不依赖 Tkinter。`bridge.py` 把 JSON 转成这些对象，`boost.py` 和 `app.py` 再使用它们。
+`model.py` 只放不可变数据类和一个年龄格式化函数，不启动桥、不读游戏、不处理输出。`bridge.py` 把 JSON 转成这些对象，`boost.py` 和 `cli.py` 再使用它们。
 
 所有数据类都是 `@dataclass(frozen=True)`，创建后不能修改；需要新状态时新建对象。
 
@@ -72,7 +72,7 @@ class Observation:
 - `status.game_date` 为空；
 - 日期不是 `年-月-日` 三段整数。
 
-所以界面拿到 `None` 时会显示 `waiting for the in-game date`，而不是拿坏日期去比较。
+所以调用方拿到 `None` 时会记录 `waiting for the in-game date`，而不是拿坏日期去比较。
 
 `label` 返回 `YYYY-MM`。`months_since(previous)` 用年和月算月份差，负数表示日期倒退。`load_changed(previous)` 只在两次 `loads` 都有值且不相等时返回真；任意一次读不到存档数就无法判断，返回假。
 
@@ -87,7 +87,7 @@ class Change(Player):
     ceiling: int
 ```
 
-`new_ca` 是按 `delta` 和上限算出的新 CA；`ceiling` 是这个年龄档允许的最高 CA，由 `plan` 算好后直接带进界面，预览表不再重复计算。`address`、`kind`、`age` 和 PA 都从原球员继承，写入时一起发回桥。
+`new_ca` 是按 `delta` 和上限算出的新 CA；`ceiling` 是这个年龄档允许的最高 CA，由 `plan` 算好后直接带进 CLI 表格，不再重复计算。`address`、`kind`、`age` 和 PA 都从原球员继承，写入时一起发回桥。
 
 ## 写入结果
 
@@ -108,4 +108,4 @@ class WriteResult:
     failed: tuple[Failed, ...]
 ```
 
-`write_ca` 整条命令始终成功，单条球员的失败放在 `failed` 里；`written` 和 `failed` 都是元组。界面按 `failed` 决定是否报错，按 `written` 记录写了几人。
+`write_ca` 整条命令始终成功，单条球员的失败放在 `failed` 里；`written` 和 `failed` 都是元组。CLI 按 `failed` 决定是否报错，按 `written` 记录写了几人。

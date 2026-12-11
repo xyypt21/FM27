@@ -1,6 +1,6 @@
 # 命令行 `cli.py`
 
-`cli.py` 提供不需要 Tkinter 的命令行入口，负责参数解析、读取桥数据、打印表格和运行月份监视。增长规则仍在 `boost.py`，月份状态机仍在 `controller.py`，命令行不复制业务逻辑。
+`cli.py` 是 Python 端唯一的入口，负责参数解析、读取桥数据、打印表格和运行月份监视。增长规则仍在 `boost.py`，月份状态机仍在 `controller.py`，命令行不复制业务逻辑。
 
 ## 命令
 
@@ -9,10 +9,9 @@ python -m fm27 status
 python -m fm27 players
 python -m fm27 preview [增长参数]
 python -m fm27 watch [增长参数]
-python -m fm27 ui
 ```
 
-不带子命令时等价于 `ui`，保持原来的图形界面启动方式。
+不带子命令或使用 `--help` 时只打印帮助。
 
 `status` 和 `players` 只读一次。`preview` 读取球员并调用 `boost.plan`，只打印计划，不写入。`watch` 使用 `Controller` 每 10 秒调用一次 `tick`，月份前进时自动写入。
 
@@ -28,7 +27,7 @@ python -m fm27 ui
 --seventy-age N
 ```
 
-默认值和 `boost.py` 里的 `DEFAULT_DELTA`、`DEFAULT_AGES` 相同。解析后统一调用 `boost.validate_boost`，所以范围、顺序和整数除法规则与图形界面完全一致。
+默认值和 `boost.py` 里的 `DEFAULT_DELTA`、`DEFAULT_AGES` 相同。解析后统一调用 `boost.validate_boost`，所以范围和顺序校验与增长规则完全一致。
 
 ## 输出
 
@@ -42,4 +41,4 @@ python -m fm27 ui
 
 ## 测试
 
-`python/tests/test_cli.py` 使用假的桥检查参数映射、默认值、错误返回、`status`、`players`、`preview` 输出和监听器格式，不连接游戏。
+`python/tests/test_cli.py` 使用假的桥检查参数映射、默认值、错误返回、`status`、`players`、`preview` 输出、帮助信息和监听器格式，不连接游戏。
