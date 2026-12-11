@@ -1,6 +1,6 @@
 """桥返回的数据、增长计划和写入结果。
 
-这里只有不可变数据类和一个年龄格式化函数，不启动桥、不读游戏、不处理输出。
+这里只有不可变数据类，不启动桥、不读游戏、不处理输出。
 `bridge.py` 把 JSON 转成这些对象，`boost.py` 和 `cli.py` 再使用它们。
 所有数据类都是 `@dataclass(frozen=True)`，创建后不能修改；需要新状态时新建对象。
 """
@@ -8,18 +8,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-
-
-def format_age(tenths: int) -> str:
-    """把十分之一年格式化成一位小数。
-
-    Args:
-        tenths: 年龄，单位十分之一年，例如 `245`。
-
-    Returns:
-        一位小数的字符串，例如 `"24.5"`；只做整数除法和取模，不四舍五入。
-    """
-    return f"{tenths // 10}.{tenths % 10}"
 
 
 @dataclass(frozen=True)
@@ -98,8 +86,11 @@ class Player:
 
     @property
     def age_text(self) -> str:
-        """返回一位小数的年龄，例如 `"24.5"`。"""
-        return format_age(self.age)
+        """返回一位小数的年龄，例如 `"24.5"`。
+
+        只做整数除法和取模，不四舍五入，所以 `240` 显示为 `"24.0"`。
+        """
+        return f"{self.age // 10}.{self.age % 10}"
 
 
 @dataclass(frozen=True)

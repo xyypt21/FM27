@@ -1,13 +1,25 @@
 import unittest
 
-from fm27.model import Player, Status, format_age
+from fm27.model import Player, Status
+
+
+def player(age: int) -> Player:
+    return Player(
+        uid=1,
+        name="A B",
+        address=4096,
+        kind=0,
+        age=age,
+        current_ability=100,
+        potential_ability=120,
+    )
 
 
 class ModelTests(unittest.TestCase):
     def test_formats_tenths_of_a_year(self) -> None:
-        self.assertEqual(format_age(0), "0.0")
-        self.assertEqual(format_age(245), "24.5")
-        self.assertEqual(format_age(1000), "100.0")
+        self.assertEqual(player(0).age_text, "0.0")
+        self.assertEqual(player(245).age_text, "24.5")
+        self.assertEqual(player(1000).age_text, "100.0")
 
     def test_status_defaults_to_no_date(self) -> None:
         status = Status.from_raw({})
