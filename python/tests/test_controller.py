@@ -19,17 +19,9 @@ def player(ca: int = 100, pa: int = 120) -> Player:
 
 class Listener:
     def __init__(self) -> None:
-        self.statuses: list[Status | None] = []
-        self.counts: list[tuple[int, int]] = []
         self.previews: list[tuple[CaChange, ...]] = []
         self.selects: list[bool] = []
         self.logs: list[str] = []
-
-    def on_status(self, status: Status | None) -> None:
-        self.statuses.append(status)
-
-    def on_counts(self, players: int, changes: int) -> None:
-        self.counts.append((players, changes))
 
     def on_preview(self, changes, select: bool) -> None:
         self.previews.append(tuple(changes))
@@ -75,7 +67,6 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, listener = controller_with(bridge)
 
-        self.assertEqual(listener.counts[-1], (1, 1))
         self.assertEqual(listener.selects[-1], True)
         self.assertEqual(listener.previews[-1][0].new_ca, 101)
         self.assertEqual(controller.settings()[0], 1)
@@ -87,7 +78,7 @@ class ControllerTests(unittest.TestCase):
         controller.write_pending()
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
-        self.assertEqual(listener.counts[-1], (1, 0))
+        self.assertEqual(listener.previews[-1], ())
 
     def test_write_pending_rejects_a_changed_state(self) -> None:
         bridge = FakeBridge()

@@ -241,7 +241,7 @@ def run_preview(delta: int, ages: AbilityAges) -> int:
 class WatchListener:
     """把控制器日志和计划写到标准输出。
 
-    `watch` 只需要显示非空计划、日志和人数变化，状态和人数本身不打印。
+    `watch` 只需要显示非空计划和日志，其他信息不打印。
     """
 
     def __init__(self, out: TextIO) -> None:
@@ -251,12 +251,6 @@ class WatchListener:
             out: 日志和计划写到哪里。
         """
         self._out = out
-
-    def on_status(self, status: Status | None) -> None:
-        """忽略状态；`watch` 通过日志显示进度。"""
-
-    def on_counts(self, players: int, changes: int) -> None:
-        """忽略人数；`watch` 通过日志显示进度。"""
 
     def on_preview(self, changes: Sequence[CaChange], select: bool) -> None:
         """打印非空计划。

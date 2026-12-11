@@ -1,8 +1,7 @@
 """桥会话、预览计划、自动写入和月份监视。
 
-`Controller` 不直接输出：状态、人数、预览和日志都通过 `Listener` 回调交给调用
-方，所以状态机可以单独测试。`cli.py watch` 只负责实现回调、定时调用 `tick` 和
-处理退出。
+`Controller` 不直接输出：预览和日志都通过 `Listener` 回调交给调用方，所以状态机
+可以单独测试。`cli.py watch` 只负责实现回调、定时调用 `tick` 和处理退出。
 """
 
 from __future__ import annotations
@@ -26,14 +25,6 @@ class Listener(Protocol):
     `Controller` 只调用这四个方法，不直接操作输出。
     """
 
-    def on_status(self, status: Status | None) -> None:
-        """报告一次状态；读不到游戏状态时为 `None`。"""
-        ...
-
-    def on_counts(self, players: int, changes: int) -> None:
-        """报告球员总数和预计增长人数。"""
-        ...
-
     def on_preview(self, changes: Sequence[CaChange], select: bool) -> None:
         """报告新计划；`select` 为真表示这次预览值得显示。"""
         ...
@@ -46,8 +37,8 @@ class Listener(Protocol):
 class Controller:
     """管理桥的启动与关闭、预览计划、自动写入和每月轮询。
 
-    保存当前桥、基线观察、待写计划、增长参数和两个人数。所有运行日志和状态
-    变化都通过构造时传入的 `Listener` 发出。
+    保存当前桥、基线观察、待写计划和增长参数。所有运行日志和状态变化都通过
+    构造时传入的 `Listener` 发出。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
@@ -60,7 +51,7 @@ class Controller:
         """创建控制器，但不启动桥。
 
         Args:
-            listener: 接收状态、人数、预览和日志的回调。
+            listener: 接收预览和日志的回调。
         """
         self._listener = listener
         self._bridge: Bridge | None = None
@@ -70,8 +61,6 @@ class Controller:
         self._players_loaded = False
         self._last_watch_error: str | None = None
         self._waiting_for_date = False
-        self._player_count = 0
-        self._preview_count = 0
         self._delta = DEFAULT_DELTA
         self._ages = DEFAULT_AGES
 
@@ -107,15 +96,13 @@ class Controller:
                 失败。失败时只把前三条原因拼进错误信息，已成功的条目不会回滚，
                 失败的条目也不会重试。
         """
-        self._ensure_bridge()
-        bridge = self._require_bridge()
+        bridge = self._ensure_bridge()
         changes = self._pending_changes
         expected = self._pending_status
         if not changes or expected is None:
             raise RuntimeError("preview first; there is nothing to write")
 
         status = bridge.status()
-        self._listener.on_status(status)
         before = Observation.from_status(expected)
         now = Observation.from_status(status)
         if before is None or before != now:
@@ -131,7 +118,6 @@ class Controller:
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 
         self._clear_pending()
-        self._set_preview((), select=False)
         self._listener.on_log(f"wrote CA for {len(result.written)} players")
         self._load_players_quietly()
         return result
@@ -158,7 +144,6 @@ class Controller:
             except (BridgeError, OSError):
                 self._close_bridge()
                 raise
-            self._listener.on_status(status)
             now = Observation.from_status(status)
             if now is None:
                 if not self._waiting_for_date:
@@ -184,7 +169,6 @@ class Controller:
             self._baseline = now
             if action is MonthAction.LOADED:
                 self._clear_pending()
-                self._set_preview((), select=False)
                 players = self._load_players()
                 self._listener.on_log(
                     f"save loaded; reloaded {len(players)} players, "
@@ -205,7 +189,6 @@ class Controller:
         except MonthError as error:
             self._baseline = None
             self._clear_pending()
-            self._set_preview((), select=False)
             self._listener.on_log(
                 f"month check failed: {error}; baseline reset"
             )
@@ -237,16 +220,10 @@ class Controller:
         return bridge
 
     def _load_players(self) -> tuple[Player, ...]:
-        """读取球员、更新人数，并标记球员已经加载。"""
+        """读取球员并标记球员已经加载。"""
         players = self._require_bridge().players()
-        self._count_players(players)
         self._players_loaded = True
         return players
-
-    def _count_players(self, players: Iterable[Player]) -> None:
-        """更新球员总人数并通知监听器。"""
-        self._player_count = len(tuple(players))
-        self._emit_counts()
 
     def _plan(
         self,
@@ -263,35 +240,27 @@ class Controller:
         return changes
 
     def _set_preview(self, changes: Iterable[CaChange], select: bool) -> None:
-        """更新预览人数并通知监听器。"""
-        ordered = tuple(changes)
-        self._preview_count = len(ordered)
-        self._listener.on_preview(ordered, select)
-        self._emit_counts()
+        """通知监听器新的预览。"""
+        self._listener.on_preview(tuple(changes), select)
 
     def _load_players_quietly(self) -> None:
         """重读球员；失败只记日志，不影响已经完成的写入。"""
         try:
-            players = self._require_bridge().players()
+            self._require_bridge().players()
         except (BridgeError, OSError, KeyError, TypeError) as error:
             self._listener.on_log(f"could not reload players: {error}")
-            return
-        self._count_players(players)
 
     def _clear_pending(self) -> None:
-        """清空待写计划和预览时记录的状态。"""
+        """清空待写计划、对应状态和预览。"""
         self._pending_changes = ()
         self._pending_status = None
+        self._set_preview((), select=False)
 
     def _require_bridge(self) -> Bridge:
         """返回当前桥；未启动时抛出 `BridgeError`。"""
         if self._bridge is None:
             raise BridgeError("the bridge is not running")
         return self._bridge
-
-    def _emit_counts(self) -> None:
-        """把球员总数和预计增长人数发给监听器。"""
-        self._listener.on_counts(self._player_count, self._preview_count)
 
     def _close_bridge(self) -> None:
         """关闭桥、清空引用，并标记球员缓存失效。"""
