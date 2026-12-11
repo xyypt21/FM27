@@ -7,8 +7,8 @@
 //! 读取字段的顺序是 UID、姓名、出生日期、CA、PA；出生日期只用来算年龄，不进入
 //! [`Player`]。类名不对、字段读不出或能力值超出范围都返回错误，不返回半个球员。
 //!
-//! 写回 CA 时沿用读取时记下的对象地址和人员区块偏移，先确认新 CA 不高于 PA，写完
-//! 再读回确认。读取和写入在同一次命令行流程里，所以不重新校验 UID、旧 CA 或类名。
+//! 写回 CA 时沿用读取时记下的对象地址和人员区块偏移，先复查 UID 和旧 CA，再确认新 CA
+//! 不高于 PA，写完再读回确认。读取和写入在同一次命令行流程里，所以不校验对象类型。
 //!
 //! 定宽读写见 [`crate::memory`]，CA/PA 校验和年龄计算见 [`crate::ability`]。
 
@@ -120,13 +120,15 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 /// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
 /// 写完再读回确认。
 ///
-/// 读取和实际写入在同一次命令行流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
-/// 顺序是：确认会话可写、检查新 CA 范围、选择人员区块偏移、读 PA、写入、回读。
+/// 读取和实际写入在同一次命令行流程里，间隔很短，但仍会复查 UID 和旧 CA，避免读档后
+/// 把 CA 写到复用同一地址的其他对象上。不校验对象类型。
+/// 顺序是：确认会话可写、检查新 CA 范围、选择人员区块偏移、复查 UID 和旧 CA、读 PA、
+/// 写入、回读。
 ///
 /// # Errors
 ///
-/// 会话只读、新 CA 不在 `1..=200`、球员是灰人、PA 读不出、新 CA 高于 PA，或写入后
-/// 回读不一致时返回错误。任一步失败都不会重试。
+/// 会话只读、新 CA 不在 `1..=200`、球员是灰人、UID 或旧 CA 与计划不一致、PA 读不出、
+/// 新 CA 高于 PA，或写入后回读不一致时返回错误。任一步失败都不会重试。
 pub(crate) fn write_player_ability(
     session: &Session,
     player: &Player,
@@ -144,6 +146,20 @@ pub(crate) fn write_player_ability(
         ));
     };
     let at = |offset| player.address + p.at(offset, shift);
+    let uid = read_u32(process, at(p.uid))?;
+    if uid != player.uid {
+        return Err(format!(
+            "player {}: the object at {:#x} now has UID {uid}",
+            player.uid, player.address
+        ));
+    }
+    let current = read_u16(process, at(p.current_ability))?;
+    if current != player.current_ability {
+        return Err(format!(
+            "player {}: CA changed from {} to {current}",
+            player.uid, player.current_ability
+        ));
+    }
     let potential = read_u16(process, at(p.potential_ability))?;
     if new_ca > potential {
         return Err(format!(
