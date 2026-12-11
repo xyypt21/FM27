@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use fm27_read::{Session, game_status, human_team_players, write_player_ability};
+use crate::{Session, game_status, human_team_players, write_player_ability};
 
 use crate::command::CaChange;
 

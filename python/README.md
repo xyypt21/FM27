@@ -11,7 +11,7 @@ Python CLI
 rust/target/debug/fm27-bridge.exe
   │
   ▼
-fm27-read
+游戏内存
 ```
 
 ## 先构建桥

@@ -1,6 +1,6 @@
-# `lib.rs`
+# `core.rs`
 
-`crates/fm27-read` 的库入口。它提供游戏连接、对外类型和 CA 写入；`tools/` 与 `crates/fm27-bridge` 只依赖这个库。
+同一个 crate 里的共用核心：游戏连接、游戏状态、底层读写、取值范围校验和 CA 写入。`club`、`human`、`teams`、`players` 与 JSON 桥都调用这里，不各自实现进程连接和错误文本。
 
 ## 文档索引
 
@@ -18,7 +18,11 @@
 ## 模块
 
 ```rust
+mod bridge;
 mod club;
+mod command;
+mod core;
+mod handlers;
 mod human;
 mod players;
 mod teams;
@@ -27,6 +31,10 @@ mod upstream;
 
 | 模块 | 内容 |
 | --- | --- |
+| `bridge` | 标准输入输出的主循环、命令分发和响应封装 |
+| `command` | 请求和 CA 写入的协议类型 |
+| `core` | 连接、状态、底层读写、校验和 CA 写入 |
+| `handlers` | `status`、`players` 和 `write_ca` 的处理 |
 | `club` | 训练经理 → 人类经理控制的俱乐部 |
 | `human` | 受控俱乐部 + 关联球队 → 球队和球员 |
 | `players` | 球员对象 → 姓名、年龄、CA、PA |
@@ -54,37 +62,21 @@ human_team_players ──► PointerList + read_player
 write_player_ability ──► 校验 PA 后写回
 ```
 
-`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取；`lib.rs` 负责 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
+`club` 从训练经理的 keeper 列表得到主控俱乐部；`human` 合并俱乐部自己的球队和关联球队，返回 `Team`，再遍历这些球队读球员。`teams` 提供球队列表和关联球队的底层读取。`players` 负责单个球员的字段读取；`core` 负责连接和 CA 写回；`upstream` 只提供上游代码，不包含本仓库的业务组合。增长规则由 Python 计算，Rust 只提供名单和写入原语。
 
-对外只导出结果和写回操作，不导出内部结构：
+所有项都在 crate 内可见（`pub(crate)`），不对外导出。`main.rs` 只调用 `bridge::run_bridge()`，JSON 协议是 crate 与 Python 之间唯一的边界。
 
-```rust
-pub use fmlibre_core::Session;
-
-pub use human::{human_team_players, managed_teams};
-pub use players::Player;
-pub use teams::Team;
-
-pub struct GameStatus { ... }
-pub fn game_status(session: &Session) -> GameStatus
-pub fn write_player_ability(session: &Session, player: &Player, new_ca: u16) -> Result<(), String>
-```
-
-这样工具看到的是“球队”和“球员”，不是偏移、指针列表或游戏对象地址。以后内部换实现，工具的代码不用跟着改。
-
-`Session` 是上游的会话类型。CLI 不需要直接写它的名字；桥要把会话保存在自己的进程里，所以要能引用这个类型，又不必直接依赖 `fmlibre-core`。
-
-JSON 桥是独立 crate `crates/fm27-bridge`，只通过这里的公开 API 读取名单、状态和写回 CA。库只为 `Player` 的 `Deserialize` 依赖 `serde`，桥直接把 JSON 里的 `player` 反序列化成 `Player`；其他字段仍由桥自己解析。具体协议见 [bridge.md](bridge.md)。
+`Session` 是上游的会话类型。桥把会话保存在自己的进程里，所以要引用这个类型；Python 只通过 JSON 使用桥，不直接接触 `Session`。
 
 ## `#![cfg(windows)]`
 
-整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；在其他平台上这个库没有可做的事，所以直接不编译。
+整个 crate 只在 Windows 上编译。上游的进程读取依赖 Windows 实现；在其他平台上没有可做的事，所以直接不编译。
 
 ## `connect` 与 `connect_writable`
 
 ```rust
-pub fn connect() -> Result<Session, String>
-pub fn connect_writable() -> Result<Session, String>
+pub(crate) fn connect() -> Result<Session, String>
+pub(crate) fn connect_writable() -> Result<Session, String>
 ```
 
 两个入口共用 `connect_with(writable)`：
@@ -98,7 +90,7 @@ let process = if writable {
 Session::connect(process, ArraySource::ProfileFirst)
 ```
 
-`find_game(None)` 让上游自己找正在运行的 FM27 进程。只读工具用 `connect`，写入工具用 `connect_writable`。
+`find_game(None)` 让上游自己找正在运行的 FM27 进程。只读读取用 `connect`，写 CA 前用 `connect_writable`。
 
 `Session::connect` 由上游完成的主要工作：
 
@@ -110,23 +102,23 @@ Session::connect(process, ArraySource::ProfileFirst)
 
 两个选择：
 
-- `Process::open_read` / `open_read_write`：读取工具只要读权限；写入工具需要写权限，但上游仍然拒绝写模块代码，只允许堆数据。
+- `Process::open_read` / `open_read_write`：读取只要读权限；写入需要写权限，但上游仍然拒绝写模块代码，只允许堆数据。
 - `ArraySource::ProfileFirst`：有可用的 build profile 就按它定位，缺的部分再搜索。`ScanOnly` 会跳过 profile、全部靠扫描，对这一版没有必要。
 
-失败时统一转成 `String`。工具只关心“有没有读到”和“为什么没读到”，用不上上游的 `SessionError` 分类。
+失败时统一转成 `String`。调用方只关心“有没有读到”和“为什么没读到”，用不上上游的 `SessionError` 分类。
 
 ## `game_status`
 
 ```rust
-pub struct GameStatus {
-    pub game_date: Option<String>,
-    pub loads: Option<u64>,
+pub(crate) struct GameStatus {
+    pub(crate) game_date: Option<String>,
+    pub(crate) loads: Option<u64>,
 }
 
-pub fn game_status(session: &Session) -> GameStatus
+pub(crate) fn game_status(session: &Session) -> GameStatus
 ```
 
-把界面需要的两项状态一次读出：游戏日期格式化成 `YYYY-MM-DD`，以及游戏自己的存档计数。
+把命令行需要的两项状态一次读出：游戏日期格式化成 `YYYY-MM-DD`，以及游戏自己的存档计数。
 
 日期和存档计数读不到时返回 `None`，不报错。桥的 `status` 命令会一直轮询这个函数，读档或游戏未加载存档的瞬间不应该让整个进程退出。是否把 `None` 当成错误由调用方决定：Python 的月份监视会继续等待，桥把 `None` 原样交给 Python。
 
@@ -134,10 +126,10 @@ pub fn game_status(session: &Session) -> GameStatus
 
 ## CA 写入
 
-`write_player_ability` 直接定义在 `lib.rs`，和 `write_u16`、`check_ability` 放在一起，供桥使用：
+`write_player_ability` 直接定义在 `core.rs`，和 `write_u16`、`check_ability` 放在一起：
 
 ```rust
-pub fn write_player_ability(
+pub(crate) fn write_player_ability(
     session: &Session,
     player: &Player,
     new_ca: u16,
@@ -153,7 +145,7 @@ pub fn write_player_ability(
 
 任一步失败都返回 `Err`，不写入或不做第二次尝试。PA 检查是最后一道保险：即使 Python 的增长规则算错，也不会把 CA 写到 PA 以上。PA 仍在写入前重新读取，不用 `player.potential_ability`，避免预览后 PA 变化。
 
-CLI 的计划和写入在同一次进程里完成，地址不会过期。桥的地址由 Python 保存，写入前 Python 会比较游戏日期和存档计数，跨月或读档会要求重新预览。写入本身不校验 UID、旧 CA，也不再重新读 RTTI 类名；预览和写入通常在同一个界面流程里，间隔很短。
+桥的地址由 Python 保存，写入前 Python 会比较游戏日期和存档计数，跨月或读档会要求重新预览。写入本身不校验 UID、旧 CA，也不再重新读 RTTI 类名；预览和写入在同一次 CLI 流程里，间隔很短。
 
 CA 位于人员区块之前，`p.at` 不会给它加 `shift`，所以普通球员和球员兼教练的 CA 地址规则相同。写入要求 `session` 由 `connect_writable` 打开；只读会话会直接报错。
 
@@ -210,23 +202,25 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
 
 ```text
-crates/fm27-read/src/tests.rs       fm27-read 的单元测试（对应 lib.rs 和 players.rs）
-crates/fm27-bridge/src/tests.rs     fm27-bridge 的协议测试（对应 command.rs、bridge.rs 和 handlers.rs）
-python/tests/                     不需要游戏的 Python 测试
+crates/fm27-bridge/src/read_tests.rs   读取与写入公共逻辑的测试（对应 core.rs 和 players.rs）
+crates/fm27-bridge/src/tests.rs        桥的协议测试（对应 command.rs、bridge.rs 和 handlers.rs）
+python/tests/                          不需要游戏的 Python 测试
 ```
 
 ```rust
 #[cfg(test)]
+mod read_tests;
+#[cfg(test)]
 mod tests;
 ```
 
-`fm27-read` 和 `fm27-bridge` 的测试都放在各自 crate 的 `src/tests.rs`，对应 crate 根模块的 `mod tests;`。为了从测试模块访问内部函数，`fm27-read` 的 `age_in_tenths`、`validate_abilities` 和 `fm27-bridge` 的 `Command`、`run`、`status` 等声明为 `pub(crate)`，仍然不对外公开。测试文件里的 `crate` 指向 crate 根，因此能访问同 crate 的内部项。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到这些内部逻辑。增长规则的测试在 Python 里，见 `python/tests/test_boost.py`。
+读取测试和协议测试都在 crate 的 `src/` 下，对应根模块的 `mod read_tests;` 和 `mod tests;`。为了从测试模块访问内部函数，`age_in_tenths`、`validate_abilities` 和 `Command`、`run`、`status` 等声明为 `pub(crate)`，仍然不对外公开。测试文件里的 `crate` 指向 crate 根，因此能访问同 crate 的内部项。没有放进仓库根目录的 `tests/`，因为那是集成测试，只能访问公开 API，测不到这些内部逻辑。增长规则的测试在 Python 里，见 `python/tests/test_boost.py`。
 
 ## 必要性
 
-- 没有这个文件，每个工具都要自己找进程、自己 `Session::connect`、自己处理错误文本，各工具的代码会逐渐不一致。
-- 连接是唯一需要 `ArraySource` 和 `Process` 的地方。把它收在库里，工具就不必直接依赖 `fmlibre-core` / `fmlibre-mem`。
+- 没有这个文件，每个读取模块都要自己找进程、自己 `Session::connect`、自己处理错误文本，代码会逐渐不一致。
+- 连接是唯一需要 `ArraySource` 和 `Process` 的地方，集中后其他模块不直接依赖 `fmlibre-core` / `fmlibre-mem` 的连接细节。
 - 固定宽度的读写也放在这里，`club`、`human`、`teams`、`players` 共用同一套错误文本，不再各写一遍 `map_err`。
-- 这里不做扫描、不解析命令行。库负责“连上、读，以及把 CA 写回”。
+- 这里不做扫描、不解析命令行。核心负责“连上、读，以及把 CA 写回”。
 
 上游如果以后提供更直接的连接函数，这个文件可以变薄；当前的作用是固定一个入口，而不是锁死实现。

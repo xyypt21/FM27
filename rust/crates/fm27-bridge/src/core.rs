@@ -1,37 +1,24 @@
-//! 工具共用的 FM27 定向读取与少量写入。
+//! 游戏连接、状态、底层读写、校验和 CA 写入。
 //!
-//! 实现放在 `crates/fm27-read/src/`；`tools/` 下只保留参数与输出，业务读取都在这个库里。
-//! 只使用上游维护的 layout 与 profile，从游戏自己的指针开始读取，不扫描俱乐部总表、
-//! 球员总表或插件内存。
+//! 读取只沿游戏自己的指针进行，不扫描俱乐部总表、球员总表或插件内存。
+//! 会话由 `fm27-bridge.exe` 持有，命令行只通过 JSON 桥调用。
 
-#![cfg(windows)]
-
-mod club;
-mod human;
-mod players;
-mod teams;
-mod upstream;
-
-use fmlibre_core::{ArraySource, find_game};
+use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
-pub use fmlibre_core::Session;
+use crate::players::Player;
 
-pub use human::{human_team_players, managed_teams};
-pub use players::Player;
-pub use teams::Team;
-
-/// 一次读取到的游戏状态，供界面显示和读档判断。
+/// 一次读取到的游戏状态，供桥返回给命令行。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameStatus {
+pub(crate) struct GameStatus {
     /// `YYYY-MM-DD`；读不到日期时为 `None`。
-    pub game_date: Option<String>,
+    pub(crate) game_date: Option<String>,
     /// 游戏启动以来读过的存档数；读不到时为 `None`。
-    pub loads: Option<u64>,
+    pub(crate) loads: Option<u64>,
 }
 
 /// 读取当前日期和存档计数。
-pub fn game_status(session: &Session) -> GameStatus {
+pub(crate) fn game_status(session: &Session) -> GameStatus {
     GameStatus {
         game_date: session
             .game_date()
@@ -41,14 +28,12 @@ pub fn game_status(session: &Session) -> GameStatus {
 }
 
 /// 找到正在运行的 FM27，以只读方式打开并建立读取会话。
-pub fn connect() -> Result<Session, String> {
+pub(crate) fn connect() -> Result<Session, String> {
     connect_with(false)
 }
 
 /// 找到正在运行的 FM27，以读写方式打开并建立会话。
-///
-/// 只有需要改游戏内存的工具才用它；其余工具继续用只读的 [`connect`]。
-pub fn connect_writable() -> Result<Session, String> {
+pub(crate) fn connect_writable() -> Result<Session, String> {
     connect_with(true)
 }
 
@@ -94,10 +79,10 @@ pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), St
 }
 
 /// CA、PA 和单次 CA 增量的上限；三者的合法范围都是 `1..=200`。
-pub(crate) const ABILITY_MAX: u16 = 200;
+const ABILITY_MAX: u16 = 200;
 
 /// 年龄上限，单位整年；十分之一年就是 `AGE_MAX * 10`。
-pub(crate) const AGE_MAX: u16 = 100;
+const AGE_MAX: u16 = 100;
 
 /// 校验 CA、PA 和单次 CA 增量：必须在 `1..=200`。
 pub(crate) fn check_ability(value: u16) -> Result<(), String> {
@@ -122,8 +107,12 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
 /// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
 /// 写完再读回确认。
 ///
-/// 预览和实际写入通常在同一个界面流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
-pub fn write_player_ability(session: &Session, player: &Player, new_ca: u16) -> Result<(), String> {
+/// 预览和实际写入在同一次命令行流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
+pub(crate) fn write_player_ability(
+    session: &Session,
+    player: &Player,
+    new_ca: u16,
+) -> Result<(), String> {
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
@@ -170,6 +159,3 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;

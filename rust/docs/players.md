@@ -1,6 +1,6 @@
 # `players.rs`
 
-把一个球员对象地址变成工具需要的字段：UID、姓名、类型、年龄、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../crates/fm27-read/src/upstream.rs)。
+把一个球员对象地址变成工具需要的字段：UID、姓名、类型、年龄、CA、PA。本文件是本仓库自己的读取逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../crates/fm27-bridge/src/upstream.rs)。
 
 ## `Player`
 
@@ -18,9 +18,9 @@ pub struct Player {
 
 只保留这个工具要显示的字段。位置、合同、挂牌状态等都不读，避免为用不到的数据承担失败风险。除 `kind` 外字段都不是 `Option`：这些信息只要有一项读不出，这名球员就无法可靠显示，`read_player` 直接返回 `Err`。
 
-`address` 是球员对象地址，只在当前进程内有效；`lib.rs` 的 `write_player_ability` 用它写回 CA。`kind` 是人员区块偏移：`Some(0)` 是普通球员，`Some(0xF8)` 是球员兼教练。灰人没有能力字段，`read_player` 直接跳过，所以 `Player.kind` 实际总是 `Some`。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。库只返回这个整数，`23.0` 这样的显示文本由 Python 界面自己格式化。
+`address` 是球员对象地址，只在当前进程内有效；`lib.rs` 的 `write_player_ability` 用它写回 CA。`kind` 是人员区块偏移：`Some(0)` 是普通球员，`Some(0xF8)` 是球员兼教练。灰人没有能力字段，`read_player` 直接跳过，所以 `Player.kind` 实际总是 `Some`。`age` 的单位是十分之一年，例如 `230` 表示 23.0 岁。Rust 只返回这个整数，`23.0` 这样的显示文本由 Python 命令行自己格式化。
 
-`Player` 同时是库对外的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。它实现了 `serde::Serialize` 和 `serde::Deserialize`：桥的 `players` 直接序列化它，`write_ca` 的 `player` 直接反序列化成它；`kind` 在 JSON 里是数字，`null` 会得到 `None`。
+`Player` 同时是读取和桥共用的球员类型，`human::human_team_players` 直接返回它，不再另建一套字段相同的输出结构。它实现了 `serde::Serialize` 和 `serde::Deserialize`：桥的 `players` 直接序列化它，`write_ca` 的 `player` 直接反序列化成它；`kind` 在 JSON 里是数字，`null` 会得到 `None`。
 
 ## `read_player`
 

@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use fm27_read::Player;
+use crate::Player;
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(tag = "cmd", rename_all = "snake_case")]

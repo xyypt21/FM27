@@ -1,8 +1,8 @@
-//! `fm27-read` 私有逻辑的测试，对应 `lib.rs` 和 `players.rs`。
+//! 读取与写入公共逻辑的测试，对应 `core.rs` 和 `players.rs`。
 
 use fmlibre_core::FmDate;
 
-use super::duplicate;
+use crate::duplicate;
 use crate::players::{age_in_tenths, validate_abilities};
 
 fn date(year: u16, month: u8, day: u8) -> FmDate {

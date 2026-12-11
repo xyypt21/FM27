@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use fm27_read::Player;
+use crate::Player;
 
 use crate::bridge::run;
 use crate::command::{CaChange, Command};

@@ -19,7 +19,7 @@ pub struct Team {
 
 `address` 是球队对象地址，只在当前进程内有效。和 [club.md](club.md) 的 `Club` 一样，`Team` 只保存地址，不预先读取 UID。
 
-球队属于哪个俱乐部由 [human.md](human.md) 在读取时确定，不存进 `Team`。球队 UID 只有 `fm27-human-club` 需要，读取逻辑放在该工具里；当前 build 位于球队对象 `+0x0C`，每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
+球队属于哪个俱乐部由 [human.md](human.md) 在读取时确定，不存进 `Team`。球队 UID 当前不在 JSON 协议里输出；当前 build 位于球队对象 `+0x0C`，每支球队都有自己的值，不保证等于所属俱乐部的 UID。`+0x10` 是同一值的副本；`layout.tactics.team_id` 处的值（`+0x08`）是另一个内部 ID，不是 UID。这些偏移都不在上游 `TeamLayout` 里。
 
 ## `team_addresses`
 
@@ -69,4 +69,4 @@ human.rs
   └─ human_team_players        遍历球队 → 球员名单
 ```
 
-`teams.rs` 只依赖游戏 layout、`PointerList` 和固定宽度读取，不调用 `club.rs` 或 `human.rs`；依赖方向是单向的。`fm27-human-club` 调用 `managed_teams`，自己输出每支球队的 UID。
+`teams.rs` 只依赖游戏 layout、`PointerList` 和固定宽度读取，不调用 `club.rs` 或 `human.rs`；依赖方向是单向的。`human.rs` 的 `managed_teams` 调用它得到球队地址。

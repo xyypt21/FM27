@@ -1,8 +1,8 @@
 # `fm27-bridge`
 
-供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入仍然全部由 `fm27-read` 完成，桥只做协议转换。
+供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入由同一 crate 的读取模块完成，桥只做协议转换。
 
-桥是独立 crate `crates/fm27-bridge`：`src/bridge.rs` 保留主循环、命令分发和响应封装，请求类型在 `src/command.rs`，`status`、`players` 和 `write_ca` 的处理集中在 `src/handlers.rs`。它只依赖 `fm27-read` 的公开 API 和 `serde` / `serde_json`。
+`crates/fm27-bridge` 既是二进制也是全部读取逻辑所在的 crate：`src/bridge.rs` 保留主循环、命令分发和响应封装，请求类型在 `src/command.rs`，`status`、`players` 和 `write_ca` 的处理集中在 `src/handlers.rs`，连接和 CA 写入在 `src/core.rs`，球队和球员读取在 `club.rs`、`human.rs`、`teams.rs`、`players.rs`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -13,7 +13,7 @@ Python
 fm27-bridge.exe（常驻）
   │  持有 Option<Session>
   ▼
-fm27-read
+游戏内存
 ```
 
 ## 运行
@@ -56,7 +56,7 @@ cargo build -p fm27-bridge
 {"game_date":null,"loads":null}
 ```
 
-`game_date` 和 `loads` 读不到时是 `null`。界面可以每几秒调用一次，用来刷新状态栏和判断读档。
+`game_date` 和 `loads` 读不到时是 `null`。调用方可以每几秒调用一次，用来刷新状态和判断读档。
 
 ### `players`
 
@@ -178,13 +178,13 @@ bridge.call("write_ca", changes=[
 bridge.close()
 ```
 
-Windows 下用 `pythonw.exe` 启动界面时，`subprocess.Popen` 要加 `creationflags=0x08000000`（`CREATE_NO_WINDOW`），否则会闪出控制台窗口。
+Python 端的 `Bridge` 在 Windows 下用 `creationflags=0x08000000`（`CREATE_NO_WINDOW`）启动桥，避免闪出控制台窗口。
 
 ## 生命周期与安全
 
 会话只存在于桥进程里。游戏退出、读档切换或进程重启后，读取会返回错误；调用方关闭并重新启动桥进程即可。`status` 不会自动重连。
 
-`write_ca` 每次写入前会检查新 CA 是否高于 PA，写完再回读。但它不能防止两个桥同时写同一名球员。需要长期运行时，应由界面保证只启动一个桥进程。
+`write_ca` 每次写入前会检查新 CA 是否高于 PA，写完再回读。但它不能防止两个桥同时写同一名球员。需要长期运行时，应由调用方保证只启动一个桥进程。
 
 桥只做定向读取和 CA 写入，不扫描俱乐部总表、球员总表或插件内存。`address` 不能脱离本桥使用，它只是当前进程里的对象地址。
 
@@ -201,11 +201,18 @@ cargo test -p fm27-bridge
 ## 代码结构
 
 ```text
+crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
 crates/fm27-bridge/src/bridge.rs        主循环、命令分发和响应封装
 crates/fm27-bridge/src/command.rs       请求和 CA 写入的协议类型
 crates/fm27-bridge/src/handlers.rs      status、players 和 write_ca
+crates/fm27-bridge/src/core.rs          连接、状态、底层读写和 CA 写入
+crates/fm27-bridge/src/club.rs          训练经理 → 主控俱乐部
+crates/fm27-bridge/src/human.rs         受控球队和球员
+crates/fm27-bridge/src/teams.rs         球队列表和关联球队
+crates/fm27-bridge/src/players.rs       单个球员字段
+crates/fm27-bridge/src/upstream.rs      上游私有代码副本
+crates/fm27-bridge/src/read_tests.rs    读取与写入公共逻辑的测试
 crates/fm27-bridge/src/tests.rs         不需要游戏的协议测试
-crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
 ```
 
 `run_bridge` 是桥 crate 内的入口；会话保存在桥进程内，`Session` 不会跨进程传递。

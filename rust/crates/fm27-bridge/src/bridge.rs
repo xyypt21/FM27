@@ -12,13 +12,13 @@
 //! 启动时自动建立只读会话；`write_ca` 需要写入时会替换成读写会话。关闭标准输入时退出。
 //!
 //! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，
-//! 调用方重新发送 `connect` 即可。只做定向读取和 CA 写入，不扫描总表。
+//! 调用方重新启动桥进程即可。只做定向读取和 CA 写入，不扫描总表。
 
 use std::io::{self, BufRead, BufWriter, Write};
 
 use serde_json::{Value, json};
 
-use fm27_read::{Session, connect, connect_writable};
+use crate::{Session, connect, connect_writable};
 
 use crate::command::Command;
 use crate::handlers::{players, status, write_ca};
@@ -101,5 +101,5 @@ fn failure(message: impl Into<String>) -> Value {
 }
 
 fn not_connected() -> Value {
-    failure(r#"not connected; send {"cmd":"connect"} first"#)
+    failure("the bridge has no game session; start the bridge again")
 }
