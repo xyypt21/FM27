@@ -10,15 +10,14 @@
 //! 写回 CA 时沿用读取时记下的对象地址和人员区块偏移，先确认新 CA 不高于 PA，写完
 //! 再读回确认。预览和写入在同一次命令行流程里，所以不重新校验 UID、旧 CA 或类名。
 //!
-//! 底层内存读写、CA/PA 校验和年龄计算在 [`crate::ability`]。
+//! 定宽读写见 [`crate::memory`]，CA/PA 校验和年龄计算见 [`crate::ability`]。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 use serde::{Deserialize, Serialize};
 
-use crate::ability::{
-    age_in_tenths, check_ability, read_u16, read_u32, read_u64, validate_abilities, write_u16,
-};
+use crate::ability::{age_in_tenths, check_ability, validate_abilities};
+use crate::memory::{read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -51,7 +50,11 @@ pub(crate) struct Player {
 
 /// 读 RTTI 类名并返回人员区块偏移；灰人返回 `None`。
 ///
-/// 普通球员是 `0`，球员兼教练是 `0xF8`。读不出类名或不是已知的球员类都返回错误。
+/// 普通球员是 `0`，球员兼教练是 `0xF8`。
+///
+/// # Errors
+///
+/// 读不出类名，或类名不是已知的球员类时返回错误。
 pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>, String> {
     let class = class_of(&session.process, &session.plugin, object)
         .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
@@ -72,8 +75,12 @@ pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
 /// 读取顺序固定为 UID、姓名、出生日期、CA、PA；出生日期只用于计算年龄，不进入
-/// `Player`。灰人没有真实能力字段，直接返回 `Ok(None)`，由调用方跳过；其他类名不对
-/// 或字段读不出时返回 `Err`，不返回缺字段的球员。
+/// `Player`。灰人没有真实能力字段，直接返回 `Ok(None)`，由调用方跳过。
+///
+/// # Errors
+///
+/// 类名不对、任一字段读不出、游戏日期缺失、出生日期无效、年龄不在合法范围，或 CA/PA
+/// 校验失败时返回错误。不会返回缺字段的球员。
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
     let Some(shift) = player_shift(session, object)? else {
@@ -114,10 +121,12 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 /// 写完再读回确认。
 ///
 /// 预览和实际写入在同一次命令行流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
-///
 /// 顺序是：确认会话可写、检查新 CA 范围、选择人员区块偏移、读 PA、写入、回读。
-/// 任一步失败都返回 `Err`，不写入或不做第二次尝试；PA 在写入前重新读取，避免预览后
-/// PA 变化。灰人没有能力字段，直接拒绝。
+///
+/// # Errors
+///
+/// 会话只读、新 CA 不在 `1..=200`、球员是灰人、PA 读不出、新 CA 高于 PA，或写入后
+/// 回读不一致时返回错误。任一步失败都不会重试。
 pub(crate) fn write_player_ability(
     session: &Session,
     player: &Player,

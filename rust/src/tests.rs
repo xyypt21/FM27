@@ -1,16 +1,15 @@
 //! 不需要游戏的测试。
 //!
-//! 前半部分覆盖 `bridge.rs` 的协议行为：命令解析、非法请求和响应结构；后半部分覆盖
-//! `ability.rs`、`players.rs` 和 `human.rs` 的纯逻辑：年龄计算、能力校验和重复检测。
-//! 真正读取游戏和写回 CA 仍需要 FM27 正在运行。
+//! 覆盖 `protocol.rs` 的解析和错误响应、`human.rs` 的重复检测，以及 `ability.rs` 的
+//! 年龄计算和能力校验。真正读取游戏和写回 CA 仍需要 FM27 正在运行。
 
 use fmlibre_core::FmDate;
 use serde_json::json;
 
 use crate::ability::{age_in_tenths, validate_abilities};
-use crate::bridge::{CaChange, Command, parse};
 use crate::human::duplicate;
 use crate::players::Player;
+use crate::protocol::{CaChange, Command, parse};
 
 fn parse_command(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
