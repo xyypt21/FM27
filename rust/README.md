@@ -26,13 +26,13 @@ cargo clippy --all-targets -- -D warnings
 | `upstream.rs` | 上游 `fmlibre-core` 私有代码的逐字副本，只把 `pub(crate)` 改成 `pub`。 |
 | `tests.rs` | 不需要游戏的测试。覆盖协议解析、非法请求、重复检测、年龄计算和能力校验。 |
 
-每个源文件旁边都有对应的 `.md`，通过 `#![doc = include_str!(...)]` 作为该模块的 rustdoc 文档。生成并打开：
+文档直接写在源码里：文件顶部用 `//!` 说明模块职责、流程和边界，函数、结构体和字段用 `///` 说明参数、返回值和失败行为。生成并打开：
 
 ```text
 cargo doc --document-private-items --no-deps --open
 ```
 
-入口页是 `target/doc/fm27_bridge/index.html`，各模块的说明在左侧导航里。
+入口页是 `target/doc/fm27_bridge/index.html`，各模块的说明在左侧导航里。`--document-private-items` 是必需的，因为 crate 内部项大多是 `pub(crate)`。
 
 ## 依赖顺序
 
@@ -63,6 +63,6 @@ main.rs
 ## 边界
 
 - Rust 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；
-- Python 通过一行一个 JSON 调用桥，协议见 [src/bridge.md](src/bridge.md)；
+- Python 通过一行一个 JSON 调用桥，协议见 [src/bridge.rs](src/bridge.rs)；
 - 读取只沿游戏自己的指针走，不扫描俱乐部总表、球员总表或插件内存；
 - 不读取用不到的字段，避免为无关数据承担失败风险。

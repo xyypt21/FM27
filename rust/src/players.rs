@@ -1,4 +1,16 @@
-#![doc = include_str!("players.md")]
+//! 单个球员对象 → `Player`，以及 CA 写入。
+//!
+//! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
+//! `0xF8`。关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
+//! [`player_shift`] 归类后由调用方跳过。
+//!
+//! 读取字段的顺序是 UID、姓名、出生日期、CA、PA；出生日期只用来算年龄，不进入
+//! [`Player`]。类名不对、字段读不出或能力值超出范围都返回错误，不返回半个球员。
+//!
+//! 写回 CA 时沿用读取时记下的对象地址和人员区块偏移，先确认新 CA 不高于 PA，写完
+//! 再读回确认。预览和写入在同一次命令行流程里，所以不重新校验 UID、旧 CA 或类名。
+//!
+//! 底层内存读写、CA/PA 校验和年龄计算在 [`crate::ability`]。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
@@ -22,6 +34,7 @@ const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
 pub(crate) struct Player {
     /// 名和姓用空格连接。
     pub(crate) name: String,
+    /// 游戏里的球员 UID；同一名球员在名单里只应出现一次。
     pub(crate) uid: u32,
     /// 球员对象地址；只在本次进程内有效，写回 CA 时使用。
     pub(crate) address: u64,
@@ -30,7 +43,9 @@ pub(crate) struct Player {
     pub(crate) kind: Option<u64>,
     /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
     pub(crate) age: u16,
+    /// 当前能力 CA，合法范围 `1..=200`。
     pub(crate) current_ability: u16,
+    /// 潜在能力 PA，合法范围 `1..=200`，CA 不能高于它。
     pub(crate) potential_ability: u16,
 }
 
@@ -56,7 +71,9 @@ pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>
 
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
-/// 灰人没有真实能力字段，直接返回 `None`；其他类名不对或字段读不出时返回错误。
+/// 读取顺序固定为 UID、姓名、出生日期、CA、PA；出生日期只用于计算年龄，不进入
+/// `Player`。灰人没有真实能力字段，直接返回 `Ok(None)`，由调用方跳过；其他类名不对
+/// 或字段读不出时返回 `Err`，不返回缺字段的球员。
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
     let Some(shift) = player_shift(session, object)? else {
@@ -97,6 +114,10 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 /// 写完再读回确认。
 ///
 /// 预览和实际写入在同一次命令行流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
+///
+/// 顺序是：确认会话可写、检查新 CA 范围、选择人员区块偏移、读 PA、写入、回读。
+/// 任一步失败都返回 `Err`，不写入或不做第二次尝试；PA 在写入前重新读取，避免预览后
+/// PA 变化。灰人没有能力字段，直接拒绝。
 pub(crate) fn write_player_ability(
     session: &Session,
     player: &Player,

@@ -1,6 +1,6 @@
 # 桥客户端 `bridge.py`
 
-`bridge.py` 是 `rust/src` 的 Python 客户端：启动 `fm27-bridge.exe`，按行发送 JSON，按行读回 JSON。它不含任何 FM 读取逻辑，协议本身见 [../../rust/src/bridge.md](../../rust/src/bridge.md)。
+`bridge.py` 是 `rust/src` 的 Python 客户端：启动 `fm27-bridge.exe`，按行发送 JSON，按行读回 JSON。它不含任何 FM 读取逻辑，协议本身见 [../../rust/src/bridge.rs](../../rust/src/bridge.rs)。
 
 ## `BridgeError`
 

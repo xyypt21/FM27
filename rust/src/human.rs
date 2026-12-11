@@ -1,4 +1,14 @@
-#![doc = include_str!("human.md")]
+//! 人类经理控制的俱乐部、球队和球员。
+//!
+//! 入口是 [`managed_teams`] 和 [`human_team_players`]：前者从训练经理的 keeper 列表
+//! 找到主控俱乐部，再合并俱乐部自己的球队和关联球队；后者遍历这些球队的名单读球员。
+//!
+//! 关联球队本身就是 `db::TEAM`，直接进入结果，不再转换成所属俱乐部，也不再去对方的
+//! 球队列表里展开。球队地址或球员 UID 重复时报错，不静默去重。
+//!
+//! 读取只沿游戏自己的指针进行：训练经理 → keeper → 俱乐部 → 球队列表 → 球员名单。
+//! 灰人在 [`crate::players::read_player`] 里返回 `None`，这里直接跳过。球员字段由
+//! [`crate::players`] 读取；本文件只负责俱乐部和球队的定位、名单展开和重复检测。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
@@ -28,6 +38,10 @@ pub(crate) struct Team {
 }
 
 /// 训练经理 keeper 列表里第一个 keeper 记录的俱乐部。
+///
+/// 读取顺序是 `plugin.base + place.rva` → keeper 列表 → 第一个 keeper → 俱乐部。
+/// 正常存档只有一个 human manager，所以只读第一个 keeper，不遍历列表。读不到
+/// familiarity layout、训练经理或俱乐部类名不对时直接返回错误，不跳过。
 pub(crate) fn keeper_club(session: &Session) -> Result<Club, String> {
     let familiarity = session
         .layout
@@ -63,7 +77,10 @@ pub(crate) fn linked_teams(session: &Session, club: u64) -> Result<Vec<u64>, Str
 }
 
 /// 读 `club` 在 `offset` 处的球队指针列表，并确认每一项都是 `db::TEAM`。
-/// 头部全零时按空列表处理。
+///
+/// `layout.club.teams` 和 `layout.club.linked_teams` 都走这里，区别只在偏移。
+/// 头部全零时按空列表处理；列表本身不是合法指针列表、或某项类名不对时返回错误，
+/// 不静默跳过。
 pub(crate) fn team_addresses(
     session: &Session,
     club: u64,
@@ -85,7 +102,9 @@ pub(crate) fn team_addresses(
 }
 
 /// 人类经理控制的所有球队：主控俱乐部自己的球队，加上俱乐部关联球队列表里的球队。
-/// 同一支球队出现两次时报错。
+///
+/// 关联球队本身就是 `db::TEAM`，直接进入结果，不再转换成所属俱乐部，也不再去对方的
+/// 球队列表里展开。合并后对球队地址检测重复；同一支球队出现两次时报错，不静默去重。
 pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
     let club = keeper_club(session)?;
     let mut addresses = team_addresses(session, club.address, session.layout.club.teams)?;
@@ -99,8 +118,9 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
 
 /// 人类经理控制的所有球队里的所有球员。
 ///
-/// 只沿游戏自己的指针读取：球队 → 球队名单 → 球员对象。同一名球员出现在多支球队名单里时
-/// 报错。
+/// 只沿游戏自己的指针读取：球队 → 球队名单 → 球员对象。灰人返回 `None`，不进入结果。
+/// 同一名球员出现在多支球队名单里时按 UID 报错；所有球队都没有真实球员时，空列表也会
+/// 被 `duplicate` 拒绝。
 pub(crate) fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
     for team in managed_teams(session)? {
