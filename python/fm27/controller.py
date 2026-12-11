@@ -6,13 +6,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from typing import Protocol
 
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .model import CaChange, Observation, Player, Status, WriteResult
+from .model import CaChange, Observation, Player
 from .monitor import MonthAction, MonthError, compare
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -33,13 +33,12 @@ class Listener(Protocol):
 class Controller:
     """管理桥的启动与关闭、增长计划、自动写入和每月轮询。
 
-    保存当前桥、基线观察、计划状态和增长参数。所有运行日志都通过构造时传入的
-    `Listener` 发出。
+    保存当前桥、基线观察和增长参数。所有运行日志都通过构造时传入的 `Listener`
+    发出。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
         _baseline: 上一次月份观察，用于和下一轮比较。
-        _pending_status: 生成计划时的状态，写入前用来确认没有过期。
     """
 
     def __init__(
@@ -58,7 +57,6 @@ class Controller:
         self._listener = listener
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
-        self._pending_status: Status | None = None
         self._waiting_for_date = False
         self._delta = delta
         self._ages = ages
@@ -68,61 +66,19 @@ class Controller:
             f"{ages.ninety_age}/{ages.growth_age}"
         )
 
-    def write_pending(self, changes: Sequence[CaChange]) -> WriteResult:
-        """写入给定计划，通常由 `tick` 在月份前进后调用。
-
-        Args:
-            changes: 要写入的计划，一般来自 `_plan`。
-
-        顺序是：确认有计划和对应状态、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空计划状态。
-
-        Returns:
-            整批写入结果。
-
-        Raises:
-            RuntimeError: 计划为空、没有对应状态、游戏状态在计划生成后变化，
-                或有球员写入失败。失败时只把前三条原因拼进错误信息，已成功的
-                条目不会回滚，失败的条目也不会重试。
-        """
-        bridge = self._ensure_bridge()
-        expected = self._pending_status
-        if not changes or expected is None:
-            raise RuntimeError("there is nothing to write")
-
-        status = bridge.status()
-        before = Observation.from_status(expected)
-        now = Observation.from_status(status)
-        if before is None or before != now:
-            self._clear_pending()
-            raise RuntimeError(
-                "the game state changed since the plan was generated; plan again"
-            )
-
-        result = bridge.write_ca(changes)
-        if result.failed:
-            self._clear_pending()
-            reasons = "; ".join(
-                f"{uid}: {reason}" for uid, reason in list(result.failed.items())[:3]
-            )
-            raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
-
-        self._clear_pending()
-        self._listener.on_log(f"wrote CA for {len(result.written)} players")
-        return result
-
     def tick(self) -> None:
         """执行一次月份检查；错误写进日志，不抛给调用方。
 
         顺序是：确保桥已启动、读状态、转成 `Observation`、首次读取球员并记录
         人数、记录基线、和基线比较。比较结果的处理：
 
-        - `LOADED`：清空计划状态，重新读球员并重置基线；
-        - `ADVANCED`：重新生成计划，有计划就调用 `write_pending`，没有就记录
+        - `LOADED`：清空状态，重新读球员并重置基线；
+        - `ADVANCED`：重新生成计划；有计划就先复查状态，再写入，没有就记录
           `no CA changes`；
         - `UNCHANGED`：什么也不做。
 
         没有日期时只在第一次记录 `waiting for the in-game date`。`MonthError`
-        会重置基线、清空状态并把原因写进日志；其他异常每轮都记录，不做去重。
+        会重置基线并把原因写进日志；其他异常每轮都记录，不做去重。
         """
         try:
             bridge = self._ensure_bridge()
@@ -141,7 +97,7 @@ class Controller:
 
             if self._baseline is None:
                 players = self._require_bridge().players()
-                changes = self._plan(status, players)
+                changes = self._plan(players)
                 self._listener.on_log(
                     f"loaded {len(players)} players; "
                     f"{len(changes)} would gain CA"
@@ -153,26 +109,43 @@ class Controller:
             action = compare(self._baseline, now)
             self._baseline = now
             if action is MonthAction.LOADED:
-                self._clear_pending()
                 players = self._require_bridge().players()
                 self._listener.on_log(
                     f"save loaded; reloaded {len(players)} players, "
                     f"baseline reset to {now.label()}"
                 )
             elif action is MonthAction.ADVANCED:
-                changes = self._plan(status)
+                changes = self._plan()
                 self._listener.on_log(
                     f"{now.label()}: month advanced; "
                     f"{len(changes)} players would gain CA"
                 )
-                if changes:
-                    self.write_pending(changes)
-                    self._listener.on_log(f"{now.label()}: wrote CA automatically")
-                else:
+                if not changes:
                     self._listener.on_log(f"{now.label()}: no CA changes")
+                    return
+                latest = bridge.status()
+                before = Observation.from_status(status)
+                after = Observation.from_status(latest)
+                if before is None or before != after:
+                    raise RuntimeError(
+                        "the game state changed since the plan was generated; "
+                        "plan again"
+                    )
+                result = bridge.write_ca(changes)
+                if result.failed:
+                    reasons = "; ".join(
+                        f"{uid}: {reason}"
+                        for uid, reason in list(result.failed.items())[:3]
+                    )
+                    raise RuntimeError(
+                        f"{len(result.failed)} writes failed: {reasons}"
+                    )
+                self._listener.on_log(
+                    f"wrote CA for {len(result.written)} players"
+                )
+                self._listener.on_log(f"{now.label()}: wrote CA automatically")
         except MonthError as error:
             self._baseline = None
-            self._clear_pending()
             self._listener.on_log(
                 f"month check failed: {error}; baseline reset"
             )
@@ -201,19 +174,12 @@ class Controller:
 
     def _plan(
         self,
-        status: Status,
         players: Iterable[Player] | None = None,
     ) -> tuple[CaChange, ...]:
-        """生成计划并记录对应状态。"""
+        """生成计划；不传球员时重新读取。"""
         if players is None:
             players = self._require_bridge().players()
-        changes = boost.plan(players, self._delta, self._ages)
-        self._pending_status = status
-        return changes
-
-    def _clear_pending(self) -> None:
-        """清空计划状态。"""
-        self._pending_status = None
+        return boost.plan(players, self._delta, self._ages)
 
     def _require_bridge(self) -> Bridge:
         """返回当前桥；未启动时抛出 `BridgeError`。"""

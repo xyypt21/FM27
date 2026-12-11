@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from fm27.boost import DEFAULT_AGES, plan
+from fm27.boost import DEFAULT_AGES
 from fm27.controller import Controller
 from fm27.model import CaChange, Player, Status, WriteResult
 
@@ -64,26 +64,17 @@ class ControllerTests(unittest.TestCase):
 
         self.assertIn("loaded 1 players; 1 would gain CA", listener.logs)
 
-    def test_write_pending_writes_the_plan(self) -> None:
+    def test_tick_rejects_a_changed_state_before_writing(self) -> None:
         bridge = FakeBridge()
-        controller, _ = controller_with(bridge)
-        changes = plan((player(),), 1, DEFAULT_AGES)
+        controller, listener = controller_with(bridge)
+        statuses = [Status("2026-08-13", 1), Status("2026-09-13", 1)]
+        bridge.status = lambda: statuses.pop(0)
 
-        controller.write_pending(changes)
+        with patch("fm27.controller.Bridge.start", return_value=bridge):
+            controller.tick()
 
-        self.assertEqual([change.new_ca for change in bridge.written], [101])
-        with self.assertRaisesRegex(RuntimeError, "nothing to write"):
-            controller.write_pending(changes)
-
-    def test_write_pending_rejects_a_changed_state(self) -> None:
-        bridge = FakeBridge()
-        controller, _ = controller_with(bridge)
-        changes = plan((player(),), 1, DEFAULT_AGES)
-
-        bridge.status_value = Status("2026-08-13", 1)
-
-        with self.assertRaisesRegex(RuntimeError, "plan again"):
-            controller.write_pending(changes)
+        self.assertEqual(bridge.written, ())
+        self.assertTrue(any("plan again" in message for message in listener.logs))
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
