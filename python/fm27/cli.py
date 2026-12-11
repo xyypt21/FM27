@@ -1,4 +1,4 @@
-"""命令行：读取状态、打印名单、预览增长和持续监视。
+"""命令行：读取状态、打印名单和持续监视。
 
 `cli.py` 是 Python 端唯一的入口，负责参数解析、读取桥数据、打印表格和运行月份
 监视。增长规则在 `boost.py`，月份状态机在 `controller.py`，命令行不复制业务
@@ -9,13 +9,11 @@
 ```text
 python -m fm27 status
 python -m fm27 players
-python -m fm27 preview [增长参数]
 python -m fm27 watch [增长参数]
 ```
 
 不带子命令或使用 `--help` 时只打印帮助。`status` 和 `players` 只读一次；
-`preview` 只打印计划；`watch` 每 10 秒调用一次 `Controller.tick`，月份前进时
-自动写入。
+`watch` 每 10 秒调用一次 `Controller.tick`，月份前进时自动写入。
 """
 
 from __future__ import annotations
@@ -159,11 +157,6 @@ def format_changes(changes: Sequence[CaChange]) -> str:
     )
 
 
-def _read_players(bridge: Bridge) -> tuple[Status, tuple[Player, ...]]:
-    """一次读取状态和球员。"""
-    return bridge.status(), bridge.players()
-
-
 def run_status() -> int:
     """启动桥、打印一次状态并关闭。
 
@@ -193,48 +186,12 @@ def run_players() -> int:
     """
     bridge = Bridge.start()
     try:
-        status, players = _read_players(bridge)
+        status, players = bridge.status(), bridge.players()
     finally:
         bridge.close()
     print_status(status, sys.stdout)
     print(file=sys.stdout)
     print(format_players(players), file=sys.stdout)
-    return 0
-
-
-def run_preview(delta: int, ages: AbilityAges) -> int:
-    """读取球员、计算增长计划并打印，不写入。
-
-    Args:
-        delta: 每月增加的 CA。
-        ages: 四个年龄档。
-
-    Returns:
-        进程退出码，正常时是 `0`。
-
-    Raises:
-        BridgeError: 桥启动或读取失败。
-        ValueError: `delta` 或年龄档不合法。
-    """
-    bridge = Bridge.start()
-    try:
-        status, players = _read_players(bridge)
-    finally:
-        bridge.close()
-
-    changes = boost.plan(players, delta, ages)
-    print_status(status, sys.stdout)
-    print(file=sys.stdout)
-    if changes:
-        print(format_changes(changes), file=sys.stdout)
-    else:
-        print("no players would gain CA", file=sys.stdout)
-    print(file=sys.stdout)
-    noun = "player" if len(players) == 1 else "players"
-    print(
-        f"{len(players)} {noun}; {len(changes)} would gain CA",
-        file=sys.stdout,
-    )
     return 0
 
 
@@ -305,7 +262,7 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
 
 
 def add_growth_options(parser: argparse.ArgumentParser) -> None:
-    """给 `preview` 或 `watch` 子命令加上增长参数。
+    """给 `watch` 子命令加上增长参数。
 
     Args:
         parser: 子命令的解析器。
@@ -351,7 +308,7 @@ def settings_from(args: argparse.Namespace) -> tuple[int, AbilityAges]:
     """从命令行参数构造并校验增长设置。
 
     Args:
-        args: `preview` 或 `watch` 的解析结果。
+        args: `watch` 的解析结果。
 
     Returns:
         `(delta, ages)`，和 `boost.plan` 的输入一致。
@@ -373,19 +330,16 @@ def build_parser() -> argparse.ArgumentParser:
     """构造 `fm27` 的 argparse 解析器。
 
     Returns:
-        带有 `status`、`players`、`preview` 和 `watch` 子命令的解析器。
+        带有 `status`、`players` 和 `watch` 子命令的解析器。
     """
     parser = argparse.ArgumentParser(
         prog="fm27",
-        description="Read FM27 status and players, preview CA growth, or watch months.",
+        description="Read FM27 status and players, or watch months for CA growth.",
     )
     commands = parser.add_subparsers(dest="command", metavar="command")
 
     commands.add_parser("status", help="print the game date and save counter")
     commands.add_parser("players", help="print the human team players")
-
-    preview = commands.add_parser("preview", help="print the next CA growth plan")
-    add_growth_options(preview)
 
     watch = commands.add_parser("watch", help="write CA when the month advances")
     add_growth_options(watch)
@@ -416,8 +370,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_players()
 
         delta, ages = settings_from(args)
-        if args.command == "preview":
-            return run_preview(delta, ages)
         return run_watch(delta, ages)
     except (BridgeError, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

@@ -31,7 +31,6 @@ cargo build
 ```text
 python -m fm27 status
 python -m fm27 players
-python -m fm27 preview
 python -m fm27 watch
 ```
 
@@ -39,7 +38,6 @@ python -m fm27 watch
 
 - `status`：只读一次游戏日期和存档计数，打印后退出；
 - `players`：读取主控球队球员，按年龄排序打印 UID、姓名、年龄、CA 和 PA；
-- `preview`：读取球员并打印下一个月会加 CA 的名单，不写入；
 - `watch`：每 10 秒检查一次日期，月份前进时自动写入，按 `Ctrl+C` 停止。
 
 不带子命令或使用 `--help` 时打印帮助。
@@ -48,7 +46,7 @@ python -m fm27 watch
 
 ## 增长参数
 
-`preview` 和 `watch` 接受同一组参数：
+`watch` 接受以下参数：
 
 ```text
 --delta N
@@ -61,7 +59,7 @@ python -m fm27 watch
 例如：
 
 ```text
-python -m fm27 preview --delta 2
+python -m fm27 watch --delta 2
 python -m fm27 watch --growth-age 23 --ninety-age 21
 ```
 
@@ -94,7 +92,7 @@ Growth age  24
 - 日期倒退或一次跳过一个月时记录错误、重置基线并继续监视；
 - 写入失败会记录错误并继续监视。
 
-写前会再读一次日期和存档计数；和预览时不一致就丢弃计划，要求重新预览。写入失败的球员不会重试，避免同一月份重复加 CA。
+写前会再读一次日期和存档计数；和生成计划时不一致就丢弃计划，下一轮重新生成。写入失败的球员不会重试，避免同一月份重复加 CA。
 
 ## 写入安全
 
@@ -110,11 +108,11 @@ Growth age  24
 python/
   fm27/
     bridge.py      启动桥、发送 JSON、解析响应
-    model.py       Status、Player、Change、Observation、WriteResult
+    model.py       Status、Player、CaChange、Observation、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、预览、自动写入和月份监视
-    cli.py         命令行 status、players、preview、watch 和表格输出
+    cli.py         命令行 status、players、watch 和表格输出
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
@@ -143,12 +141,12 @@ __main__.py
 ## 推荐阅读顺序
 
 1. `__init__.py`：包总览、模块职责和一次月份增长的数据流；
-2. `model.py`：`Status`、`Player`、`Change`、`Observation` 和写入结果；
+2. `model.py`：`Status`、`Player`、`CaChange`、`Observation` 和写入结果；
 3. `bridge.py`：桥进程的生命周期、JSON 收发和协议错误；
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次观察，判断月份前进或读档；
 6. `controller.py`：桥会话、预览、自动写入和月份状态机；
-7. `cli.py`：`status`、`players`、`preview`、`watch` 和终端输出；
+7. `cli.py`：`status`、`players`、`watch` 和终端输出；
 8. `__main__.py`：`python -m fm27` 的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。

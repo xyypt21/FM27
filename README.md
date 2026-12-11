@@ -7,7 +7,7 @@ rust/
   Cargo.toml
   Cargo.lock
   src/              定向读取、CA 写入、JSON 桥和模块文档
-python/             Python 命令行：增长规则、CA 预览、月份监视
+python/             Python 命令行：增长规则、自动写入、月份监视
 ```
 
 读取、写入和 JSON 协议都在 `rust/src/` 里。Python 只负责增长规则、月份监视和写入调度。
@@ -22,7 +22,6 @@ cargo build
 cargo test
 
 cd ..\python
-python -m fm27 preview
 python -m fm27 watch
 ```
 

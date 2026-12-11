@@ -39,7 +39,7 @@ class FakeBridge:
 
 class SettingsTests(unittest.TestCase):
     def test_defaults_match_the_growth_rules(self) -> None:
-        args = cli.build_parser().parse_args(["preview"])
+        args = cli.build_parser().parse_args(["watch"])
 
         self.assertEqual(cli.settings_from(args), (1, DEFAULT_AGES))
 
@@ -74,7 +74,7 @@ class SettingsTests(unittest.TestCase):
         )
 
     def test_rejects_invalid_settings(self) -> None:
-        args = cli.build_parser().parse_args(["preview", "--delta", "0"])
+        args = cli.build_parser().parse_args(["watch", "--delta", "0"])
 
         with self.assertRaisesRegex(ValueError, "outside"):
             cli.settings_from(args)
@@ -111,17 +111,6 @@ class CommandTests(unittest.TestCase):
         self.assertIn("UID", out)
         self.assertIn("A B", out)
         self.assertIn("23.0", out)
-        self.assertTrue(bridge.closed)
-
-    def test_preview_does_not_write(self) -> None:
-        bridge = FakeBridge()
-
-        code, out, _ = self.run_main(["preview"], bridge)
-
-        self.assertEqual(code, 0)
-        self.assertIn("CA limit", out)
-        self.assertIn("101", out)
-        self.assertIn("1 player; 1 would gain CA", out)
         self.assertTrue(bridge.closed)
 
     def test_reports_a_bridge_error(self) -> None:

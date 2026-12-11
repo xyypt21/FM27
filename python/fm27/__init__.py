@@ -10,7 +10,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `boost.py`：年龄档、PA 上限和增长计划；
 - `monitor.py`：比较两次日期，判断月份前进或读档；
 - `controller.py`：桥会话、预览、自动写入和月份监视；
-- `cli.py`：`status`、`players`、`preview`、`watch` 和终端输出；
+- `cli.py`：`status`、`players`、`watch` 和终端输出；
 - `__main__.py`：`python -m fm27` 的入口。
 
 一次完整的月份增长：
@@ -31,7 +31,6 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 ```text
 python -m fm27 status
 python -m fm27 players
-python -m fm27 preview
 python -m fm27 watch
 ```
 
