@@ -121,6 +121,38 @@ python/
 
 `bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`cli.py watch` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
 
+## 依赖顺序
+
+模块之间的 `import` 关系是单向的：
+
+```text
+__main__.py
+  └─ cli.py
+       ├─ bridge.py ──► model.py
+       ├─ boost.py ───► model.py
+       ├─ monitor.py ─► model.py
+       └─ controller.py
+            ├─ bridge.py ──► model.py
+            ├─ boost.py ───► model.py
+            ├─ monitor.py ─► model.py
+            └─ model.py
+```
+
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 再组合这三个模块，负责状态机。`cli.py` 依赖 `controller.py`、`bridge.py` 和 `boost.py`，只处理参数、输出和定时。
+
+## 推荐阅读顺序
+
+1. `__init__.py`：包总览、模块职责和一次月份增长的数据流；
+2. `model.py`：`Status`、`Player`、`Change`、`Observation` 和写入结果；
+3. `bridge.py`：桥进程的生命周期、JSON 收发和协议错误；
+4. `boost.py`：年龄档、PA 上限和增长计划；
+5. `monitor.py`：比较两次观察，判断月份前进或读档；
+6. `controller.py`：桥会话、预览、自动写入和月份状态机；
+7. `cli.py`：`status`、`players`、`preview`、`watch` 和终端输出；
+8. `__main__.py`：`python -m fm27` 的入口。
+
+每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
+
 ## 查看 API 文档
 
 文档直接写在源码里：模块顶部说明职责、流程和边界；类和函数用 Google 风格列出参数、返回值和异常。生成并在浏览器里打开：
