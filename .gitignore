@@ -1,4 +1,4 @@
-/rust/target
+**/target
 **/*.exe
 __pycache__/
 *.pyc
