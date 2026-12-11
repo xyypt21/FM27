@@ -202,9 +202,9 @@ pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 只测私有逻辑的单元测试放在源文件旁边的独立文件里，源文件只保留声明：
 
 ```text
-crates/fm27-bridge/src/read_tests.rs   读取与写入公共逻辑的测试（对应 core.rs 和 players.rs）
-crates/fm27-bridge/src/tests.rs        桥的协议测试（对应 command.rs、bridge.rs 和 handlers.rs）
-python/tests/                          不需要游戏的 Python 测试
+src/read_tests.rs    读取与写入公共逻辑的测试（对应 core.rs 和 players.rs）
+src/tests.rs         桥的协议测试（对应 command.rs、bridge.rs 和 handlers.rs）
+python/tests/        不需要游戏的 Python 测试
 ```
 
 ```rust

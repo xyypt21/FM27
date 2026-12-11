@@ -1,6 +1,6 @@
 # 桥客户端 `bridge.py`
 
-`bridge.py` 是 `rust/crates/fm27-bridge` 的 Python 客户端：启动 `fm27-bridge.exe`，按行发送 JSON，按行读回 JSON。它不含任何 FM 读取逻辑，协议本身见 [../../rust/docs/bridge.md](../../rust/docs/bridge.md)。
+`bridge.py` 是 `rust/src` 的 Python 客户端：启动 `fm27-bridge.exe`，按行发送 JSON，按行读回 JSON。它不含任何 FM 读取逻辑，协议本身见 [../../rust/docs/bridge.md](../../rust/docs/bridge.md)。
 
 ## `BridgeError`
 
@@ -29,7 +29,7 @@ def start(cls) -> "Bridge"
 固定使用 `default_bridge_path()`，不支持传入路径。路径不存在时直接抛：
 
 ```text
-bridge not found at <path>; run `cargo build -p fm27-bridge` first
+bridge not found at <path>; run `cargo build` first
 ```
 
 在 Windows 上用 `CREATE_NO_WINDOW` 启动，避免弹出控制台窗口；标准输入输出都用 UTF-8 文本模式，`bufsize=1` 保证按行刷新。

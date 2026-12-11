@@ -19,7 +19,7 @@ rust/target/debug/fm27-bridge.exe
 在 `rust/` 目录：
 
 ```text
-cargo build -p fm27-bridge
+cargo build
 ```
 
 成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `rust/target/debug/fm27-bridge.exe`。
@@ -120,7 +120,7 @@ python/
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/crates/fm27-bridge/src/bridge.rs` 的客户端。`cli.py watch` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/bridge.rs` 的客户端。`cli.py watch` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
 
 ## 测试
 
@@ -134,6 +134,6 @@ python -m unittest discover -s python/tests -t python
 
 ## 常见错误
 
-- `bridge not found`：先运行 `cargo build -p fm27-bridge`；
+- `bridge not found`：先运行 `cargo build`；
 - `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后重新运行命令；
 - `the bridge is not running`：`watch` 会每 10 秒自动重试。

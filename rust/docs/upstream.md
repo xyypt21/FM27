@@ -3,7 +3,7 @@
 上游 `fmlibre-core` 留在 crate 内部、下游调不到的代码，逐字复制到这里。除公开性外不改逻辑：函数体、字段、注释都保持上游的样子。
 
 ```text
-crates/fm27-bridge/src/upstream.rs
+src/upstream.rs
   LONGEST_LIST          上游读取指针列表的上限
   PointerList           上游 transfer.rs 里的 pub(crate) PointerList
 ```
@@ -56,7 +56,7 @@ pub struct ...
 
 ### `PointerList`
 
-来自上游 `crates/fmlibre-core/src/transfer.rs`：
+来自上游 `fmlibre-core` 的 `src/transfer.rs`：
 
 ```rust
 const LONGEST_LIST: u64 = 2_000;
@@ -110,7 +110,7 @@ impl PointerList {
 Select-String -Path Cargo.lock -Pattern 'name = "fmlibre-core"' -Context 0,4
 
 # 2. 看实际使用的 rev
-cargo tree -p fm27-bridge | Select-String 'fmlibre-core'
+cargo tree | Select-String 'fmlibre-core'
 
 # 3. 在 cargo 的 checkout 里对比
 $checkout = '<checkout>\crates\fmlibre-core\src'

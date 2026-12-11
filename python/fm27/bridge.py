@@ -44,7 +44,7 @@ class Bridge:
         path = default_bridge_path()
         if not path.is_file():
             raise BridgeError(
-                f"bridge not found at {path}; run `cargo build -p fm27-bridge` first"
+                f"bridge not found at {path}; run `cargo build` first"
             )
         process = subprocess.Popen(
             [str(path)],

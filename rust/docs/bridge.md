@@ -2,7 +2,7 @@
 
 供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入由同一 crate 的读取模块完成，桥只做协议转换。
 
-`crates/fm27-bridge` 既是二进制也是全部读取逻辑所在的 crate：`src/bridge.rs` 保留主循环、命令分发和响应封装，请求类型在 `src/command.rs`，`status`、`players` 和 `write_ca` 的处理集中在 `src/handlers.rs`，连接和 CA 写入在 `src/core.rs`，球队和球员读取在 `club.rs`、`human.rs`、`teams.rs`、`players.rs`。
+`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 保留主循环、命令分发和响应封装，请求类型在 `src/command.rs`，`status`、`players` 和 `write_ca` 的处理集中在 `src/handlers.rs`，连接和 CA 写入在 `src/core.rs`，球队和球员读取在 `club.rs`、`human.rs`、`teams.rs`、`players.rs`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -21,7 +21,7 @@ fm27-bridge.exe（常驻）
 在 `rust/` 目录构建：
 
 ```text
-cargo build -p fm27-bridge
+cargo build
 ```
 
 产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥进程启动时自动以只读方式建立会话，连接失败会直接退出，由调用方重新启动。
@@ -193,7 +193,7 @@ Python 端的 `Bridge` 在 Windows 下用 `creationflags=0x08000000`（`CREATE_N
 协议解析和未连接时的行为有单元测试，在 `rust/` 目录运行：
 
 ```text
-cargo test -p fm27-bridge
+cargo test
 ```
 
 真正的读取和写入需要游戏正在运行，由使用方自己验证。
@@ -201,18 +201,18 @@ cargo test -p fm27-bridge
 ## 代码结构
 
 ```text
-crates/fm27-bridge/src/main.rs          只调用 bridge::run_bridge()
-crates/fm27-bridge/src/bridge.rs        主循环、命令分发和响应封装
-crates/fm27-bridge/src/command.rs       请求和 CA 写入的协议类型
-crates/fm27-bridge/src/handlers.rs      status、players 和 write_ca
-crates/fm27-bridge/src/core.rs          连接、状态、底层读写和 CA 写入
-crates/fm27-bridge/src/club.rs          训练经理 → 主控俱乐部
-crates/fm27-bridge/src/human.rs         受控球队和球员
-crates/fm27-bridge/src/teams.rs         球队列表和关联球队
-crates/fm27-bridge/src/players.rs       单个球员字段
-crates/fm27-bridge/src/upstream.rs      上游私有代码副本
-crates/fm27-bridge/src/read_tests.rs    读取与写入公共逻辑的测试
-crates/fm27-bridge/src/tests.rs         不需要游戏的协议测试
+src/main.rs          只调用 bridge::run_bridge()
+src/bridge.rs        主循环、命令分发和响应封装
+src/command.rs       请求和 CA 写入的协议类型
+src/handlers.rs      status、players 和 write_ca
+src/core.rs          连接、状态、底层读写和 CA 写入
+src/club.rs          训练经理 → 主控俱乐部
+src/human.rs         受控球队和球员
+src/teams.rs         球队列表和关联球队
+src/players.rs       单个球员字段
+src/upstream.rs      上游私有代码副本
+src/read_tests.rs    读取与写入公共逻辑的测试
+src/tests.rs         不需要游戏的协议测试
 ```
 
 `run_bridge` 是桥 crate 内的入口；会话保存在桥进程内，`Session` 不会跨进程传递。
