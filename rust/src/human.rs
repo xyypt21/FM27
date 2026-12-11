@@ -11,7 +11,7 @@
 
 use fmlibre_core::Session;
 
-use crate::club::{Team, keeper_club, linked_teams, team_addresses};
+use crate::club::{keeper_club, linked_teams, team_addresses};
 use crate::players::{Player, read_player};
 use crate::upstream::PointerList;
 
@@ -23,15 +23,12 @@ use crate::upstream::PointerList;
 /// # Errors
 ///
 /// 定位俱乐部或球队失败、球队列表不合法，或同一支球队出现两次时返回错误。
-pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
+pub(crate) fn managed_teams(session: &Session) -> Result<Vec<u64>, String> {
     let club = keeper_club(session)?;
-    let mut addresses = team_addresses(session, club.address, session.layout.club.teams)?;
-    addresses.extend(linked_teams(session, club.address)?);
+    let mut addresses = team_addresses(session, club, session.layout.club.teams)?;
+    addresses.extend(linked_teams(session, club)?);
     duplicate(&addresses)?;
-    Ok(addresses
-        .into_iter()
-        .map(|address| Team { address })
-        .collect())
+    Ok(addresses)
 }
 
 /// 人类经理控制的所有球队里的所有球员。
@@ -45,14 +42,9 @@ pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String> {
 pub(crate) fn human_team_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
     for team in managed_teams(session)? {
-        let list = PointerList::read(&session.process, team.address + session.layout.team.players)
+        let list = PointerList::read(&session.process, team + session.layout.team.players)
             .map_err(|error| error.to_string())?
-            .ok_or_else(|| {
-                format!(
-                    "team {:#x}: its players list is not a valid list",
-                    team.address
-                )
-            })?;
+            .ok_or_else(|| format!("team {team:#x}: its players list is not a valid list"))?;
         for object in list
             .elements(&session.process)
             .map_err(|error| error.to_string())?
