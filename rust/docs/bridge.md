@@ -11,7 +11,7 @@ Python
   │  subprocess + 一行 JSON
   ▼
 fm27-bridge.exe（常驻）
-  │  持有 Option<Session>
+  │  持有 Session
   ▼
 游戏内存
 ```
@@ -190,7 +190,7 @@ Python 端的 `Bridge` 在 Windows 下用 `creationflags=0x08000000`（`CREATE_N
 
 ## 测试
 
-协议解析和未连接时的行为有单元测试，在 `rust/` 目录运行：
+协议解析和非法请求的行为有单元测试，在 `rust/` 目录运行：
 
 ```text
 cargo test

@@ -17,7 +17,7 @@ use std::io::{self, BufRead, BufWriter, Write};
 use fmlibre_core::Session;
 use serde_json::Value;
 
-use crate::protocol::{Command, failure, not_connected, players, status, success, write_ca};
+use crate::protocol::{Command, failure, parse, players, status, success, write_ca};
 use crate::session::{connect, connect_writable};
 
 /// 运行桥的主循环，直到标准输入关闭。
@@ -26,7 +26,7 @@ pub(crate) fn run_bridge() {
     let stdout = io::stdout();
     let mut out = BufWriter::new(stdout.lock());
     let mut session = match connect() {
-        Ok(session) => Some(session),
+        Ok(session) => session,
         Err(error) => {
             eprintln!("{error}");
             return;
@@ -51,19 +51,16 @@ pub(crate) fn run_bridge() {
 }
 
 /// 处理一行请求，返回要写回的响应。
-pub(crate) fn run(session: &mut Option<Session>, request: &str) -> Value {
-    let command = match serde_json::from_str(request) {
+pub(crate) fn run(session: &mut Session, request: &str) -> Value {
+    let command = match parse(request) {
         Ok(command) => command,
-        Err(error) => return failure(format!("invalid request: {error}")),
+        Err(response) => return response,
     };
     match command {
-        Command::Status => success(status(session.as_ref())),
-        Command::Players => match session.as_ref() {
-            None => not_connected(),
-            Some(session) => match players(session) {
-                Ok(data) => success(data),
-                Err(error) => failure(error),
-            },
+        Command::Status => success(status(session)),
+        Command::Players => match players(session) {
+            Ok(data) => success(data),
+            Err(error) => failure(error),
         },
         Command::WriteCa { changes } => {
             let session = match writable_session(session) {
@@ -79,12 +76,9 @@ pub(crate) fn run(session: &mut Option<Session>, request: &str) -> Value {
 }
 
 /// 写入前确保会话可写；只读会话会被替换成新的读写会话。
-fn writable_session(session: &mut Option<Session>) -> Result<&Session, String> {
-    let writable = session
-        .as_ref()
-        .is_some_and(|session| session.process.can_write());
-    if !writable {
-        *session = Some(connect_writable()?);
+fn writable_session(session: &mut Session) -> Result<&Session, String> {
+    if !session.process.can_write() {
+        *session = connect_writable()?;
     }
-    Ok(session.as_ref().expect("the session was just connected"))
+    Ok(session)
 }

@@ -44,26 +44,12 @@ fn date(year: u16, month: u8, day: u8) -> FmDate
 
 ### `reports_an_invalid_request`
 
-把 `not json` 传给 `bridge::run`，会话为空。响应必须是：
+把 `not json` 传给 `protocol::parse`，必须返回错误响应：
 
 - `ok` 为 `false`；
 - `error` 是非空字符串。
 
 这保证无效输入不会让桥退出，调用方能收到可读的错误。
-
-### `status_without_a_connection_has_no_date`
-
-`protocol::status(None)` 必须返回：
-
-```json
-{"game_date": null, "loads": null}
-```
-
-游戏还没连接时，日期和存档计数都不可用，但 `status` 仍然是一个成功响应。
-
-### `reads_require_a_connection`
-
-在没有会话时请求 `players`，响应必须是 `ok:false`。读取命令没有会话就报错，不会返回空名单冒充成功。
 
 ## 重复检测
 

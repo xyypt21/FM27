@@ -27,18 +27,18 @@ pub(crate) struct CaChange {
     pub(crate) new_ca: u16,
 }
 
-/// 会话状态；没有会话时日期和存档数都是 null。
-pub(crate) fn status(session: Option<&Session>) -> Value {
-    match session {
-        None => json!({ "game_date": null, "loads": null }),
-        Some(session) => {
-            let status = game_status(session);
-            json!({
-                "game_date": status.game_date,
-                "loads": status.loads,
-            })
-        }
-    }
+/// 把一行请求解析成命令；格式不对时返回要写回的错误响应。
+pub(crate) fn parse(request: &str) -> Result<Command, Value> {
+    serde_json::from_str(request).map_err(|error| failure(format!("invalid request: {error}")))
+}
+
+/// 会话状态；日期和存档数读不到时都是 null。
+pub(crate) fn status(session: &Session) -> Value {
+    let status = game_status(session);
+    json!({
+        "game_date": status.game_date,
+        "loads": status.loads,
+    })
 }
 
 /// 人类经理控制的所有球队的球员，每名球员按 UID 只出现一次。
@@ -66,8 +66,4 @@ pub(crate) fn success(data: Value) -> Value {
 
 pub(crate) fn failure(message: impl Into<String>) -> Value {
     json!({ "ok": false, "error": message.into() })
-}
-
-pub(crate) fn not_connected() -> Value {
-    failure("the bridge has no game session; start the bridge again")
 }

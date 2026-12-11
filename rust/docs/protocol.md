@@ -40,19 +40,21 @@ pub(crate) struct CaChange {
 
 桥写 CA 时实际只用到 `address`、`kind` 和 `potential_ability`，保留完整 `Player` 是为了协议稳定：以后增加字段时不必改动 `write_ca` 的结构。
 
+## `parse`
+
+```rust
+pub(crate) fn parse(request: &str) -> Result<Command, Value>
+```
+
+把一行请求解析成 `Command`。格式不对时直接返回 `failure` 生成的错误响应，`bridge::run` 原样写回，不会 panic，也不会退出主循环。
+
 ## `status`
 
 ```rust
-pub(crate) fn status(session: Option<&Session>) -> Value
+pub(crate) fn status(session: &Session) -> Value
 ```
 
-没有会话时返回：
-
-```json
-{"game_date": null, "loads": null}
-```
-
-有会话时调用 `session::game_status`，把日期和存档计数原样放进响应。日期读不到时仍然是 `null`，不报错，因为桥需要继续轮询等待游戏加载存档。
+调用 `session::game_status`，把日期和存档计数原样放进响应。日期读不到时是 `null`，不报错，因为桥需要继续轮询等待游戏加载存档。
 
 ## `players`
 
@@ -95,7 +97,6 @@ pub(crate) fn write_ca(session: &Session, changes: Vec<CaChange>) -> Result<Valu
 ```rust
 pub(crate) fn success(data: Value) -> Value
 pub(crate) fn failure(message: impl Into<String>) -> Value
-pub(crate) fn not_connected() -> Value
 ```
 
-`success` 生成 `{"ok":true,"data":...}`，`failure` 生成 `{"ok":false,"error":"..."}`。`not_connected` 是固定的会话缺失错误，提示调用方重新启动桥进程。
+`success` 生成 `{"ok":true,"data":...}`，`failure` 生成 `{"ok":false,"error":"..."}`。

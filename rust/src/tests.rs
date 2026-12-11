@@ -7,12 +7,11 @@ use fmlibre_core::FmDate;
 use serde_json::json;
 
 use crate::ability::{age_in_tenths, validate_abilities};
-use crate::bridge::run;
 use crate::human::duplicate;
 use crate::players::Player;
-use crate::protocol::{CaChange, Command, status};
+use crate::protocol::{CaChange, Command, parse};
 
-fn parse(request: serde_json::Value) -> Command {
+fn parse_command(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
 }
 
@@ -34,13 +33,13 @@ fn date(year: u16, month: u8, day: u8) -> FmDate {
 
 #[test]
 fn parses_every_command() {
-    assert_eq!(parse(json!({ "cmd": "status" })), Command::Status);
-    assert_eq!(parse(json!({ "cmd": "players" })), Command::Players);
+    assert_eq!(parse_command(json!({ "cmd": "status" })), Command::Status);
+    assert_eq!(parse_command(json!({ "cmd": "players" })), Command::Players);
 }
 
 #[test]
 fn parses_ca_changes() {
-    let command = parse(json!({
+    let command = parse_command(json!({
         "cmd": "write_ca",
         "changes": [
             {
@@ -75,21 +74,7 @@ fn rejects_an_unknown_command() {
 
 #[test]
 fn reports_an_invalid_request() {
-    let mut session = None;
-    let response = run(&mut session, "not json");
-    assert_eq!(response["ok"], json!(false));
-    assert!(response["error"].as_str().is_some());
-}
-
-#[test]
-fn status_without_a_connection_has_no_date() {
-    assert_eq!(status(None), json!({ "game_date": null, "loads": null }));
-}
-
-#[test]
-fn reads_require_a_connection() {
-    let mut session = None;
-    let response = run(&mut session, r#"{"cmd":"players"}"#);
+    let response = parse("not json").expect_err("the request should fail");
     assert_eq!(response["ok"], json!(false));
     assert!(response["error"].as_str().is_some());
 }
