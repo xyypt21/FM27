@@ -1,10 +1,4 @@
-//! 单个球员对象 → `Player`，以及 CA 写入。
-//!
-//! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
-//! `0xF8`。关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
-//! [`player_shift`] 归类后由调用方跳过。
-//!
-//! 底层内存读写、CA/PA 校验和年龄计算在 [`crate::ability`]。
+#![doc = include_str!("players.md")]
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};

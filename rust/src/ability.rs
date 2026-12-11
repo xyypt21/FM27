@@ -1,10 +1,6 @@
-//! 底层内存读写、CA/PA/年龄校验和年龄计算。
-//!
-//! 读取只沿游戏自己的指针进行，不扫描俱乐部总表、球员总表或插件内存。
-//! 这里不依赖本 crate 的其他模块，是 `players` 和 `human` 的公共底层。
-//! CA 写入在 `players::write_player_ability`，这里只提供它需要的读写原语和校验。
-//! 宽度必须和字段一致：用 4 字节读指针会截断，用 8 字节读 UID 会把后面的字段一起读进来。
+#![doc = include_str!("ability.md")]
 
+// 这里的函数只做定宽读写和数值校验，不关心俱乐部、球队或球员对象。
 use fmlibre_core::FmDate;
 use fmlibre_mem::Process;
 
@@ -16,6 +12,7 @@ const AGE_MAX: u16 = 100;
 
 /// 读取 2 字节，按小端拼成 `u16`。
 pub(crate) fn read_u16(process: &Process, at: u64) -> Result<u16, String> {
+    // 上游只提供按字节读取，小端拼接放在这里。
     let bytes = process
         .read_bytes(at, 2)
         .map_err(|error| format!("could not read {at:#x}: {error}"))?;
@@ -24,6 +21,7 @@ pub(crate) fn read_u16(process: &Process, at: u64) -> Result<u16, String> {
 
 /// 读取 4 字节。
 pub(crate) fn read_u32(process: &Process, at: u64) -> Result<u32, String> {
+    // 上游的错误只有偏移，这里补上绝对地址，方便定位。
     process
         .read_u32(at)
         .map_err(|error| format!("could not read {at:#x}: {error}"))
@@ -38,6 +36,7 @@ pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String> {
 
 /// 写入 2 字节，按小端拆开。
 pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), String> {
+    // 只写 2 字节，避免碰到相邻字段。
     process
         .write_bytes(at, &value.to_le_bytes())
         .map_err(|error| format!("could not write {at:#x}: {error}"))
@@ -53,6 +52,7 @@ pub(crate) fn check_ability(value: u16) -> Result<(), String> {
 
 /// 校验年龄：`age` 是十分之一年，必须在 `1.0..=100.0`，通过后返回 `u16`。
 pub(crate) fn check_age(age: u16) -> Result<u16, String> {
+    // AGE_MAX 是整年，先换算成十分之一年再比较。
     if !(10..=AGE_MAX * 10).contains(&age) {
         return Err(format!(
             "age {}.{} is outside 1.0..=100.0",

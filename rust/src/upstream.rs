@@ -1,14 +1,4 @@
-//! 上游 `fmlibre-core` 的逐字副本，只把 `pub(crate)` 改成了 `pub`。
-//!
-//! 来源：<https://github.com/tozmoz/FMLibreEditor>，commit
-//! `a54aa0d277cc768fe0af42c8792c799014f1d33a`。
-//! 许可：GPL-3.0-or-later，与本仓库一致。
-//!
-//! 这里只放上游代码，不放本仓库自己的逻辑。复制是因为上游把它们标成了
-//! `pub(crate)`，下游调不到；逐字保留可以让升级时的差异只来自上游本身。函数体、字段和
-//! 文档注释都保持原样。与上游相比的其余例外（未复制的 `room`、`allow(dead_code)`）见
-//! `docs/upstream.md`。
-
+#![doc = include_str!("upstream.md")]
 #![allow(dead_code)]
 
 use fmlibre_core::MoveError;

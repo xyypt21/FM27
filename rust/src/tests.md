@@ -4,19 +4,19 @@
 
 ## 辅助函数
 
-```rust
+```rust,ignore
 fn parse(request: serde_json::Value) -> Command
 ```
 
 把 JSON 值反序列化成 `Command`，解析失败直接让测试失败。
 
-```rust
+```rust,ignore
 fn player() -> Player
 ```
 
 构造一份固定球员，用于 `write_ca` 的解析测试。地址、年龄和能力值都是占位数据，不连接游戏。
 
-```rust
+```rust,ignore
 fn date(year: u16, month: u8, day: u8) -> FmDate
 ```
 

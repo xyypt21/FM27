@@ -6,15 +6,14 @@ Football Manager 27 的定向读取与修改工具。
 rust/
   Cargo.toml
   Cargo.lock
-  src/              定向读取、CA 写入和 JSON 桥
-  docs/             各 Rust 源文件的说明
+  src/              定向读取、CA 写入、JSON 桥和模块文档
 python/             Python 命令行：增长规则、CA 预览、月份监视
 ```
 
 读取、写入和 JSON 协议都在 `rust/src/` 里。Python 只负责增长规则、月份监视和写入调度。
 
 - Rust 的文件作用和依赖顺序见 `rust/README.md`；
-- Rust 每个源文件的详细说明见 `rust/docs/README.md`；
+- Rust 每个模块的详细说明在 `rust/src/*.md`，用 `cargo doc --document-private-items --no-deps --open` 查看；
 - Python 每个模块的说明见 `python/docs/README.md`。
 
 ```powershell

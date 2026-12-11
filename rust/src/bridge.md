@@ -53,7 +53,7 @@ cargo build
 
 ## 请求类型
 
-```rust
+```rust,ignore
 pub(crate) enum Command {
     Status,
     Players,
@@ -107,7 +107,7 @@ pub(crate) struct CaChange {
 }
 ```
 
-`address` 只在当前游戏进程内有效，写回 CA 时原样传回。`kind` 是人员区块偏移：`0` 是普通球员，`248`（`0xF8`）是球员兼教练；灰人没有真实能力字段，`players` 不会返回。`age` 是十分之一年，`245` 表示 24.5 岁。增长规则不经过桥，Python 用这些字段自己算 `new_ca`，见 [../../python/docs/boost.md](../../python/docs/boost.md)。
+`address` 只在当前游戏进程内有效，写回 CA 时原样传回。`kind` 是人员区块偏移：`0` 是普通球员，`248`（`0xF8`）是球员兼教练；灰人没有真实能力字段，`players` 不会返回。`age` 是十分之一年，`245` 表示 24.5 岁。增长规则不经过桥，Python 用这些字段自己算 `new_ca`，见 `python/docs/boost.md`。
 
 ### `write_ca`
 

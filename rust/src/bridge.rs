@@ -1,16 +1,4 @@
-//! 供 Python 等外部程序驱动的 JSON 桥：连接游戏、解析请求、执行命令并写回响应。
-//!
-//! 每个请求是一个 JSON 对象，用 `cmd` 选择操作：
-//!
-//! ```text
-//! {"cmd":"status"}
-//! {"cmd":"players"}
-//! {"cmd":"write_ca","changes":[{"player":{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120},"new_ca":102}]}
-//! ```
-//!
-//! 启动时自动建立只读会话；`write_ca` 在写入前换成读写会话，写完再切回只读。关闭标准输入时退出。
-//! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，调用方重新启动
-//! 桥进程即可。只做定向读取和 CA 写入，不扫描总表。
+#![doc = include_str!("bridge.md")]
 
 use std::io::{self, BufRead, BufWriter, Write};
 

@@ -2,7 +2,7 @@
 
 人类经理控制的俱乐部、球队和球员。从训练经理的 keeper 列表找到主控俱乐部，再合并俱乐部自己的球队和关联球队，最后遍历球队名单读球员。
 
-球员字段由 [players.md](players.md) 读取；本文件只负责俱乐部和球队的定位、名单展开和重复检测。
+球员字段由 [players.rs](crate::players) 读取；本文件只负责俱乐部和球队的定位、名单展开和重复检测。
 
 | 函数 | 返回 | 作用 |
 | --- | --- | --- |
@@ -17,7 +17,7 @@
 
 俱乐部对应 `db::CLUB`，球队对应 `db::TEAM`。两者都只保存对象地址：
 
-```rust
+```rust,ignore
 pub(crate) struct Club {
     pub(crate) address: u64,
 }
@@ -31,7 +31,7 @@ pub(crate) struct Team {
 
 ## `keeper_club`
 
-```rust
+```rust,ignore
 pub(crate) fn keeper_club(session: &Session) -> Result<Club, String>
 ```
 
@@ -52,7 +52,7 @@ keeper 列表是 `(begin, end)` 两个地址，每 8 字节一项。正常存档
 
 ## `linked_teams` 与 `team_addresses`
 
-```rust
+```rust,ignore
 pub(crate) fn linked_teams(session: &Session, club: u64) -> Result<Vec<u64>, String>
 pub(crate) fn team_addresses(session: &Session, club: u64, offset: u64) -> Result<Vec<u64>, String>
 ```
@@ -65,7 +65,7 @@ pub(crate) fn team_addresses(session: &Session, club: u64, offset: u64) -> Resul
 
 ## `managed_teams`
 
-```rust
+```rust,ignore
 pub(crate) fn managed_teams(session: &Session) -> Result<Vec<Team>, String>
 ```
 
@@ -87,7 +87,7 @@ keeper_club
 
 ## `human_team_players`
 
-```rust
+```rust,ignore
 pub(crate) fn human_team_players(session: &Session) -> Result<Vec<Player>, String>
 ```
 
@@ -107,7 +107,7 @@ managed_teams(session)
 
 ## `duplicate`
 
-```rust
+```rust,ignore
 pub(crate) fn duplicate(values: &[u64]) -> Result<(), String>
 ```
 
@@ -124,6 +124,6 @@ human.rs     主控俱乐部 → 球队列表 → 关联球队 → 球员名单
 bridge.rs    连接、协议和 JSON 主循环
 ```
 
-球队范围的判断集中在 `human.rs`，`players.rs` 只处理单个球员。增长规则在 Python 里，见 [../../python/docs/boost.md](../../python/docs/boost.md)；写回由 [players.md](players.md#write_player_ability) 的 `write_player_ability` 完成。
+球队范围的判断集中在 `human.rs`，`players.rs` 只处理单个球员。增长规则在 Python 里，见 `python/docs/boost.md`；写回由 [write_player_ability](crate::players::write_player_ability) 完成。
 
 桥的 `players` 直接复用 `human_team_players`，Python 写回时用 `Player::address`，不用再走一遍名单。

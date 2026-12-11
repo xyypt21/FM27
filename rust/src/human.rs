@@ -1,8 +1,4 @@
-//! 人类经理控制的俱乐部、球队和球员。
-//!
-//! 从训练经理的 keeper 列表找到主控俱乐部，再合并俱乐部自己的球队和关联球队。
-//! [`human_team_players`] 遍历这些球队的名单读球员。
-//! 这里只返回对象地址，不扫描俱乐部总表；球员字段由 [`crate::players`] 读取。
+#![doc = include_str!("human.md")]
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};

@@ -1,7 +1,4 @@
-//! 不需要游戏的测试。
-//!
-//! 前半部分覆盖 `bridge.rs` 的协议行为；后半部分覆盖 `ability.rs`、`players.rs` 和
-//! `human.rs` 的纯逻辑。
+#![doc = include_str!("tests.md")]
 
 use fmlibre_core::FmDate;
 use serde_json::json;

@@ -8,14 +8,14 @@
 
 ## 模块声明
 
-```rust
+```rust,ignore
 mod ability;
 mod bridge;
 mod human;
 mod players;
 mod upstream;
 
-#[cfg(test)]
+#[cfg(any(test, doc))]
 mod tests;
 ```
 
@@ -26,11 +26,11 @@ mod tests;
 - `human` 依赖 `players`、`ability` 和 `upstream`；
 - `bridge` 依赖 `players` 和 `human`，负责连接、协议和标准输入输出循环。
 
-测试模块只在 `cargo test` 时编译。
+测试模块在 `cargo test` 和 `cargo doc` 时编译；后者用来显示 `tests.md` 的内容。
 
 ## `main`
 
-```rust
+```rust,ignore
 fn main() {
     bridge::run_bridge();
 }
@@ -40,4 +40,4 @@ fn main() {
 
 ## 测试
 
-`main.rs` 本身没有测试。测试模块在文件底部按条件编译，具体内容见 [tests.md](tests.md)。
+`main.rs` 本身没有测试。测试模块在文件底部按条件编译，具体内容见 [tests.rs](crate::tests)。

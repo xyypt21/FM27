@@ -1,10 +1,10 @@
 # `players.rs`
 
-球员读取、能力校验和 CA 写入。把一个球员对象地址变成 `Player`：RTTI 类名、姓名、UID、年龄、CA、PA；写回时沿用读取时记下的地址和偏移。本文件是本仓库自己的逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](../src/upstream.rs)。
+球员读取、能力校验和 CA 写入。把一个球员对象地址变成 `Player`：RTTI 类名、姓名、UID、年龄、CA、PA；写回时沿用读取时记下的地址和偏移。本文件是本仓库自己的逻辑，不是上游副本；上游私有代码的副本在 [upstream.rs](crate::upstream)。
 
 ## `Player`
 
-```rust
+```rust,ignore
 pub(crate) struct Player {
     pub(crate) name: String,
     pub(crate) uid: u32,
@@ -24,7 +24,7 @@ pub(crate) struct Player {
 
 ## `read_player`
 
-```rust
+```rust,ignore
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String>
 ```
 
@@ -32,7 +32,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 
 ## 按类名取偏移
 
-```rust
+```rust,ignore
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
 const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
@@ -54,7 +54,7 @@ pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>
 
 ## `at`
 
-```rust
+```rust,ignore
 let at = |offset: u64| object + p.at(offset, shift);
 ```
 
@@ -64,7 +64,7 @@ CA 位于人员区块之前，偏移是 `PlayerLayout::current_ability`，所以
 
 ## 姓名
 
-```rust
+```rust,ignore
 let first_name = read_name_entry(process, read_u64(process, at(p.first_name))?)
     .ok_or_else(|| format!("player object {object:#x}: could not read the first name"))?;
 let last_name = read_name_entry(process, read_u64(process, at(p.last_name))?)
@@ -75,7 +75,7 @@ let last_name = read_name_entry(process, read_u64(process, at(p.last_name))?)
 
 ## 生日和年龄
 
-```rust
+```rust,ignore
 let date_of_birth = FmDate::from_raw(birth_day, birth_year)
     .ok_or_else(|| format!("player object {object:#x}: the date of birth is empty"))?;
 let today = session
@@ -87,11 +87,11 @@ validate_abilities(current_ability, potential_ability)
     .map_err(|error| format!("player {uid}: {error}"))?;
 ```
 
-`FmDate::from_raw` 返回 `Option`，游戏没设置日期时按错误处理。出生日期不会出现在 `Player` 里，只在这里参与年龄计算。年龄计算、CA/PA 校验和定宽内存读写的细节见 [ability.md](ability.md)。
+`FmDate::from_raw` 返回 `Option`，游戏没设置日期时按错误处理。出生日期不会出现在 `Player` 里，只在这里参与年龄计算。年龄计算、CA/PA 校验和定宽内存读写的细节见 [ability.rs](crate::ability)。
 
 ## `write_player_ability`
 
-```rust
+```rust,ignore
 pub(crate) fn write_player_ability(session: &Session, player: &Player, new_ca: u16) -> Result<(), String>
 ```
 

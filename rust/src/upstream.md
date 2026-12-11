@@ -32,14 +32,14 @@ FM27 的字段偏移还有一个可对照的来源：[barak14/fm-editor](https:/
 
 上游把它们标成 `pub(crate)`，`fmlibre-core` 之外看不到。作为下游 crate，无论用什么宏或 `unsafe` 都绕不过去。所以复制时只把：
 
-```rust
+```rust,ignore
 pub(crate) fn ...
 pub(crate) struct ...
 ```
 
 改成：
 
-```rust
+```rust,ignore
 pub fn ...
 pub struct ...
 ```
@@ -57,7 +57,7 @@ pub struct ...
 
 来自上游 `fmlibre-core` 的 `src/transfer.rs`：
 
-```rust
+```rust,ignore
 const LONGEST_LIST: u64 = 2_000;
 
 pub struct PointerList {

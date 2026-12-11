@@ -1,10 +1,10 @@
 # `ability.rs`
 
-底层内存读写、CA/PA/年龄校验和年龄计算。它不依赖本 crate 的其他模块，是 [players.md](players.md) 和 [human.md](human.md) 的公共底层；CA 写入在 `players.rs`。
+底层内存读写、CA/PA/年龄校验和年龄计算。它不依赖本 crate 的其他模块，是 [players.rs](crate::players) 和 [human.rs](crate::human) 的公共底层；CA 写入在 `players.rs`。
 
 ## 定宽内存读写
 
-```rust
+```rust,ignore
 pub(crate) fn read_u16(process: &Process, at: u64) -> Result<u16, String>
 pub(crate) fn read_u32(process: &Process, at: u64) -> Result<u32, String>
 pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String>
@@ -25,7 +25,7 @@ could not read 0x<地址>: <上游错误>
 
 ## 能力校验
 
-```rust
+```rust,ignore
 const ABILITY_MAX: u16 = 200;
 const AGE_MAX: u16 = 100;
 
@@ -42,7 +42,7 @@ pub(crate) fn validate_abilities(current_ability: u16, potential_ability: u16) -
 
 ## 年龄计算
 
-```rust
+```rust,ignore
 const DAYS_PER_YEAR: i32 = 365;
 
 pub(crate) fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String>
@@ -60,4 +60,4 @@ players.rs   单个球员的字段读取和 CA 写入
 human.rs     主控俱乐部 → 球队 → 球员名单
 ```
 
-`ability.rs` 是最底层，不知道 `Player`、俱乐部或球队；`players.rs` 只组合这些原语读取单个球员，`human.rs` 只负责名单展开。增长规则在 Python 里，见 [../../python/docs/boost.md](../../python/docs/boost.md)。
+`ability.rs` 是最底层，不知道 `Player`、俱乐部或球队；`players.rs` 只组合这些原语读取单个球员，`human.rs` 只负责名单展开。增长规则在 Python 里，见 `python/docs/boost.md`。
