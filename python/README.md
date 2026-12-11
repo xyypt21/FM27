@@ -1,9 +1,9 @@
-# FM27 Python 界面
+# FM27 Python 命令行与界面
 
-Python 界面负责增长规则、月份监视和确认写入。Rust 只负责读取名单和写回 CA。
+Python 端负责增长规则、月份监视和写入调度。Rust 只负责读取名单和写回 CA。
 
 ```text
-Python GUI
+Python CLI / GUI
   ├─ boost.py        年龄档、PA 比例、计划
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
@@ -24,7 +24,51 @@ cargo build -p fm27-bridge
 
 成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `target/debug/fm27-bridge.exe`。
 
-## 启动
+## 命令行
+
+在 `python/` 目录下运行：
+
+```text
+python -m fm27 status
+python -m fm27 players
+python -m fm27 preview
+python -m fm27 watch
+```
+
+不带子命令或使用 `ui` 时打开 Tkinter 窗口：
+
+```text
+python -m fm27
+python -m fm27 ui
+```
+
+各命令的作用：
+
+- `status`：只读一次游戏日期和存档计数，打印后退出；
+- `players`：读取主控球队球员，按年龄排序打印 UID、姓名、年龄、CA 和 PA；
+- `preview`：读取球员并打印下一个月会加 CA 的名单，不写入；
+- `watch`：每 10 秒检查一次日期，月份前进时自动写入，按 `Ctrl+C` 停止。
+
+`preview` 和 `watch` 接受同一组增长参数：
+
+```text
+--delta N
+--growth-age N
+--ninety-age N
+--eighty-age N
+--seventy-age N
+```
+
+例如：
+
+```text
+python -m fm27 preview --delta 2
+python -m fm27 watch --growth-age 23 --ninety-age 21
+```
+
+参数校验和图形界面完全一致，详细说明见 [docs/cli.md](docs/cli.md) 和 [docs/boost.md](docs/boost.md)。
+
+## 图形界面
 
 ```text
 python python/fm27_preview.pyw
@@ -33,12 +77,12 @@ python python/fm27_preview.pyw
 也可以在 `python/` 目录下：
 
 ```text
-python -m fm27
+python -m fm27 ui
 ```
 
 需要 Python 3.10 以上；界面使用标准库 `tkinter`，不需要安装第三方包。
 
-## 界面功能
+界面功能：
 
 - 启动后自动连接游戏，读取状态和名单，自动做一次预览，并开始月份监视；连接失败时每 10 秒自动重试；
 - `Growth settings`：打开对话框修改 `Delta` 和四个年龄档，按 `OK` 时校验；
@@ -94,6 +138,7 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、预览、自动写入和月份监视
+    cli.py         命令行 status、players、preview、watch 和表格输出
     ui.py          表格、居中和状态栏文字
     dialogs.py     增长设置对话框
     app.py         tkinter 窗口和布局
@@ -103,7 +148,7 @@ python/
   tests/           不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `crates/fm27-bridge/src/bridge.rs` 的客户端。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `crates/fm27-bridge/src/bridge.rs` 的客户端。`cli.py` 和 `app.py` 共用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
 
 ## 测试
 
@@ -113,7 +158,7 @@ python/
 python -m unittest discover -s python/tests -t python
 ```
 
-这些测试只验证增长规则、月份比较、协议封装和字段转换，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
+这些测试只验证增长规则、月份比较、协议封装、字段转换、命令行输出和控制器状态机，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
 
 ## 常见错误
 

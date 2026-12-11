@@ -6,7 +6,7 @@ from collections.abc import Iterable, Sequence
 from typing import Protocol
 
 from . import boost
-from .boost import AbilityAges
+from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
 from .model import Change, Observation, Player, Status, WriteResult
 from .monitor import MonthAction, MonthError, compare
@@ -50,13 +50,8 @@ class Controller:
         self._waiting_for_date = False
         self._player_count = 0
         self._preview_count = 0
-        self._delta = 1
-        self._ages = AbilityAges(
-            growth_age=24,
-            ninety_age=22,
-            eighty_age=20,
-            seventy_age=18,
-        )
+        self._delta = DEFAULT_DELTA
+        self._ages = DEFAULT_AGES
 
     def settings(self) -> tuple[int, AbilityAges]:
         return self._delta, self._ages
@@ -86,8 +81,6 @@ class Controller:
             raise RuntimeError("the game state changed since the preview; preview again")
 
         result = bridge.write_ca(changes)
-        if result.written:
-            self._listener.on_log(f"wrote CA for {len(result.written)} players")
         if result.failed:
             self._clear_pending()
             reasons = "; ".join(

@@ -15,6 +15,8 @@ ABILITY_MAX = 200
 AGE_MIN = 1
 AGE_MAX = 100
 
+DEFAULT_DELTA = 1
+
 
 @dataclass(frozen=True)
 class AbilityAges:
@@ -38,6 +40,14 @@ class AbilityAges:
         else:
             return None
         return potential * percent // 100
+
+
+DEFAULT_AGES = AbilityAges(
+    growth_age=24,
+    ninety_age=22,
+    eighty_age=20,
+    seventy_age=18,
+)
 
 
 def validate_boost(delta: int, ages: AbilityAges) -> None:

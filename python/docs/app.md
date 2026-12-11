@@ -56,7 +56,7 @@
 def main() -> None
 ```
 
-`main` 直接创建 `App` 并进入 `mainloop()`；桥的位置固定按 `Bridge.default_bridge_path()` 的规则查找，不支持命令行覆盖。
+`main` 直接创建 `App` 并进入 `mainloop()`；桥的位置固定按 `Bridge.default_bridge_path()` 的规则查找，不支持命令行覆盖。`python -m fm27` 不带子命令或带 `ui` 时都会调用这个入口，其他子命令见 [cli.md](cli.md)。
 
 ## `ui.py`
 

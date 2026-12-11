@@ -1,6 +1,6 @@
 # 状态机 `controller.py`
 
-`controller.py` 负责桥会话、预览计划、自动写入和月份监视，不依赖 Tkinter。界面通过一组回调接收状态、人数、预览和日志，所以这部分逻辑可以单独测试，也便于换界面。
+`controller.py` 负责桥会话、预览计划、自动写入和月份监视，不依赖 Tkinter。界面和 `cli.py watch` 通过一组回调接收状态、人数、预览和日志，所以这部分逻辑可以单独测试，也便于换界面。
 
 ## `Listener`
 
@@ -16,7 +16,7 @@ class Listener(Protocol):
 
 ## `POLL_INTERVAL_MS`
 
-轮询间隔写死 10 秒，和原来的 `fm27-month-ca` 保持一致。`Controller` 不自己调度定时器，由界面用 `after` 每 10 秒调用一次 `tick`。
+轮询间隔写死 10 秒，和原来的 `fm27-month-ca` 保持一致。`Controller` 不自己调度定时器，由界面用 `after`、`cli.py watch` 用 `sleep` 每 10 秒调用一次 `tick`。
 
 ## `same_state`
 
