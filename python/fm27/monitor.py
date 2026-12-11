@@ -1,4 +1,8 @@
-"""月份监视：比较游戏日期和存档计数，决定是否进入下一轮增长。"""
+"""月份监视：比较前后两次观察，决定是否进入下一轮增长。
+
+这里只做比较，不读游戏、不写 CA，也不负责 10 秒定时。轮询由 `cli.py watch`
+驱动，每次把上一次观察作为 `previous`、新观察作为 `current`。
+"""
 
 from __future__ import annotations
 
@@ -8,17 +12,42 @@ from .model import Observation
 
 
 class MonthError(RuntimeError):
-    """日期倒退或一次跨过多个月。"""
+    """日期倒退或一次跨过多个月。
+
+    `Controller` 捕获后重置基线，等待下一次观察。
+    """
 
 
 class MonthAction(Enum):
+    """一次月份比较的结果。
+
+    Attributes:
+        UNCHANGED: 月份没变，什么也不做。
+        LOADED: 存档计数变化，说明读了存档或重启了游戏。
+        ADVANCED: 月份正好前进一个月，可以计算并写入增长。
+    """
+
     UNCHANGED = "unchanged"
     LOADED = "loaded"
     ADVANCED = "advanced"
 
 
 def compare(previous: Observation, current: Observation) -> MonthAction:
-    """比较两轮观察；允许月份不变、前进一个月或检测到读档。"""
+    """比较两轮观察。
+
+    判断顺序固定：先检查读档，再比较月份差。读档优先，所以读档后即使日期也
+    变了，也不会误判成一次增长。
+
+    Args:
+        previous: 上一次观察。
+        current: 这一次观察。
+
+    Returns:
+        `UNCHANGED`、`LOADED` 或 `ADVANCED`。
+
+    Raises:
+        MonthError: 月份差大于 1（跳月）或小于 0（日期倒退）。
+    """
     if current.load_changed(previous):
         return MonthAction.LOADED
 

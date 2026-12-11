@@ -14,7 +14,7 @@ python/             Python 命令行：增长规则、CA 预览、月份监视
 
 - Rust 的文件作用和依赖顺序见 `rust/README.md`；
 - Rust 每个模块的详细说明在源码的 `//!` 和 `///` 注释里，用 `cargo doc --document-private-items --no-deps --open` 查看；
-- Python 每个模块的说明见 `python/docs/README.md`。
+- Python 每个模块的说明在源码 docstring 里，用 `pdoc` 查看，方法见 `python/README.md`。
 
 ```powershell
 cd rust

@@ -1,4 +1,22 @@
-"""命令行入口：读取状态、打印名单、预览增长和持续监视。"""
+"""命令行：读取状态、打印名单、预览增长和持续监视。
+
+`cli.py` 是 Python 端唯一的入口，负责参数解析、读取桥数据、打印表格和运行月份
+监视。增长规则在 `boost.py`，月份状态机在 `controller.py`，命令行不复制业务
+逻辑。
+
+命令：
+
+```text
+python -m fm27 status
+python -m fm27 players
+python -m fm27 preview [增长参数]
+python -m fm27 watch [增长参数]
+```
+
+不带子命令或使用 `--help` 时只打印帮助。`status` 和 `players` 只读一次；
+`preview` 只打印计划；`watch` 每 10 秒调用一次 `Controller.tick`，月份前进时
+自动写入。
+"""
 
 from __future__ import annotations
 
@@ -27,6 +45,7 @@ def _text_width(text: str) -> int:
 
 
 def _pad(text: str, width: int, right: bool) -> str:
+    """在文字左侧或右侧补空格到指定显示宽度。"""
     gap = " " * (width - _text_width(text))
     return gap + text if right else text + gap
 
@@ -36,7 +55,16 @@ def format_table(
     rows: Iterable[Sequence[str]],
     right: Sequence[bool],
 ) -> str:
-    """用空格和短横线拼一个简单的等宽表格。"""
+    """用空格和短横线拼一个简单的等宽表格。
+
+    Args:
+        headers: 表头文字。
+        rows: 每一行的单元格。
+        right: 每一列是否右对齐；长度必须和表头一致。
+
+    Returns:
+        多行字符串，列之间用两个空格分隔。
+    """
     body = [tuple(row) for row in rows]
     widths = [
         max(_text_width(header), *(_text_width(row[index]) for row in body))
@@ -60,14 +88,22 @@ def format_table(
 
 
 def _count(number: int, noun: str) -> str:
+    """按单复数拼数量，例如 `1 player`、`2 players`。"""
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 def _player_order(player: Player) -> tuple[int, str, int]:
+    """按年龄、姓名和 UID 排序。"""
     return player.age, player.name.casefold(), player.uid
 
 
 def print_status(status: Status, out: TextIO) -> None:
+    """把游戏日期和存档计数写到 `out`。
+
+    Args:
+        status: 桥返回的状态。
+        out: 输出目标。
+    """
     date = status.game_date or "waiting for the in-game date"
     loads = "unknown" if status.loads is None else str(status.loads)
     print(f"Game date  {date}", file=out)
@@ -75,6 +111,14 @@ def print_status(status: Status, out: TextIO) -> None:
 
 
 def format_players(players: Sequence[Player]) -> str:
+    """把球员排成 UID、姓名、年龄、CA、PA 表格。
+
+    Args:
+        players: 要显示的所有球员。
+
+    Returns:
+        按年龄、姓名、UID 排序后的表格。
+    """
     ordered = sorted(players, key=_player_order)
     return format_table(
         ("UID", "Name", "Age", "CA", "PA"),
@@ -93,6 +137,14 @@ def format_players(players: Sequence[Player]) -> str:
 
 
 def format_changes(changes: Sequence[Change]) -> str:
+    """把增长计划排成表格，包含 CA 上限和预计新 CA。
+
+    Args:
+        changes: 要显示的计划。
+
+    Returns:
+        按年龄、姓名、UID 排序后的表格。
+    """
     ordered = sorted(changes, key=_player_order)
     return format_table(
         ("UID", "Name", "Age", "CA", "CA limit", "New CA", "PA"),
@@ -113,10 +165,19 @@ def format_changes(changes: Sequence[Change]) -> str:
 
 
 def _read_players(bridge: Bridge) -> tuple[Status, tuple[Player, ...]]:
+    """一次读取状态和球员。"""
     return bridge.status(), bridge.players()
 
 
 def run_status() -> int:
+    """启动桥、打印一次状态并关闭。
+
+    Returns:
+        进程退出码，正常时是 `0`。
+
+    Raises:
+        BridgeError: 桥启动或读取失败。
+    """
     bridge = Bridge.start()
     try:
         status = bridge.status()
@@ -127,6 +188,14 @@ def run_status() -> int:
 
 
 def run_players() -> int:
+    """启动桥、打印一次球员名单并关闭。
+
+    Returns:
+        进程退出码，正常时是 `0`。
+
+    Raises:
+        BridgeError: 桥启动或读取失败。
+    """
     bridge = Bridge.start()
     try:
         status, players = _read_players(bridge)
@@ -139,6 +208,19 @@ def run_players() -> int:
 
 
 def run_preview(delta: int, ages: AbilityAges) -> int:
+    """读取球员、计算增长计划并打印，不写入。
+
+    Args:
+        delta: 每月增加的 CA。
+        ages: 四个年龄档。
+
+    Returns:
+        进程退出码，正常时是 `0`。
+
+    Raises:
+        BridgeError: 桥启动或读取失败。
+        ValueError: `delta` 或年龄档不合法。
+    """
     bridge = Bridge.start()
     try:
         status, players = _read_players(bridge)
@@ -162,18 +244,32 @@ def run_preview(delta: int, ages: AbilityAges) -> int:
 
 
 class WatchListener:
-    """把控制器日志和计划写到标准输出。"""
+    """把控制器日志和计划写到标准输出。
+
+    `watch` 只需要显示非空计划、日志和人数变化，状态和人数本身不打印。
+    """
 
     def __init__(self, out: TextIO) -> None:
+        """保存输出目标。
+
+        Args:
+            out: 日志和计划写到哪里。
+        """
         self._out = out
 
     def on_status(self, status: Status | None) -> None:
-        pass
+        """忽略状态；`watch` 通过日志显示进度。"""
 
     def on_counts(self, players: int, changes: int) -> None:
-        pass
+        """忽略人数；`watch` 通过日志显示进度。"""
 
     def on_preview(self, changes: Sequence[Change], select: bool) -> None:
+        """打印非空计划。
+
+        Args:
+            changes: 控制器生成的计划。
+            select: 为假时表示计划只是被清空，不打印。
+        """
         if not select or not changes:
             return
         print(format_changes(changes), file=self._out, flush=True)
@@ -184,11 +280,21 @@ class WatchListener:
         )
 
     def on_log(self, message: str) -> None:
+        """带 `HH:MM:SS` 前缀打印一条日志。"""
         stamp = time.strftime("%H:%M:%S")
         print(f"{stamp}  {message}", file=self._out, flush=True)
 
 
 def run_watch(delta: int, ages: AbilityAges) -> int:
+    """持续监视月份，月份前进时自动写入 CA。
+
+    Args:
+        delta: 每月增加的 CA。
+        ages: 四个年龄档。
+
+    Returns:
+        进程退出码；按 `Ctrl+C` 停止时是 `0`。
+    """
     listener = WatchListener(sys.stdout)
     controller = Controller(listener)
     controller.apply_settings(delta, ages)
@@ -211,6 +317,11 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
 
 
 def add_growth_options(parser: argparse.ArgumentParser) -> None:
+    """给 `preview` 或 `watch` 子命令加上增长参数。
+
+    Args:
+        parser: 子命令的解析器。
+    """
     parser.add_argument(
         "--delta",
         type=int,
@@ -249,6 +360,17 @@ def add_growth_options(parser: argparse.ArgumentParser) -> None:
 
 
 def settings_from(args: argparse.Namespace) -> tuple[int, AbilityAges]:
+    """从命令行参数构造并校验增长设置。
+
+    Args:
+        args: `preview` 或 `watch` 的解析结果。
+
+    Returns:
+        `(delta, ages)`，和 `boost.plan` 的输入一致。
+
+    Raises:
+        ValueError: 参数不合法，规则同 `boost.validate_boost`。
+    """
     ages = AbilityAges(
         growth_age=args.growth_age,
         ninety_age=args.ninety_age,
@@ -260,6 +382,11 @@ def settings_from(args: argparse.Namespace) -> tuple[int, AbilityAges]:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """构造 `fm27` 的 argparse 解析器。
+
+    Returns:
+        带有 `status`、`players`、`preview` 和 `watch` 子命令的解析器。
+    """
     parser = argparse.ArgumentParser(
         prog="fm27",
         description="Read FM27 status and players, preview CA growth, or watch months.",
@@ -279,6 +406,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """解析参数并执行子命令。
+
+    Args:
+        argv: 参数列表；`None` 时使用 `sys.argv[1:]`。
+
+    Returns:
+        进程退出码。桥错误、游戏未运行、响应错误或增长参数不合法时返回 `1`；
+        按 `Ctrl+C` 中断时返回 `130`。
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command is None:

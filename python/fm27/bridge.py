@@ -1,4 +1,13 @@
-"""启动 `fm27-bridge.exe`，按行发送 JSON 请求并解析响应。"""
+"""启动 `fm27-bridge.exe`，按行发送 JSON 请求并解析响应。
+
+`bridge.py` 是 `rust/src` 的 Python 客户端，不含任何 FM 读取逻辑。协议本身见
+`rust/src/protocol.rs`：请求是一行一个 JSON 对象，响应用 `ok` 区分成功和失败。
+桥进程启动时会自己以只读方式连接游戏，`write_ca` 时临时切换成读写，写完再切回
+只读，所以 Python 侧没有单独的连接命令。
+
+`Bridge` 的所有请求串行发送；调用方仍应单线程使用，不要在上一条响应返回前从另
+一个线程发第二条。
+"""
 
 from __future__ import annotations
 
@@ -14,11 +23,19 @@ from .model import Change, Failed, Player, Status, WriteResult, Written
 
 
 class BridgeError(RuntimeError):
-    """桥返回错误、进程退出或响应无法解析。"""
+    """桥返回错误、进程退出或响应无法解析时抛出。
+
+    CLI 捕获它，写进日志并打印错误。
+    """
 
 
 def default_bridge_path() -> Path:
-    """优先使用程序同目录的桥，否则回退到仓库的 `rust/target/debug`。"""
+    """返回桥可执行文件的默认路径。
+
+    优先使用启动脚本同目录的 `fm27-bridge.exe`，没有时回退到仓库的
+    `rust/target/debug/fm27-bridge.exe`。仓库位置按本文件向上两级计算，所以从
+    任意工作目录启动都能找到构建产物。
+    """
     local = Path(sys.argv[0]).resolve().parent / "fm27-bridge.exe"
     if local.is_file():
         return local
@@ -32,15 +49,35 @@ def default_bridge_path() -> Path:
 
 
 class Bridge:
-    """一个桥进程；所有请求串行发送。"""
+    """一个桥进程；所有请求串行发送。
+
+    构造时只接管已经启动的进程；正常使用通过 `Bridge.start()`。内部锁保证同一
+    时间只有一条请求，已经关闭后调用 `call` 会报错。
+    """
 
     def __init__(self, process: subprocess.Popen[str]) -> None:
+        """接管一个已经启动的桥进程。
+
+        Args:
+            process: 标准输入输出已经接成文本管道的桥进程。
+        """
         self._process = process
         self._lock = threading.Lock()
         self._closed = False
 
     @classmethod
     def start(cls) -> Bridge:
+        """按 `default_bridge_path()` 启动桥进程。
+
+        Windows 上使用 `CREATE_NO_WINDOW`，避免弹出控制台窗口；标准输入输出都
+        用 UTF-8 文本模式，`bufsize=1` 保证按行刷新。
+
+        Returns:
+            新的 `Bridge`。
+
+        Raises:
+            BridgeError: 可执行文件不存在。
+        """
         path = default_bridge_path()
         if not path.is_file():
             raise BridgeError(
@@ -58,7 +95,24 @@ class Bridge:
         return cls(process)
 
     def call(self, cmd: str, **fields: object) -> dict[str, object]:
-        """发送一条命令，返回响应里的 `data` 对象。"""
+        """发送一条命令，返回响应里的 `data` 对象。
+
+        所有命令都经过这里：把 `{"cmd": cmd, **fields}` 序列化成一行写入标准
+        输入，再读一行标准输出。只接受 `{"ok": true, "data": {...}}` 和
+        `{"ok": false, "error": "..."}` 两种响应。
+
+        Args:
+            cmd: 命令名，例如 `"status"`、`"players"` 或 `"write_ca"`。
+            **fields: 命令的其余字段，直接并入请求对象。
+
+        Returns:
+            响应里的 `data` 对象。
+
+        Raises:
+            BridgeError: 已经关闭、桥进程已退出、管道读写失败、读到空响应、
+                响应不是合法 JSON，或 `ok`/`data` 的形状不对；桥返回
+                `ok:false` 时抛出其中的错误文本。
+        """
         with self._lock:
             if self._closed:
                 raise BridgeError("the bridge is closed")
@@ -92,14 +146,60 @@ class Bridge:
             return data
 
     def status(self) -> Status:
+        """查询当前游戏日期和存档数。
+
+        这不是探活：桥不会检查游戏进程是否还在。游戏在连接后退出时，桥仍可能
+        返回旧的会话，日期和存档数变成 `None`。
+
+        Returns:
+            当前 `Status`。
+
+        Raises:
+            BridgeError: 命令失败或桥不可用。
+        """
         return Status.from_raw(self.call("status"))
 
     def players(self) -> tuple[Player, ...]:
+        """读取人类经理控制的所有球队的球员。
+
+        Returns:
+            按桥返回顺序排列的球员元组。
+
+        Raises:
+            BridgeError: 读取失败或桥不可用。
+        """
         raw = self.call("players")
         return tuple(Player.from_raw(item) for item in raw["players"])
 
     def write_ca(self, changes: Iterable[Change]) -> WriteResult:
-        """逐条写回计划；单条失败通过 `WriteResult.failed` 返回。"""
+        """逐条写回计划。
+
+        每条 `Change` 都会转成桥要求的完整球员对象加 `new_ca`：
+
+        ```json
+        {
+          "player": {
+            "uid": 1,
+            "name": "A B",
+            "address": 4096,
+            "kind": 0,
+            "age": 245,
+            "current_ability": 100,
+            "potential_ability": 120
+          },
+          "new_ca": 102
+        }
+        ```
+
+        Args:
+            changes: 要写入的计划。
+
+        Returns:
+            整批结果；单条失败放在 `WriteResult.failed` 里，不会抛异常。
+
+        Raises:
+            BridgeError: 协议层失败或桥不可用，例如响应形状不对。
+        """
         payload = [
             {
                 "player": {
@@ -128,7 +228,11 @@ class Bridge:
         )
 
     def close(self) -> None:
-        """关闭标准输入并等待桥退出；可重复调用。"""
+        """关闭标准输入并等待桥退出。
+
+        最多等 2 秒；超时就 `kill()` 再等 2 秒，最后关闭标准输入输出。可以重复
+        调用，第二次直接返回。
+        """
         with self._lock:
             if self._closed:
                 return

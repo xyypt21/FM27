@@ -65,11 +65,11 @@ python -m fm27 preview --delta 2
 python -m fm27 watch --growth-age 23 --ninety-age 21
 ```
 
-参数校验和增长规则完全一致，详细说明见 [docs/cli.md](docs/cli.md) 和 [docs/boost.md](docs/boost.md)。
+参数校验和增长规则完全一致，规则和边界见 `boost.py` 的模块 docstring。
 
 ## 增长规则
 
-规则在 `python/fm27/boost.py`，详细说明见 [docs/boost.md](docs/boost.md)。
+规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。
 
 默认参数：
 
@@ -116,11 +116,21 @@ python/
     controller.py  桥会话、预览、自动写入和月份监视
     cli.py         命令行 status、players、preview、watch 和表格输出
     __main__.py    python -m fm27 入口
-  docs/           各模块说明，入口是 docs/README.md
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/bridge.rs` 的客户端。`cli.py watch` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`cli.py watch` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
+
+## 查看 API 文档
+
+文档直接写在源码里：模块顶部说明职责、流程和边界；类和函数用 Google 风格列出参数、返回值和异常。生成并在浏览器里打开：
+
+```text
+pip install pdoc
+pdoc --docformat google fm27
+```
+
+也可以用标准库的 `python -m pydoc fm27` 快速查看纯文本版本。`pdoc` 只是开发时的文档工具，运行时仍然只使用标准库。
 
 ## 测试
 

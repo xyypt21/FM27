@@ -1,6 +1,22 @@
 """增长规则：按年龄档位和 PA 比例计算下一个月要加的 CA。
 
-规则从 Rust 的 `boost.rs` 搬到这里；读名单和写 CA 仍由桥完成。
+规则只在 Python 里实现一份；桥只提供 `players` 和 `write_ca`，不计算年龄档，
+也不决定哪些球员要加 CA。
+
+CA 上限只按年龄分档，百分比固定，用整数除法 `potential * percent // 100`
+截断：
+
+| 年龄（默认档） | CA 上限 |
+| --- | --- |
+| `age <= seventy_age`，默认 18.0 | PA 的 70% |
+| `seventy_age < age <= eighty_age`，默认到 20.0 | PA 的 80% |
+| `eighty_age < age <= ninety_age`，默认到 22.0 | PA 的 90% |
+| `ninety_age < age <= growth_age`，默认到 24.0 | PA |
+| `age > growth_age` | 不修改 |
+
+`age` 由 Rust 在读取球员时按出生日期和游戏日期算好，单位是十分之一年，截断
+到一位小数。Python 直接和四个整岁上限比较：默认档下 18.0 岁仍是 70%，18.1
+岁进入 80%；22.4 岁进入 PA 档，24.1 岁直接跳过。
 """
 
 from __future__ import annotations
@@ -20,7 +36,14 @@ DEFAULT_DELTA = 1
 
 @dataclass(frozen=True)
 class AbilityAges:
-    """四个年龄档位；百分比固定，超过 `growth_age` 的球员不改。"""
+    """四个年龄档位；百分比固定，超过 `growth_age` 的球员不改。
+
+    Attributes:
+        growth_age: 最高可增长年龄，这一档允许 PA 的 100%。
+        ninety_age: 这一档及以下允许 PA 的 90%。
+        eighty_age: 这一档及以下允许 PA 的 80%。
+        seventy_age: 这一档及以下允许 PA 的 70%。
+    """
 
     growth_age: int
     ninety_age: int
@@ -28,7 +51,16 @@ class AbilityAges:
     seventy_age: int
 
     def ceiling(self, age: int, potential: int) -> int | None:
-        """返回这个年龄的 CA 上限；`age` 是十分之一年，超过 `growth_age` 返回 `None`。"""
+        """返回这个年龄的 CA 上限。
+
+        Args:
+            age: 年龄，单位十分之一年。
+            potential: 球员的 PA。
+
+        Returns:
+            PA 按 70%、80%、90% 或 100% 截断后的上限；超过 `growth_age`
+            时返回 `None`，表示不修改。
+        """
         if age <= self.seventy_age * 10:
             percent = 70
         elif age <= self.eighty_age * 10:
@@ -42,6 +74,7 @@ class AbilityAges:
         return potential * percent // 100
 
 
+# 默认档：24 岁及以下可以增长，之后按 22/20/18 岁逐级降低比例。
 DEFAULT_AGES = AbilityAges(
     growth_age=24,
     ninety_age=22,
@@ -51,7 +84,16 @@ DEFAULT_AGES = AbilityAges(
 
 
 def validate_boost(delta: int, ages: AbilityAges) -> None:
-    """校验 `delta` 和四个年龄档。"""
+    """校验 `delta` 和四个年龄档。
+
+    Args:
+        delta: 每月增加的 CA。
+        ages: 四个年龄档。
+
+    Raises:
+        ValueError: `delta` 不在 `1..=200`、任一档不在 `1..=100`，或不满足
+            `seventy_age <= eighty_age <= ninety_age <= growth_age`。
+    """
     if not ABILITY_MIN <= delta <= ABILITY_MAX:
         raise ValueError(f"{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}")
     for value in (
@@ -78,7 +120,23 @@ def plan(
     delta: int,
     ages: AbilityAges,
 ) -> tuple[Change, ...]:
-    """计算会改哪些球员、改到多少，不写入；达到上限的球员不会出现。"""
+    """计算会改哪些球员、改到多少，不写入。
+
+    顺序是：校验参数、遍历球员、超过 `growth_age` 的跳过、按年龄取 PA 的固定
+    比例作为上限、把 CA 增加 `delta` 且不超过上限、只保留 `new_ca` 大于当前
+    CA 的条目。
+
+    Args:
+        players: 桥读出的球员。
+        delta: 每月增加的 CA。
+        ages: 四个年龄档。
+
+    Returns:
+        按输入顺序排列的增长计划；达到上限的球员不会出现。
+
+    Raises:
+        ValueError: `delta` 或年龄档不合法，规则同 `validate_boost`。
+    """
     validate_boost(delta, ages)
 
     changes: list[Change] = []

@@ -1,1 +1,44 @@
-"""供 Python 命令行驱动 `fm27-bridge.exe` 的最小客户端。"""
+"""`fm27-bridge.exe` 的最小 Python 客户端和命令行。
+
+Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负责读取名单和写回 CA。
+两边通过标准输入输出上一行一个 JSON 通信，协议见 `rust/src/protocol.rs`。
+
+模块按职责拆分：
+
+- `model.py`：不可变数据类，桥返回值和增长计划共用；
+- `bridge.py`：桥进程的生命周期和 JSON 收发；
+- `boost.py`：年龄档、PA 上限和增长计划；
+- `monitor.py`：比较两次日期，判断月份前进或读档；
+- `controller.py`：桥会话、预览、自动写入和月份监视；
+- `cli.py`：`status`、`players`、`preview`、`watch` 和终端输出；
+- `__main__.py`：`python -m fm27` 的入口。
+
+一次完整的月份增长：
+
+```text
+命令行每 10 秒读 status
+  → 日期前进一个月
+  → 读 players（Rust 返回 Player）
+  → boost.plan 生成 Change
+  → 需要写入时临时升级为读写，写完切回只读
+  → Bridge.write_ca 发送完整 Player + new_ca
+  → Rust 检查 PA、写入、回读
+  → 命令行清空预览并重新读球员
+```
+
+运行命令：
+
+```text
+python -m fm27 status
+python -m fm27 players
+python -m fm27 preview
+python -m fm27 watch
+```
+
+查看 API 文档：
+
+```text
+pip install pdoc
+pdoc --docformat google fm27
+```
+"""
