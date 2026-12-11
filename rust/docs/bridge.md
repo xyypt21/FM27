@@ -1,8 +1,8 @@
 # `fm27-bridge`
 
-供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入由同一 crate 的读取模块完成，桥只做协议转换。
+供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入由同一 crate 的读取模块完成，桥负责连接、协议转换和进程循环。
 
-`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 负责主循环、请求解析、响应封装和会话切换，请求类型和三个命令在 `src/protocol.rs`，连接和底层读写在 `src/session.rs`，CA 写入在 `src/ability.rs`，球队和球员读取在 `clubs.rs`、`human.rs`、`players.rs`。
+`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 负责连接、游戏状态、请求类型、三个命令、响应封装和主循环，内存读写与校验在 `src/ability.rs`，球员读取与 CA 写入在 `src/players.rs`，俱乐部、球队和名单展开在 `src/human.rs`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -49,7 +49,30 @@ cargo build
 
 `bridge::parse` 把一行请求反序列化成 `Command`；失败时直接返回 `failure` 生成的 `ok:false` 响应，不再进入命令处理。
 
-`success` 把命令返回的数据包成 `{"ok":true,"data":...}`；`failure` 把错误文本包成 `{"ok":false,"error":"..."}`。这两个函数只给 `bridge.rs` 用，`protocol.rs` 的命令只返回数据或 `Result<Value, String>`。
+`success` 把命令返回的数据包成 `{"ok":true,"data":...}`；`failure` 把错误文本包成 `{"ok":false,"error":"..."}`。命令处理只返回数据或 `Result<Value, String>`，由这里统一加外层。
+
+## 请求类型
+
+```rust
+pub(crate) enum Command {
+    Status,
+    Players,
+    WriteCa { changes: Vec<CaChange> },
+}
+
+pub(crate) struct CaChange {
+    pub(crate) player: Player,
+    pub(crate) new_ca: u16,
+}
+```
+
+`serde` 用 `cmd` 字段区分命令，`rename_all = "snake_case"` 把 `WriteCa` 映射成 JSON 里的 `write_ca`。每条写入带一份完整的球员读取结果，`player` 直接反序列化成 `players::Player`，`new_ca` 是调用方算好的目标 CA。
+
+## 连接与状态
+
+`connect` 以只读方式打开游戏，`connect_writable` 以读写方式打开；两者共用 `connect_with`，通过 `find_game(None)` 找到进程，再用 `Session::connect(process, ArraySource::ProfileFirst)` 读取 build layout。
+
+`game_status` 一次读出日期和存档计数，放进 `GameStatus`。日期格式化成 `YYYY-MM-DD`；两项读不到时都是 `None`，不报错，因为桥需要继续轮询等待游戏加载存档。
 
 ## 命令
 
@@ -208,13 +231,10 @@ cargo test
 
 ```text
 src/main.rs          只调用 bridge::run_bridge()
-src/bridge.rs        主循环、解析、响应封装和会话切换
-src/protocol.rs      请求类型和三个命令
-src/session.rs       连接、游戏状态和底层内存读写
-src/ability.rs       CA/PA/年龄校验、年龄计算和 CA 写入
-src/clubs.rs         训练经理 → 主控俱乐部 → 球队
-src/human.rs         受控球队和球员
-src/players.rs       单个球员字段
+src/bridge.rs        连接、状态、请求类型、命令、响应和主循环
+src/ability.rs       内存读写、校验和年龄计算
+src/players.rs       球员读取和 CA 写入
+src/human.rs         训练经理 → 俱乐部 → 球队 → 球员
 src/upstream.rs      上游私有代码副本
 src/tests.rs         不需要游戏的协议和逻辑测试
 ```

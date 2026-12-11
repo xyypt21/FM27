@@ -1,18 +1,47 @@
-//! CA/PA/年龄校验和 CA 写入。
+//! 底层内存读写、CA/PA/年龄校验和年龄计算。
 //!
-//! 写入用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
-//! 写完再读回确认。增长规则不在这里，Rust 只执行调用方算好的目标 CA。
+//! 读取只沿游戏自己的指针进行，不扫描俱乐部总表、球员总表或插件内存。
+//! 这里不依赖本 crate 的其他模块，是 `players` 和 `human` 的公共底层。
+//! CA 写入在 `players::write_player_ability`，这里只提供它需要的读写原语和校验。
+//! 宽度必须和字段一致：用 4 字节读指针会截断，用 8 字节读 UID 会把后面的字段一起读进来。
 
-use fmlibre_core::{FmDate, Session};
-
-use crate::players::Player;
-use crate::session::{read_u16, write_u16};
+use fmlibre_core::FmDate;
+use fmlibre_mem::Process;
 
 /// CA、PA 和单次 CA 增量的上限；三者的合法范围都是 `1..=200`。
 const ABILITY_MAX: u16 = 200;
 
 /// 年龄上限，单位整年；十分之一年就是 `AGE_MAX * 10`。
 const AGE_MAX: u16 = 100;
+
+/// 读取 2 字节，按小端拼成 `u16`。
+pub(crate) fn read_u16(process: &Process, at: u64) -> Result<u16, String> {
+    let bytes = process
+        .read_bytes(at, 2)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))?;
+    Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
+}
+
+/// 读取 4 字节。
+pub(crate) fn read_u32(process: &Process, at: u64) -> Result<u32, String> {
+    process
+        .read_u32(at)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))
+}
+
+/// 读取 8 字节。
+pub(crate) fn read_u64(process: &Process, at: u64) -> Result<u64, String> {
+    process
+        .read_u64(at)
+        .map_err(|error| format!("could not read {at:#x}: {error}"))
+}
+
+/// 写入 2 字节，按小端拆开。
+pub(crate) fn write_u16(process: &Process, at: u64, value: u16) -> Result<(), String> {
+    process
+        .write_bytes(at, &value.to_le_bytes())
+        .map_err(|error| format!("could not write {at:#x}: {error}"))
+}
 
 /// 校验 CA、PA 和单次 CA 增量：必须在 `1..=200`。
 pub(crate) fn check_ability(value: u16) -> Result<(), String> {
@@ -44,46 +73,6 @@ pub(crate) fn validate_abilities(
     if current_ability > potential_ability {
         return Err(format!(
             "current ability {current_ability} is higher than potential ability {potential_ability}"
-        ));
-    }
-    Ok(())
-}
-
-/// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
-/// 写完再读回确认。
-///
-/// 预览和实际写入在同一次命令行流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
-pub(crate) fn write_player_ability(
-    session: &Session,
-    player: &Player,
-    new_ca: u16,
-) -> Result<(), String> {
-    if !session.process.can_write() {
-        return Err("the game was opened read-only".to_owned());
-    }
-    check_ability(new_ca)?;
-    let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player.kind else {
-        return Err(format!(
-            "player {}: virtual players have no ability fields",
-            player.uid
-        ));
-    };
-    let at = |offset| player.address + p.at(offset, shift);
-    let potential = read_u16(process, at(p.potential_ability))?;
-    if new_ca > potential {
-        return Err(format!(
-            "player {}: new CA {new_ca} is higher than PA {potential}",
-            player.uid
-        ));
-    }
-    let ca_at = at(p.current_ability);
-    write_u16(process, ca_at, new_ca)?;
-    let after = read_u16(process, ca_at)?;
-    if after != new_ca {
-        return Err(format!(
-            "player {}: wrote CA {new_ca}, read back {after}",
-            player.uid
         ));
     }
     Ok(())

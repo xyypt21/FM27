@@ -1,17 +1,18 @@
-//! 单个球员对象 → `Player`。
+//! 单个球员对象 → `Player`，以及 CA 写入。
 //!
 //! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
-//! `0xF8`。类名不对或字段读不出都返回错误，由调用方决定如何终止。
-//!
-//! 关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
+//! `0xF8`。关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
 //! [`player_shift`] 归类后由调用方跳过。
+//!
+//! 底层内存读写、CA/PA 校验和年龄计算在 [`crate::ability`]。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 use serde::{Deserialize, Serialize};
 
-use crate::ability::{age_in_tenths, validate_abilities};
-use crate::session::{read_u16, read_u32, read_u64};
+use crate::ability::{
+    age_in_tenths, check_ability, read_u16, read_u32, read_u64, validate_abilities, write_u16,
+};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -96,4 +97,44 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         current_ability,
         potential_ability,
     }))
+}
+
+/// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
+/// 写完再读回确认。
+///
+/// 预览和实际写入在同一次命令行流程里，间隔很短，所以不再校验 UID、旧 CA 和对象类型。
+pub(crate) fn write_player_ability(
+    session: &Session,
+    player: &Player,
+    new_ca: u16,
+) -> Result<(), String> {
+    if !session.process.can_write() {
+        return Err("the game was opened read-only".to_owned());
+    }
+    check_ability(new_ca)?;
+    let (process, p) = (&session.process, &session.layout.player);
+    let Some(shift) = player.kind else {
+        return Err(format!(
+            "player {}: virtual players have no ability fields",
+            player.uid
+        ));
+    };
+    let at = |offset| player.address + p.at(offset, shift);
+    let potential = read_u16(process, at(p.potential_ability))?;
+    if new_ca > potential {
+        return Err(format!(
+            "player {}: new CA {new_ca} is higher than PA {potential}",
+            player.uid
+        ));
+    }
+    let ca_at = at(p.current_ability);
+    write_u16(process, ca_at, new_ca)?;
+    let after = read_u16(process, ca_at)?;
+    if after != new_ca {
+        return Err(format!(
+            "player {}: wrote CA {new_ca}, read back {after}",
+            player.uid
+        ));
+    }
+    Ok(())
 }

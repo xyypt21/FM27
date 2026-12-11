@@ -1,16 +1,15 @@
 //! 不需要游戏的测试。
 //!
-//! 前半部分覆盖 `protocol.rs` 和 `bridge.rs` 的协议行为；后半部分覆盖
-//! `human.rs`、`ability.rs` 和 `players.rs` 的纯逻辑。
+//! 前半部分覆盖 `bridge.rs` 的协议行为；后半部分覆盖 `ability.rs`、`players.rs` 和
+//! `human.rs` 的纯逻辑。
 
 use fmlibre_core::FmDate;
 use serde_json::json;
 
 use crate::ability::{age_in_tenths, validate_abilities};
-use crate::bridge::parse;
+use crate::bridge::{CaChange, Command, parse};
 use crate::human::duplicate;
 use crate::players::Player;
-use crate::protocol::{CaChange, Command};
 
 fn parse_command(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")

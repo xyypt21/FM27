@@ -11,11 +11,8 @@
 ```rust
 mod ability;
 mod bridge;
-mod clubs;
 mod human;
 mod players;
-mod protocol;
-mod session;
 mod upstream;
 
 #[cfg(test)]
@@ -24,12 +21,10 @@ mod tests;
 
 模块按依赖方向排列：
 
-- `session` 和 `upstream` 是最底层；
-- `players`、`clubs` 建立在 `session` 上；
-- `ability` 依赖 `players` 和 `session`；
-- `human` 组合 `clubs`、`players` 和 `upstream`；
-- `protocol` 依赖 `ability`、`human` 和 `session`；
-- `bridge` 负责标准输入输出循环。
+- `ability` 是最底层；
+- `players` 依赖 `ability`；
+- `human` 依赖 `players`、`ability` 和 `upstream`；
+- `bridge` 依赖 `players` 和 `human`，负责连接、协议和标准输入输出循环。
 
 测试模块只在 `cargo test` 时编译。
 

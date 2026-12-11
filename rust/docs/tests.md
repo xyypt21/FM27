@@ -1,6 +1,6 @@
 # `tests.rs`
 
-不需要游戏的测试。前半部分覆盖 `protocol.rs` 和 `bridge.rs` 的协议行为，后半部分覆盖 `human.rs`、`ability.rs` 和 `players.rs` 的纯逻辑。
+不需要游戏的测试。前半部分覆盖 `bridge.rs` 的协议行为，后半部分覆盖 `ability.rs`、`players.rs` 和 `human.rs` 的纯逻辑。
 
 ## 辅助函数
 
@@ -104,4 +104,4 @@ fn date(year: u16, month: u8, day: u8) -> FmDate
 - `0` 和 `201` 都报错；
 - CA 高于 PA 时报错。
 
-这些测试覆盖 `ability.rs`、`human.rs` 和 `players.rs` 的纯逻辑，实际读取和写入仍需要游戏验证。
+这些测试覆盖 `ability.rs`、`players.rs` 和 `human.rs` 的纯逻辑，实际读取和写入仍需要游戏验证。
