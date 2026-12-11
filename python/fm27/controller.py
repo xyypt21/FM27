@@ -6,12 +6,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .model import CaChange, Observation, Player
+from .model import Observation
 from .monitor import MonthAction, MonthError, compare
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -59,7 +59,7 @@ class Controller:
         顺序是：确保桥已启动、读状态、转成 `Observation`、首次读取球员并记录
         人数、记录基线、和基线比较。比较结果的处理：
 
-        - `LOADED`：清空状态，重新读球员并重置基线；
+        - `LOADED`：重新读球员并重置基线；
         - `ADVANCED`：重新生成计划；有计划就先复查状态，再写入，没有就记录
           `no CA changes`；
         - `UNCHANGED`：什么也不做。
@@ -68,7 +68,10 @@ class Controller:
         会重置基线并把原因写进日志；其他异常每轮都记录，不做去重。
         """
         try:
-            bridge = self._ensure_bridge()
+            if self._bridge is None:
+                self._bridge = Bridge.start()
+                self._log("started the bridge; connecting read-only")
+            bridge = self._bridge
             try:
                 status = bridge.status()
             except (BridgeError, OSError):
@@ -83,8 +86,8 @@ class Controller:
             self._waiting_for_date = False
 
             if self._baseline is None:
-                players = self._require_bridge().players()
-                changes = self._plan(players)
+                players = bridge.players()
+                changes = boost.plan(players, self._delta, self._ages)
                 self._log(
                     f"loaded {len(players)} players; "
                     f"{len(changes)} would gain CA"
@@ -96,13 +99,14 @@ class Controller:
             action = compare(self._baseline, now)
             self._baseline = now
             if action is MonthAction.LOADED:
-                players = self._require_bridge().players()
+                players = bridge.players()
                 self._log(
                     f"save loaded; reloaded {len(players)} players, "
                     f"baseline reset to {now.label()}"
                 )
             elif action is MonthAction.ADVANCED:
-                changes = self._plan()
+                players = bridge.players()
+                changes = boost.plan(players, self._delta, self._ages)
                 self._log(
                     f"{now.label()}: month advanced; "
                     f"{len(changes)} players would gain CA"
@@ -149,30 +153,6 @@ class Controller:
     def close(self) -> None:
         """关闭桥进程并丢弃引用；可重复调用。"""
         self._close_bridge()
-
-    def _ensure_bridge(self) -> Bridge:
-        """返回当前桥；没有时启动一个。"""
-        if self._bridge is not None:
-            return self._bridge
-        bridge = Bridge.start()
-        self._bridge = bridge
-        self._log("started the bridge; connecting read-only")
-        return bridge
-
-    def _plan(
-        self,
-        players: Iterable[Player] | None = None,
-    ) -> tuple[CaChange, ...]:
-        """生成计划；不传球员时重新读取。"""
-        if players is None:
-            players = self._require_bridge().players()
-        return boost.plan(players, self._delta, self._ages)
-
-    def _require_bridge(self) -> Bridge:
-        """返回当前桥；未启动时抛出 `BridgeError`。"""
-        if self._bridge is None:
-            raise BridgeError("the bridge is not running")
-        return self._bridge
 
     def _close_bridge(self) -> None:
         """关闭桥并清空引用。"""
