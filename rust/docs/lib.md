@@ -13,7 +13,7 @@
 | [teams.md](teams.md) | 球队类型、球队列表和关联球队 |
 | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
 
-增长规则不在 Rust 里，见 [../python/docs/boost.md](../python/docs/boost.md)。
+增长规则不在 Rust 里，见 [../../python/docs/boost.md](../../python/docs/boost.md)。
 
 ## 模块
 
@@ -193,7 +193,7 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String>
 - `check_ability`：范围 `1..=200`，用于 CA、PA 和写回的新 CA；
 - `check_age`：`age` 是十分之一年，检查 `1.0..=100.0`，通过后返回 `u16`。
 
-`players::read_player` 用 `check_age`（在 `age_in_tenths` 里）检查年龄、用 `check_ability` 检查 CA/PA，并在 `players.rs` 里比较 `CA <= PA`；`write_player_ability` 用 `check_ability` 检查新 CA，并读取 PA 拒绝高于 PA 的写入。增长规则里的年龄档和 `delta` 校验已经移到 Python，见 [../python/docs/boost.md](../python/docs/boost.md)。
+`players::read_player` 用 `check_age`（在 `age_in_tenths` 里）检查年龄、用 `check_ability` 检查 CA/PA，并在 `players.rs` 里比较 `CA <= PA`；`write_player_ability` 用 `check_ability` 检查新 CA，并读取 PA 拒绝高于 PA 的写入。增长规则里的年龄档和 `delta` 校验已经移到 Python，见 [../../python/docs/boost.md](../../python/docs/boost.md)。
 
 ## 重复检测
 

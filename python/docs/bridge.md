@@ -1,6 +1,6 @@
 # 桥客户端 `bridge.py`
 
-`bridge.py` 是 `crates/fm27-bridge` 的 Python 客户端：启动 `fm27-bridge.exe`，按行发送 JSON，按行读回 JSON。它不含任何 FM 读取逻辑，协议本身见 [../../docs/bridge.md](../../docs/bridge.md)。
+`bridge.py` 是 `rust/crates/fm27-bridge` 的 Python 客户端：启动 `fm27-bridge.exe`，按行发送 JSON，按行读回 JSON。它不含任何 FM 读取逻辑，协议本身见 [../../rust/docs/bridge.md](../../rust/docs/bridge.md)。
 
 ## `BridgeError`
 
@@ -15,7 +15,7 @@ def default_bridge_path() -> Path
 优先级：
 
 1. 程序同目录的 `fm27-bridge.exe`；
-2. 仓库根目录的 `target/debug/fm27-bridge.exe`。
+2. 仓库根目录的 `rust/target/debug/fm27-bridge.exe`。
 
 程序目录在打包后取 `sys.executable` 的目录，否则取启动脚本 `sys.argv[0]` 的目录。仓库根目录按 `bridge.py` 的位置向上两级计算，所以从任意工作目录启动都能找到构建产物。
 

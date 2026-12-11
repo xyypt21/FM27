@@ -2,7 +2,7 @@
 
 读取 Football Manager 27 中人类经理（主控）控制的所有球队 UID 的小工具，包括第一队、青年队和二队。
 
-在仓库根目录运行：
+在 `rust/` 目录运行：
 
 ```text
 cargo run -p fm27-human-club

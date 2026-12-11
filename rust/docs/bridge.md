@@ -18,13 +18,13 @@ fm27-read
 
 ## 运行
 
-在仓库根目录构建：
+在 `rust/` 目录构建：
 
 ```text
 cargo build -p fm27-bridge
 ```
 
-产物是 `target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥进程启动时自动以只读方式建立会话，连接失败会直接退出，由调用方重新启动。
+产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥进程启动时自动以只读方式建立会话，连接失败会直接退出，由调用方重新启动。
 
 ## 请求与响应
 
@@ -78,7 +78,7 @@ cargo build -p fm27-bridge
 }
 ```
 
-`address` 只在当前游戏进程内有效，写回 CA 时原样传回。`kind` 是人员区块偏移：`0` 是普通球员，`248`（`0xF8`）是球员兼教练；灰人没有真实能力字段，`players` 不会返回。`age` 是十分之一年，`245` 表示 24.5 岁。增长规则不经过桥，Python 用这些字段自己算 `new_ca`，见 [../python/docs/boost.md](../python/docs/boost.md)。
+`address` 只在当前游戏进程内有效，写回 CA 时原样传回。`kind` 是人员区块偏移：`0` 是普通球员，`248`（`0xF8`）是球员兼教练；灰人没有真实能力字段，`players` 不会返回。`age` 是十分之一年，`245` 表示 24.5 岁。增长规则不经过桥，Python 用这些字段自己算 `new_ca`，见 [../../python/docs/boost.md](../../python/docs/boost.md)。
 
 ### `write_ca`
 
@@ -158,7 +158,7 @@ class Bridge:
 用法：
 
 ```python
-bridge = Bridge("target/debug/fm27-bridge.exe")
+bridge = Bridge("rust/target/debug/fm27-bridge.exe")
 print(bridge.call("status"))
 players = bridge.call("players")["players"]
 bridge.call("write_ca", changes=[
@@ -190,7 +190,7 @@ Windows 下用 `pythonw.exe` 启动界面时，`subprocess.Popen` 要加 `creati
 
 ## 测试
 
-协议解析和未连接时的行为有单元测试：
+协议解析和未连接时的行为有单元测试，在 `rust/` 目录运行：
 
 ```text
 cargo test -p fm27-bridge

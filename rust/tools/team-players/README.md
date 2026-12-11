@@ -2,7 +2,7 @@
 
 列出 Football Manager 27 中人类经理执教俱乐部的所有球队里的所有球员。
 
-在仓库根目录运行：
+在 `rust/` 目录运行：
 
 ```text
 cargo run -p fm27-team-players

@@ -103,7 +103,7 @@ impl PointerList {
 
 ## 维护检查
 
-升级上游后：
+升级上游后，在 `rust/` 目录运行：
 
 ```powershell
 # 1. 看 Cargo.lock 现在锁定的 commit

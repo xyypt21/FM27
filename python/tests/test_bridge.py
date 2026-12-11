@@ -197,6 +197,7 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(
                 default_bridge_path(),
                 Path(__file__).resolve().parents[2]
+                / "rust"
                 / "target"
                 / "debug"
                 / "fm27-bridge.exe",

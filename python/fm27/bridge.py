@@ -18,11 +18,17 @@ class BridgeError(RuntimeError):
 
 
 def default_bridge_path() -> Path:
-    """优先使用程序同目录的桥，否则回退到仓库的 `target/debug`。"""
+    """优先使用程序同目录的桥，否则回退到仓库的 `rust/target/debug`。"""
     local = Path(sys.argv[0]).resolve().parent / "fm27-bridge.exe"
     if local.is_file():
         return local
-    return Path(__file__).resolve().parents[2] / "target" / "debug" / "fm27-bridge.exe"
+    return (
+        Path(__file__).resolve().parents[2]
+        / "rust"
+        / "target"
+        / "debug"
+        / "fm27-bridge.exe"
+    )
 
 
 class Bridge:

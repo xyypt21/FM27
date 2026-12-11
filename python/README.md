@@ -8,7 +8,7 @@ Python CLI / GUI
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
-target/debug/fm27-bridge.exe
+rust/target/debug/fm27-bridge.exe
   │
   ▼
 fm27-read
@@ -16,13 +16,13 @@ fm27-read
 
 ## 先构建桥
 
-在仓库根目录：
+在 `rust/` 目录：
 
 ```text
 cargo build -p fm27-bridge
 ```
 
-成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `target/debug/fm27-bridge.exe`。
+成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `rust/target/debug/fm27-bridge.exe`。
 
 ## 命令行
 
@@ -148,7 +148,7 @@ python/
   tests/           不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `crates/fm27-bridge/src/bridge.rs` 的客户端。`cli.py` 和 `app.py` 共用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/crates/fm27-bridge/src/bridge.rs` 的客户端。`cli.py` 和 `app.py` 共用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
 
 ## 测试
 

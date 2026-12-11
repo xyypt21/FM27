@@ -77,6 +77,6 @@ teams               球队列表、关联球队
 players             每个球员的字段
 ```
 
-球队范围的判断集中在 `human.rs`，`teams.rs` 只提供底层读取，`players.rs` 只处理单个球员。增长规则在 Python 里，见 [../python/docs/boost.md](../python/docs/boost.md)；写回由 [lib.md](lib.md#ca-写入) 的 `write_player_ability` 完成。
+球队范围的判断集中在 `human.rs`，`teams.rs` 只提供底层读取，`players.rs` 只处理单个球员。增长规则在 Python 里，见 [../../python/docs/boost.md](../../python/docs/boost.md)；写回由 [lib.md](lib.md#ca-写入) 的 `write_player_ability` 完成。
 
 桥的 `players` 和 `fm27-team-players` 都直接复用 `human_team_players`，Python 写回时用 `Player::address`，不用再走一遍名单。
