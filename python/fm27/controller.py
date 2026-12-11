@@ -63,7 +63,6 @@ class Controller:
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
         self._pending_status: Status | None = None
-        self._players_loaded = False
         self._last_watch_error: str | None = None
         self._waiting_for_date = False
         self._delta = delta
@@ -80,7 +79,7 @@ class Controller:
         Args:
             changes: 要写入的计划，一般来自 `_plan`。
 
-        顺序是：确认有计划和对应状态、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空预览并安静地重读球员。
+        顺序是：确认有计划和对应状态、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空待写状态和预览。
 
         Returns:
             整批写入结果。
@@ -112,7 +111,6 @@ class Controller:
 
         self._clear_pending()
         self._listener.on_log(f"wrote CA for {len(result.written)} players")
-        self._load_players_quietly()
         return result
 
     def tick(self) -> None:
@@ -121,13 +119,13 @@ class Controller:
         顺序是：确保桥已启动、读状态、转成 `Observation`、首次读取球员并生成
         预览、记录基线、和基线比较。比较结果的处理：
 
-        - `LOADED`：清空待写计划和预览，重新读球员并重置基线；
+        - `LOADED`：清空待写状态和预览，重新读球员并重置基线；
         - `ADVANCED`：重新生成计划，有计划就调用 `write_pending`，没有就记录
           `no CA changes`；
         - `UNCHANGED`：什么也不做。
 
         没有日期时只在第一次记录 `waiting for the in-game date`。`MonthError`
-        会重置基线、清空计划并把原因写进日志；其他异常只在错误文字变化时记一
+        会重置基线、清空状态并把原因写进日志；其他异常只在错误文字变化时记一
         次，避免游戏未运行时每 10 秒刷屏。
         """
         try:
@@ -145,15 +143,13 @@ class Controller:
                 return
             self._waiting_for_date = False
 
-            if not self._players_loaded:
-                players = self._load_players()
+            if self._baseline is None:
+                players = self._require_bridge().players()
                 changes = self._plan(status, players)
                 self._listener.on_log(
                     f"loaded {len(players)} players; "
                     f"{len(changes)} would gain CA"
                 )
-
-            if self._baseline is None:
                 self._baseline = now
                 self._listener.on_log(f"watching from {now.label()}")
                 return
@@ -162,7 +158,7 @@ class Controller:
             self._baseline = now
             if action is MonthAction.LOADED:
                 self._clear_pending()
-                players = self._load_players()
+                players = self._require_bridge().players()
                 self._listener.on_log(
                     f"save loaded; reloaded {len(players)} players, "
                     f"baseline reset to {now.label()}"
@@ -203,20 +199,13 @@ class Controller:
         self._close_bridge()
 
     def _ensure_bridge(self) -> Bridge:
-        """返回当前桥；没有时启动一个并复位球员缓存。"""
+        """返回当前桥；没有时启动一个。"""
         if self._bridge is not None:
             return self._bridge
         bridge = Bridge.start()
         self._bridge = bridge
-        self._players_loaded = False
         self._listener.on_log("started the bridge; connecting read-only")
         return bridge
-
-    def _load_players(self) -> tuple[Player, ...]:
-        """读取球员并标记球员已经加载。"""
-        players = self._require_bridge().players()
-        self._players_loaded = True
-        return players
 
     def _plan(
         self,
@@ -235,13 +224,6 @@ class Controller:
         """通知监听器新的预览。"""
         self._listener.on_preview(tuple(changes), select)
 
-    def _load_players_quietly(self) -> None:
-        """重读球员；失败只记日志，不影响已经完成的写入。"""
-        try:
-            self._require_bridge().players()
-        except (BridgeError, OSError, KeyError, TypeError) as error:
-            self._listener.on_log(f"could not reload players: {error}")
-
     def _clear_pending(self) -> None:
         """清空待写状态和预览。"""
         self._pending_status = None
@@ -254,8 +236,7 @@ class Controller:
         return self._bridge
 
     def _close_bridge(self) -> None:
-        """关闭桥、清空引用，并标记球员缓存失效。"""
+        """关闭桥并清空引用。"""
         if self._bridge is not None:
             self._bridge.close()
             self._bridge = None
-            self._players_loaded = False
