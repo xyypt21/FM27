@@ -18,14 +18,6 @@ def player(ca: int = 100, pa: int = 120) -> Player:
     )
 
 
-class Listener:
-    def __init__(self) -> None:
-        self.logs: list[str] = []
-
-    def on_log(self, message: str) -> None:
-        self.logs.append(message)
-
-
 class FakeBridge:
     def __init__(self) -> None:
         self.status_value = Status("2026-07-13", 1)
@@ -49,24 +41,24 @@ class FakeBridge:
         self.closed = True
 
 
-def controller_with(bridge: FakeBridge) -> tuple[Controller, Listener]:
-    listener = Listener()
+def controller_with(bridge: FakeBridge) -> tuple[Controller, list[str]]:
+    logs: list[str] = []
     with patch("fm27.controller.Bridge.start", return_value=bridge):
-        controller = Controller(listener)
+        controller = Controller(logs.append)
         controller.tick()
-    return controller, listener
+    return controller, logs
 
 
 class ControllerTests(unittest.TestCase):
     def test_tick_logs_loaded_players(self) -> None:
         bridge = FakeBridge()
-        _, listener = controller_with(bridge)
+        _, logs = controller_with(bridge)
 
-        self.assertIn("loaded 1 players; 1 would gain CA", listener.logs)
+        self.assertIn("loaded 1 players; 1 would gain CA", logs)
 
     def test_tick_rejects_a_changed_state_before_writing(self) -> None:
         bridge = FakeBridge()
-        controller, listener = controller_with(bridge)
+        controller, logs = controller_with(bridge)
         statuses = [Status("2026-08-13", 1), Status("2026-09-13", 1)]
         bridge.status = lambda: statuses.pop(0)
 
@@ -74,7 +66,7 @@ class ControllerTests(unittest.TestCase):
             controller.tick()
 
         self.assertEqual(bridge.written, ())
-        self.assertTrue(any("plan again" in message for message in listener.logs))
+        self.assertTrue(any("plan again" in message for message in logs))
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
@@ -90,15 +82,15 @@ class ControllerTests(unittest.TestCase):
     def test_uses_constructor_settings(self) -> None:
         bridge = FakeBridge()
         ages = DEFAULT_AGES
-        listener = Listener()
+        logs: list[str] = []
         with patch("fm27.controller.Bridge.start", return_value=bridge):
-            controller = Controller(listener, 2, ages)
+            controller = Controller(logs.append, 2, ages)
             controller.tick()
             bridge.status_value = Status("2026-08-13", 1)
             controller.tick()
 
         self.assertEqual([change.new_ca for change in bridge.written], [102])
-        self.assertIn("growth settings", listener.logs[0])
+        self.assertIn("growth settings", logs[0])
 
 
 if __name__ == "__main__":

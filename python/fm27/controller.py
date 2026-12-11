@@ -1,13 +1,12 @@
 """桥会话、增长计划、自动写入和月份监视。
 
-`Controller` 不直接输出：日志通过 `Listener.on_log` 交给调用方，所以状态机可以
+`Controller` 不直接输出：日志通过构造时传入的回调交给调用方，所以状态机可以
 单独测试。`cli.py watch` 只负责实现回调、定时调用 `tick` 和处理退出。
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Protocol
+from collections.abc import Callable, Iterable
 
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
@@ -19,22 +18,10 @@ from .monitor import MonthAction, MonthError, compare
 POLL_INTERVAL_MS = 10_000
 
 
-class Listener(Protocol):
-    """调用方需要实现的数据回调。
-
-    `Controller` 只调用这个方法，不直接操作输出。
-    """
-
-    def on_log(self, message: str) -> None:
-        """报告一条运行日志。"""
-        ...
-
-
 class Controller:
     """管理桥的启动与关闭、增长计划、自动写入和每月轮询。
 
-    保存当前桥、基线观察和增长参数。所有运行日志都通过构造时传入的 `Listener`
-    发出。
+    保存当前桥、基线观察和增长参数。所有运行日志都通过构造时传入的回调发出。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
@@ -43,24 +30,24 @@ class Controller:
 
     def __init__(
         self,
-        listener: Listener,
+        log: Callable[[str], None],
         delta: int = DEFAULT_DELTA,
         ages: AbilityAges = DEFAULT_AGES,
     ) -> None:
         """创建控制器，但不启动桥。
 
         Args:
-            listener: 接收日志的回调。
+            log: 接收日志的回调。
             delta: 每月增加的 CA。
             ages: 四个年龄档。
         """
-        self._listener = listener
+        self._log = log
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
         self._waiting_for_date = False
         self._delta = delta
         self._ages = ages
-        self._listener.on_log(
+        self._log(
             "growth settings: "
             f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
             f"{ages.ninety_age}/{ages.growth_age}"
@@ -90,7 +77,7 @@ class Controller:
             now = Observation.from_status(status)
             if now is None:
                 if not self._waiting_for_date:
-                    self._listener.on_log("waiting for the in-game date")
+                    self._log("waiting for the in-game date")
                     self._waiting_for_date = True
                 return
             self._waiting_for_date = False
@@ -98,30 +85,30 @@ class Controller:
             if self._baseline is None:
                 players = self._require_bridge().players()
                 changes = self._plan(players)
-                self._listener.on_log(
+                self._log(
                     f"loaded {len(players)} players; "
                     f"{len(changes)} would gain CA"
                 )
                 self._baseline = now
-                self._listener.on_log(f"watching from {now.label()}")
+                self._log(f"watching from {now.label()}")
                 return
 
             action = compare(self._baseline, now)
             self._baseline = now
             if action is MonthAction.LOADED:
                 players = self._require_bridge().players()
-                self._listener.on_log(
+                self._log(
                     f"save loaded; reloaded {len(players)} players, "
                     f"baseline reset to {now.label()}"
                 )
             elif action is MonthAction.ADVANCED:
                 changes = self._plan()
-                self._listener.on_log(
+                self._log(
                     f"{now.label()}: month advanced; "
                     f"{len(changes)} players would gain CA"
                 )
                 if not changes:
-                    self._listener.on_log(f"{now.label()}: no CA changes")
+                    self._log(f"{now.label()}: no CA changes")
                     return
                 latest = bridge.status()
                 before = Observation.from_status(status)
@@ -140,13 +127,13 @@ class Controller:
                     raise RuntimeError(
                         f"{len(result.failed)} writes failed: {reasons}"
                     )
-                self._listener.on_log(
+                self._log(
                     f"wrote CA for {len(result.written)} players"
                 )
-                self._listener.on_log(f"{now.label()}: wrote CA automatically")
+                self._log(f"{now.label()}: wrote CA automatically")
         except MonthError as error:
             self._baseline = None
-            self._listener.on_log(
+            self._log(
                 f"month check failed: {error}; baseline reset"
             )
         except (
@@ -157,7 +144,7 @@ class Controller:
             TypeError,
             RuntimeError,
         ) as error:
-            self._listener.on_log(f"watch error: {error}")
+            self._log(f"watch error: {error}")
 
     def close(self) -> None:
         """关闭桥进程并丢弃引用；可重复调用。"""
@@ -169,7 +156,7 @@ class Controller:
             return self._bridge
         bridge = Bridge.start()
         self._bridge = bridge
-        self._listener.on_log("started the bridge; connecting read-only")
+        self._log("started the bridge; connecting read-only")
         return bridge
 
     def _plan(

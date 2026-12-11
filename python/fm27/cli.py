@@ -198,7 +198,7 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
         进程退出码；按 `Ctrl+C` 停止时是 `0`。
     """
     listener = WatchListener(sys.stdout)
-    controller = Controller(listener, delta, ages)
+    controller = Controller(listener.on_log, delta, ages)
     print(
         f"watching every {POLL_INTERVAL_MS // 1000} seconds; "
         "press Ctrl+C to stop",
