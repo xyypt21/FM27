@@ -1,6 +1,6 @@
 //! 不需要游戏的测试。
 //!
-//! 覆盖 `protocol.rs` 的解析和错误响应、`human.rs` 的重复检测，以及 `ability.rs` 的
+//! 覆盖 `protocol.rs` 的错误响应编码、`human.rs` 的重复检测，以及 `ability.rs` 的
 //! 年龄计算和能力校验。真正读取游戏和写回 CA 仍需要 FM27 正在运行。
 
 use fmlibre_core::FmDate;
@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::ability::{age_in_tenths, validate_abilities};
 use crate::human::duplicate;
 use crate::players::Player;
-use crate::protocol::{CaChange, Command, parse};
+use crate::protocol::{CaChange, Command, failure};
 
 fn parse_command(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")
@@ -73,10 +73,10 @@ fn rejects_an_unknown_command() {
 }
 
 #[test]
-fn reports_an_invalid_request() {
-    let response = parse("not json").expect_err("the request should fail");
+fn encodes_an_error_response() {
+    let response = failure("invalid request");
     assert_eq!(response["ok"], json!(false));
-    assert!(response["error"].as_str().is_some());
+    assert_eq!(response["error"], json!("invalid request"));
 }
 
 #[test]

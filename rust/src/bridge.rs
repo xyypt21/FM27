@@ -14,7 +14,7 @@ use fmlibre_core::Session;
 use serde_json::Value;
 
 use crate::commands;
-use crate::protocol::{Command, failure, parse, success};
+use crate::protocol::{Command, failure, success};
 use crate::session::{connect, connect_writable};
 
 /// 运行桥的主循环，直到标准输入关闭。
@@ -52,9 +52,9 @@ pub(crate) fn run_bridge() {
 /// 解析失败直接返回错误响应。`write_ca` 先换成读写会话，写完再切回只读；恢复失败
 /// 只写标准错误，不改变这次写入的结果，避免把已经写成功的内存报成失败。
 pub(crate) fn run(session: &mut Session, request: &str) -> Value {
-    let command = match parse(request) {
+    let command = match serde_json::from_str::<Command>(request) {
         Ok(command) => command,
-        Err(response) => return response,
+        Err(error) => return failure(error.to_string()),
     };
     match command {
         Command::Status => success(commands::status(session)),

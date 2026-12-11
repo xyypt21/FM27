@@ -42,15 +42,6 @@ pub(crate) struct CaChange {
     pub(crate) new_ca: u16,
 }
 
-/// 把一行请求解析成命令。
-///
-/// # Errors
-///
-/// 请求不是合法 JSON、`cmd` 缺失或未知、字段类型不对时，返回已经编码好的错误响应。
-pub(crate) fn parse(request: &str) -> Result<Command, Value> {
-    serde_json::from_str(request).map_err(|error| failure(format!("invalid request: {error}")))
-}
-
 /// 编码成功响应。
 pub(crate) fn success(data: Value) -> Value {
     json!({ "ok": true, "data": data })
