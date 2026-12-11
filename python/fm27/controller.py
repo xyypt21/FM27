@@ -103,7 +103,7 @@ class Controller:
         if action is MonthAction.LOADED:
             self._reload(bridge, now)
         elif action is MonthAction.ADVANCED:
-            self._grow(bridge, status, now)
+            self._grow(bridge, now)
 
     def _start_watching(self, bridge: Bridge, now: Observation) -> None:
         """首次读到日期：读取球员、记录基线和开始日志。"""
@@ -120,8 +120,8 @@ class Controller:
             f"baseline reset to {now.label()}"
         )
 
-    def _grow(self, bridge: Bridge, status: Status, now: Observation) -> None:
-        """月份前进：生成计划、复查状态并写入。"""
+    def _grow(self, bridge: Bridge, now: Observation) -> None:
+        """月份前进：生成计划并写入。"""
         players = bridge.players()
         changes = boost.plan(players, self._delta, self._ages)
         self._log(
@@ -131,15 +131,6 @@ class Controller:
         if not changes:
             self._log(f"{now.label()}: no CA changes")
             return
-
-        latest = bridge.status()
-        before = Observation.from_status(status)
-        after = Observation.from_status(latest)
-        if before is None or before != after:
-            raise RuntimeError(
-                "the game state changed since the plan was generated; "
-                "plan again"
-            )
 
         result = bridge.write_ca(changes)
         if result.failed:

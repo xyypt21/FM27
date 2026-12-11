@@ -56,18 +56,6 @@ class ControllerTests(unittest.TestCase):
 
         self.assertIn("loaded 1 players", logs)
 
-    def test_tick_rejects_a_changed_state_before_writing(self) -> None:
-        bridge = FakeBridge()
-        controller, logs = controller_with(bridge)
-        statuses = [Status("2026-08-13", 1), Status("2026-09-13", 1)]
-        bridge.status = lambda: statuses.pop(0)
-
-        with patch("fm27.controller.Bridge.start", return_value=bridge):
-            controller.tick()
-
-        self.assertEqual(bridge.written, ())
-        self.assertTrue(any("plan again" in message for message in logs))
-
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
