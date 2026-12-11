@@ -37,13 +37,12 @@ class Listener(Protocol):
 class Controller:
     """管理桥的启动与关闭、预览计划、自动写入和每月轮询。
 
-    保存当前桥、基线观察、待写计划和增长参数。所有运行日志和状态变化都通过
+    保存当前桥、基线观察、待写状态和增长参数。所有运行日志和状态变化都通过
     构造时传入的 `Listener` 发出。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
         _baseline: 上一次月份观察，用于和下一轮比较。
-        _pending_changes: 当前预览计划。
         _pending_status: 生成预览时的状态，写入前用来确认没有过期。
     """
 
@@ -63,7 +62,6 @@ class Controller:
         self._listener = listener
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
-        self._pending_changes: tuple[CaChange, ...] = ()
         self._pending_status: Status | None = None
         self._players_loaded = False
         self._last_watch_error: str | None = None
@@ -76,24 +74,26 @@ class Controller:
             f"{ages.ninety_age}/{ages.growth_age}"
         )
 
-    def write_pending(self) -> WriteResult:
-        """写入当前预览，通常由 `tick` 在月份前进后调用。
+    def write_pending(self, changes: Sequence[CaChange]) -> WriteResult:
+        """写入给定计划，通常由 `tick` 在月份前进后调用。
 
-        顺序是：确认有预览、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空预览并安静地重读球员。
+        Args:
+            changes: 要写入的计划，一般来自 `_plan`。
+
+        顺序是：确认有计划和对应状态、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空预览并安静地重读球员。
 
         Returns:
             整批写入结果。
 
         Raises:
-            RuntimeError: 没有待写计划、游戏状态在预览后变化，或有球员写入
-                失败。失败时只把前三条原因拼进错误信息，已成功的条目不会回滚，
-                失败的条目也不会重试。
+            RuntimeError: 计划为空、没有对应状态、游戏状态在预览后变化，或有
+                球员写入失败。失败时只把前三条原因拼进错误信息，已成功的条目
+                不会回滚，失败的条目也不会重试。
         """
         bridge = self._ensure_bridge()
-        changes = self._pending_changes
         expected = self._pending_status
         if not changes or expected is None:
-            raise RuntimeError("preview first; there is nothing to write")
+            raise RuntimeError("there is nothing to write")
 
         status = bridge.status()
         before = Observation.from_status(expected)
@@ -174,7 +174,7 @@ class Controller:
                     f"{len(changes)} players would gain CA"
                 )
                 if changes:
-                    self.write_pending()
+                    self.write_pending(changes)
                     self._listener.on_log(f"{now.label()}: wrote CA automatically")
                 else:
                     self._listener.on_log(f"{now.label()}: no CA changes")
@@ -227,7 +227,6 @@ class Controller:
         if players is None:
             players = self._require_bridge().players()
         changes = boost.plan(players, self._delta, self._ages)
-        self._pending_changes = changes
         self._pending_status = status
         self._set_preview(changes, select=True)
         return changes
@@ -244,8 +243,7 @@ class Controller:
             self._listener.on_log(f"could not reload players: {error}")
 
     def _clear_pending(self) -> None:
-        """清空待写计划、对应状态和预览。"""
-        self._pending_changes = ()
+        """清空待写状态和预览。"""
         self._pending_status = None
         self._set_preview((), select=False)
 

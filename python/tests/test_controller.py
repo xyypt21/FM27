@@ -75,19 +75,20 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, listener = controller_with(bridge)
 
-        controller.write_pending()
+        controller.write_pending(listener.previews[-1])
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
         self.assertEqual(listener.previews[-1], ())
 
     def test_write_pending_rejects_a_changed_state(self) -> None:
         bridge = FakeBridge()
-        controller, _ = controller_with(bridge)
+        controller, listener = controller_with(bridge)
+        changes = listener.previews[-1]
 
         bridge.status_value = Status("2026-08-13", 1)
 
         with self.assertRaisesRegex(RuntimeError, "preview again"):
-            controller.write_pending()
+            controller.write_pending(changes)
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
