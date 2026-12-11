@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fm27.bridge import Bridge, BridgeError, default_bridge_path
-from fm27.model import Change
+from fm27.model import CaChange
 
 
 class RecordingInput(io.StringIO):
@@ -108,7 +108,7 @@ class BridgeTests(unittest.TestCase):
         )
         client = Bridge(fake)
         changes = (
-            Change(
+            CaChange(
                 uid=1,
                 name="A B",
                 address=4096,
@@ -119,7 +119,7 @@ class BridgeTests(unittest.TestCase):
                 potential_ability=120,
                 ceiling=120,
             ),
-            Change(
+            CaChange(
                 uid=2,
                 name="C D",
                 address=8192,

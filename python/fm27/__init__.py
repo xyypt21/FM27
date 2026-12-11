@@ -19,7 +19,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 命令行每 10 秒读 status
   → 日期前进一个月
   → 读 players（Rust 返回 Player）
-  → boost.plan 生成 Change
+  → boost.plan 生成 CaChange
   → 需要写入时临时升级为读写，写完切回只读
   → Bridge.write_ca 发送完整 Player + new_ca
   → Rust 检查 PA、写入、回读

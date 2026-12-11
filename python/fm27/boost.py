@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .model import Change, Player
+from .model import CaChange, Player
 
 ABILITY_MIN = 1
 ABILITY_MAX = 200
@@ -119,7 +119,7 @@ def plan(
     players: Iterable[Player],
     delta: int,
     ages: AbilityAges,
-) -> tuple[Change, ...]:
+) -> tuple[CaChange, ...]:
     """计算会改哪些球员、改到多少，不写入。
 
     顺序是：校验参数、遍历球员、超过 `growth_age` 的跳过、按年龄取 PA 的固定
@@ -139,7 +139,7 @@ def plan(
     """
     validate_boost(delta, ages)
 
-    changes: list[Change] = []
+    changes: list[CaChange] = []
     for player in players:
         ceiling = ages.ceiling(player.age, player.potential_ability)
         if ceiling is None:
@@ -147,7 +147,7 @@ def plan(
         new_ca = min(player.current_ability + delta, ceiling)
         if new_ca > player.current_ability:
             changes.append(
-                Change(
+                CaChange(
                     uid=player.uid,
                     name=player.name,
                     address=player.address,

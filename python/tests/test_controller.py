@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from fm27.controller import Controller
-from fm27.model import Change, Player, Status, WriteResult
+from fm27.model import CaChange, Player, Status, WriteResult
 
 
 def player(ca: int = 100, pa: int = 120) -> Player:
@@ -21,7 +21,7 @@ class Listener:
     def __init__(self) -> None:
         self.statuses: list[Status | None] = []
         self.counts: list[tuple[int, int]] = []
-        self.previews: list[tuple[Change, ...]] = []
+        self.previews: list[tuple[CaChange, ...]] = []
         self.selects: list[bool] = []
         self.logs: list[str] = []
 
@@ -43,7 +43,7 @@ class FakeBridge:
     def __init__(self) -> None:
         self.status_value = Status("2026-07-13", 1)
         self.closed = False
-        self.written: tuple[Change, ...] = ()
+        self.written: tuple[CaChange, ...] = ()
 
     def status(self) -> Status:
         return self.status_value

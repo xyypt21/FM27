@@ -31,7 +31,7 @@ from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
 from .controller import POLL_INTERVAL_MS, Controller
-from .model import Change, Player, Status
+from .model import CaChange, Player, Status
 
 
 def _text_width(text: str) -> int:
@@ -131,7 +131,7 @@ def format_players(players: Sequence[Player]) -> str:
     )
 
 
-def format_changes(changes: Sequence[Change]) -> str:
+def format_changes(changes: Sequence[CaChange]) -> str:
     """把增长计划排成表格，包含 CA 上限和预计新 CA。
 
     Args:
@@ -258,7 +258,7 @@ class WatchListener:
     def on_counts(self, players: int, changes: int) -> None:
         """忽略人数；`watch` 通过日志显示进度。"""
 
-    def on_preview(self, changes: Sequence[Change], select: bool) -> None:
+    def on_preview(self, changes: Sequence[CaChange], select: bool) -> None:
         """打印非空计划。
 
         Args:

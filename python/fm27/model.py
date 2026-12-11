@@ -175,10 +175,11 @@ class WriteResult:
 
 
 @dataclass(frozen=True)
-class Change(Player):
+class CaChange(Player):
     """`boost.plan` 的输出，也是 `write_ca` 的输入。
 
-    继承 `Player` 的全部字段，写入时把地址、偏移、年龄和 PA 一起发回桥。
+    名字对应 Rust 的 `CaChange`，但这里用扁平继承 `Player`，并多一个只用于显示的
+    `ceiling`；桥只接收 `player` 的字段和 `new_ca`。
 
     Attributes:
         new_ca: 按 `delta` 和上限算出的新 CA。

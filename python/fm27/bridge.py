@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from contextlib import suppress
 from pathlib import Path
 
-from .model import Change, Player, Status, WriteResult
+from .model import CaChange, Player, Status, WriteResult
 
 
 class BridgeError(RuntimeError):
@@ -171,10 +171,10 @@ class Bridge:
         raw = self.call("players")
         return tuple(Player.from_raw(item) for item in raw["players"])
 
-    def write_ca(self, changes: Iterable[Change]) -> WriteResult:
+    def write_ca(self, changes: Iterable[CaChange]) -> WriteResult:
         """逐条写回计划。
 
-        每条 `Change` 都会转成桥要求的完整球员对象加 `new_ca`：
+        每条 `CaChange` 都会转成桥要求的完整球员对象加 `new_ca`：
 
         ```json
         {

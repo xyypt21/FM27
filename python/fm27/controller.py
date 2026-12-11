@@ -13,7 +13,7 @@ from typing import Protocol
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .model import Change, Observation, Player, Status, WriteResult
+from .model import CaChange, Observation, Player, Status, WriteResult
 from .monitor import MonthAction, MonthError, compare
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -34,7 +34,7 @@ class Listener(Protocol):
         """报告球员总数和预计增长人数。"""
         ...
 
-    def on_preview(self, changes: Sequence[Change], select: bool) -> None:
+    def on_preview(self, changes: Sequence[CaChange], select: bool) -> None:
         """报告新计划；`select` 为真表示这次预览值得显示。"""
         ...
 
@@ -65,7 +65,7 @@ class Controller:
         self._listener = listener
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
-        self._pending_changes: tuple[Change, ...] = ()
+        self._pending_changes: tuple[CaChange, ...] = ()
         self._pending_status: Status | None = None
         self._players_loaded = False
         self._last_watch_error: str | None = None
@@ -252,7 +252,7 @@ class Controller:
         self,
         status: Status,
         players: Iterable[Player] | None = None,
-    ) -> tuple[Change, ...]:
+    ) -> tuple[CaChange, ...]:
         """生成计划、记录对应状态并推送预览。"""
         if players is None:
             players = self._require_bridge().players()
@@ -262,7 +262,7 @@ class Controller:
         self._set_preview(changes, select=True)
         return changes
 
-    def _set_preview(self, changes: Iterable[Change], select: bool) -> None:
+    def _set_preview(self, changes: Iterable[CaChange], select: bool) -> None:
         """更新预览人数并通知监听器。"""
         ordered = tuple(changes)
         self._preview_count = len(ordered)

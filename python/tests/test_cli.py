@@ -6,7 +6,7 @@ from unittest.mock import patch
 from fm27 import cli
 from fm27.boost import DEFAULT_AGES
 from fm27.bridge import BridgeError
-from fm27.model import Change, Player, Status
+from fm27.model import CaChange, Player, Status
 
 
 def player() -> Player:
@@ -165,7 +165,7 @@ class ListenerTests(unittest.TestCase):
     def test_prints_a_nonempty_preview(self) -> None:
         out = io.StringIO()
         listener = cli.WatchListener(out)
-        change = Change(
+        change = CaChange(
             uid=1,
             name="A B",
             address=4096,
