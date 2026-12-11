@@ -106,12 +106,9 @@ class Controller:
             self._grow(bridge, status, now)
 
     def _start_watching(self, bridge: Bridge, now: Observation) -> None:
-        """首次读到日期：记录人数、基线和开始日志。"""
+        """首次读到日期：读取球员、记录基线和开始日志。"""
         players = bridge.players()
-        changes = boost.plan(players, self._delta, self._ages)
-        self._log(
-            f"loaded {len(players)} players; {len(changes)} would gain CA"
-        )
+        self._log(f"loaded {len(players)} players")
         self._baseline = now
         self._log(f"watching from {now.label()}")
 

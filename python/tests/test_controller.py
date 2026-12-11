@@ -54,7 +54,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         _, logs = controller_with(bridge)
 
-        self.assertIn("loaded 1 players; 1 would gain CA", logs)
+        self.assertIn("loaded 1 players", logs)
 
     def test_tick_rejects_a_changed_state_before_writing(self) -> None:
         bridge = FakeBridge()
