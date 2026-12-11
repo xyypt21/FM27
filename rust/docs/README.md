@@ -13,8 +13,7 @@
 | `players.rs` | [players.md](players.md) | 单个球员对象 → `Player` |
 | `human.rs` | [human.md](human.md) | 主控俱乐部和关联球队 → 球队和球员 |
 | `upstream.rs` | [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
-| `tests.rs` | [tests.md](tests.md) | 协议解析和未连接状态的测试 |
-| `read_tests.rs` | [read_tests.md](read_tests.md) | 重复检测、年龄计算和能力校验的测试 |
+| `tests.rs` | [tests.md](tests.md) | 协议、重复检测、年龄计算和能力校验的测试 |
 
 ## 依赖顺序
 
@@ -44,15 +43,14 @@ main
 6. [ability.md](ability.md)
 7. [clubs.md](clubs.md)、[human.md](human.md)
 8. [upstream.md](upstream.md)
-9. [tests.md](tests.md)、[read_tests.md](read_tests.md)
+9. [tests.md](tests.md)
 
 ## 测试
 
 不需要游戏的单元测试都在 `src/` 下，由 `cargo test` 运行：
 
 ```text
-src/tests.rs        协议和未连接状态
-src/read_tests.rs   重复检测、年龄计算和能力校验
+src/tests.rs   协议、重复检测、年龄计算和能力校验
 ```
 
 真正读取游戏和写回 CA 仍需要 FM27 正在运行。

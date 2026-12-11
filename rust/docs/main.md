@@ -19,8 +19,6 @@ mod session;
 mod upstream;
 
 #[cfg(test)]
-mod read_tests;
-#[cfg(test)]
 mod tests;
 ```
 
@@ -33,7 +31,7 @@ mod tests;
 - `protocol` 依赖 `ability`、`human` 和 `session`；
 - `bridge` 负责标准输入输出循环。
 
-两个测试模块只在 `cargo test` 时编译。
+测试模块只在 `cargo test` 时编译。
 
 ## `main`
 
@@ -47,4 +45,4 @@ fn main() {
 
 ## 测试
 
-`main.rs` 本身没有测试。两个测试模块在文件底部按条件编译，具体内容见 [tests.md](tests.md) 和 [read_tests.md](read_tests.md)。
+`main.rs` 本身没有测试。测试模块在文件底部按条件编译，具体内容见 [tests.md](tests.md)。

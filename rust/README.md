@@ -27,8 +27,7 @@ cargo clippy --all-targets -- -D warnings
 | `players.rs` | 单个球员对象 → `Player`：RTTI 类名、姓名、UID、年龄、CA、PA。 |
 | `human.rs` | 把俱乐部、球队和球员连起来：`managed_teams` 和 `human_team_players`，以及重复检测。 |
 | `upstream.rs` | 上游 `fmlibre-core` 私有代码的逐字副本，只把 `pub(crate)` 改成 `pub`。 |
-| `tests.rs` | 协议测试。覆盖命令解析、非法请求和未连接状态。 |
-| `read_tests.rs` | 读取与写入公共逻辑的测试。覆盖重复检测、年龄计算和能力校验。 |
+| `tests.rs` | 不需要游戏的测试。覆盖协议解析、非法请求、未连接状态、重复检测、年龄计算和能力校验。 |
 
 每个文件的详细说明在 [docs/README.md](docs/README.md)。
 
@@ -68,7 +67,7 @@ human.rs
 6. `ability.rs`：年龄、CA/PA 校验和 CA 写入；
 7. `clubs.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
 8. `upstream.rs`：上游副本；
-9. `tests.rs`、`read_tests.rs`：不需要游戏的测试。
+9. `tests.rs`：不需要游戏的测试。
 
 ## 边界
 

@@ -210,8 +210,7 @@ src/clubs.rs         训练经理 → 主控俱乐部 → 球队
 src/human.rs         受控球队和球员
 src/players.rs       单个球员字段
 src/upstream.rs      上游私有代码副本
-src/read_tests.rs    读取与写入公共逻辑的测试
-src/tests.rs         不需要游戏的协议测试
+src/tests.rs         不需要游戏的协议和逻辑测试
 ```
 
 `run_bridge` 是桥 crate 内的入口；会话保存在桥进程内，`Session` 不会跨进程传递。

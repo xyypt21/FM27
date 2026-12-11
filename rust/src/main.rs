@@ -15,8 +15,6 @@ mod session;
 mod upstream;
 
 #[cfg(test)]
-mod read_tests;
-#[cfg(test)]
 mod tests;
 
 fn main() {
