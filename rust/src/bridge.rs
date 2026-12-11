@@ -15,9 +15,9 @@
 use std::io::{self, BufRead, BufWriter, Write};
 
 use fmlibre_core::Session;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::protocol::{Command, failure, parse, players, status, success, write_ca};
+use crate::protocol::{Command, players, status, write_ca};
 use crate::session::{connect, connect_writable};
 
 /// 运行桥的主循环，直到标准输入关闭。
@@ -79,4 +79,17 @@ pub(crate) fn run(session: &mut Session, request: &str) -> Value {
             response
         }
     }
+}
+
+/// 把一行请求解析成命令；格式不对时返回要写回的错误响应。
+pub(crate) fn parse(request: &str) -> Result<Command, Value> {
+    serde_json::from_str(request).map_err(|error| failure(format!("invalid request: {error}")))
+}
+
+pub(crate) fn success(data: Value) -> Value {
+    json!({ "ok": true, "data": data })
+}
+
+pub(crate) fn failure(message: impl Into<String>) -> Value {
+    json!({ "ok": false, "error": message.into() })
 }

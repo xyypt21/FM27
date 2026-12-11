@@ -44,7 +44,7 @@ fn date(year: u16, month: u8, day: u8) -> FmDate
 
 ### `reports_an_invalid_request`
 
-把 `not json` 传给 `protocol::parse`，必须返回错误响应：
+把 `not json` 传给 `bridge::parse`，必须返回错误响应：
 
 - `ok` 为 `false`；
 - `error` 是非空字符串。

@@ -2,7 +2,7 @@
 
 供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入由同一 crate 的读取模块完成，桥只做协议转换。
 
-`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 负责主循环、命令分发和会话切换，请求类型、三个命令和响应封装在 `src/protocol.rs`，连接和底层读写在 `src/session.rs`，CA 写入在 `src/ability.rs`，球队和球员读取在 `clubs.rs`、`human.rs`、`players.rs`。
+`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 负责主循环、请求解析、响应封装和会话切换，请求类型和三个命令在 `src/protocol.rs`，连接和底层读写在 `src/session.rs`，CA 写入在 `src/ability.rs`，球队和球员读取在 `clubs.rs`、`human.rs`、`players.rs`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -44,6 +44,12 @@ cargo build
 ```
 
 请求不是合法 JSON、`cmd` 未知或字段缺失时返回 `ok:false`，桥继续等待下一行。空行直接忽略。
+
+## 解析与响应
+
+`bridge::parse` 把一行请求反序列化成 `Command`；失败时直接返回 `failure` 生成的 `ok:false` 响应，不再进入命令处理。
+
+`success` 把命令返回的数据包成 `{"ok":true,"data":...}`；`failure` 把错误文本包成 `{"ok":false,"error":"..."}`。这两个函数只给 `bridge.rs` 用，`protocol.rs` 的命令只返回数据或 `Result<Value, String>`。
 
 ## 命令
 
@@ -202,8 +208,8 @@ cargo test
 
 ```text
 src/main.rs          只调用 bridge::run_bridge()
-src/bridge.rs        主循环、命令分发和响应封装
-src/protocol.rs      请求类型、三个命令和统一响应
+src/bridge.rs        主循环、解析、响应封装和会话切换
+src/protocol.rs      请求类型和三个命令
 src/session.rs       连接、游戏状态和底层内存读写
 src/ability.rs       CA/PA/年龄校验、年龄计算和 CA 写入
 src/clubs.rs         训练经理 → 主控俱乐部 → 球队

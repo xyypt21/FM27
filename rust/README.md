@@ -19,8 +19,8 @@ cargo clippy --all-targets -- -D warnings
 | 文件 | 作用 |
 | --- | --- |
 | `main.rs` | 程序入口。声明模块，然后调用 `bridge::run_bridge()`。 |
-| `bridge.rs` | JSON 桥主循环。按行读请求、交给 `protocol` 处理、写回响应；写入前换成读写会话，写完再切回只读。 |
-| `protocol.rs` | 协议层。定义 `Command` 和 `CaChange`，实现 `status`、`players`、`write_ca`，并封装统一响应。 |
+| `bridge.rs` | JSON 桥主循环。解析请求、交给 `protocol` 处理、封装响应并写回；写入前换成读写会话，写完再切回只读。 |
+| `protocol.rs` | 协议层。定义 `Command` 和 `CaChange`，实现 `status`、`players`、`write_ca`。 |
 | `session.rs` | 连接游戏、读取游戏日期和存档数，以及固定宽度的内存读写。 |
 | `ability.rs` | CA/PA/年龄校验、年龄计算和 CA 写入。 |
 | `clubs.rs` | 从训练经理找到主控俱乐部，读取俱乐部的球队列表和关联球队。 |
@@ -55,12 +55,12 @@ human.rs
   └─ upstream.rs
 ```
 
-`session.rs` 和 `upstream.rs` 不依赖本 crate 的其他模块，是最底层。`clubs.rs`、`players.rs` 只依赖 `session.rs`；`human.rs` 再组合它们；`ability.rs` 依赖 `players.rs` 和 `session.rs`；`protocol.rs` 依赖 `ability.rs`、`human.rs` 和 `session.rs`；`bridge.rs` 只做进程循环。
+`session.rs` 和 `upstream.rs` 不依赖本 crate 的其他模块，是最底层。`clubs.rs`、`players.rs` 只依赖 `session.rs`；`human.rs` 再组合它们；`ability.rs` 依赖 `players.rs` 和 `session.rs`；`protocol.rs` 依赖 `ability.rs`、`human.rs` 和 `session.rs`；`bridge.rs` 负责进程循环、解析和响应封装。
 
 推荐按下面的顺序阅读：
 
 1. `main.rs`：入口和模块清单；
-2. `bridge.rs`：JSON 主循环和会话切换；
+2. `bridge.rs`：JSON 主循环、解析、响应封装和会话切换；
 3. `protocol.rs`：请求类型和三个命令；
 4. `session.rs`：连接、状态和底层读写；
 5. `players.rs`：单个球员如何读取；

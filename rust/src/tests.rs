@@ -7,9 +7,10 @@ use fmlibre_core::FmDate;
 use serde_json::json;
 
 use crate::ability::{age_in_tenths, validate_abilities};
+use crate::bridge::parse;
 use crate::human::duplicate;
 use crate::players::Player;
-use crate::protocol::{CaChange, Command, parse};
+use crate::protocol::{CaChange, Command};
 
 fn parse_command(request: serde_json::Value) -> Command {
     serde_json::from_value(request).expect("request should parse")

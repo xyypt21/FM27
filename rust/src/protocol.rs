@@ -1,7 +1,7 @@
-//! 桥的请求类型、命令处理和响应封装。
+//! 桥的请求类型和命令处理。
 //!
-//! 请求用 `cmd` 选择 `status`、`players` 或 `write_ca`；每个响应固定是
-//! `{"ok":true,"data":...}` 或 `{"ok":false,"error":"..."}`。
+//! 请求用 `cmd` 选择 `status`、`players` 或 `write_ca`；命令本身只返回数据或错误，
+//! 响应外层由 `bridge.rs` 封装。
 
 use fmlibre_core::Session;
 use serde::Deserialize;
@@ -25,11 +25,6 @@ pub(crate) enum Command {
 pub(crate) struct CaChange {
     pub(crate) player: Player,
     pub(crate) new_ca: u16,
-}
-
-/// 把一行请求解析成命令；格式不对时返回要写回的错误响应。
-pub(crate) fn parse(request: &str) -> Result<Command, Value> {
-    serde_json::from_str(request).map_err(|error| failure(format!("invalid request: {error}")))
 }
 
 /// 会话状态；日期和存档数读不到时都是 null。
@@ -58,12 +53,4 @@ pub(crate) fn write_ca(session: &Session, changes: Vec<CaChange>) -> Result<Valu
         }
     }
     Ok(json!({ "written": written, "failed": failed }))
-}
-
-pub(crate) fn success(data: Value) -> Value {
-    json!({ "ok": true, "data": data })
-}
-
-pub(crate) fn failure(message: impl Into<String>) -> Value {
-    json!({ "ok": false, "error": message.into() })
 }

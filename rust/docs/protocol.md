@@ -1,6 +1,6 @@
 # `protocol.rs`
 
-桥的请求类型、三个命令的处理和统一响应封装。它把读取层的结果转换成 JSON，再由 `bridge.rs` 写回标准输出。
+桥的请求类型和三个命令的处理。它把读取层的结果转换成 JSON，响应外层由 `bridge.rs` 封装。
 
 ## `Command`
 
@@ -39,14 +39,6 @@ pub(crate) struct CaChange {
 - `Clone` 和 `PartialEq` 主要方便测试和构造请求。
 
 桥写 CA 时实际只用到 `address`、`kind` 和 `potential_ability`，保留完整 `Player` 是为了协议稳定：以后增加字段时不必改动 `write_ca` 的结构。
-
-## `parse`
-
-```rust
-pub(crate) fn parse(request: &str) -> Result<Command, Value>
-```
-
-把一行请求解析成 `Command`。格式不对时直接返回 `failure` 生成的错误响应，`bridge::run` 原样写回，不会 panic，也不会退出主循环。
 
 ## `status`
 
@@ -91,12 +83,3 @@ pub(crate) fn write_ca(session: &Session, changes: Vec<CaChange>) -> Result<Valu
 - 整个函数始终返回 `Ok`，调用方必须检查 `failed`。
 
 这样 Python 可以在一个月里写入多人，同时看到哪些球员没有写成，不会因为一名球员失败而丢掉其他写入结果。PA 上限和回读确认都在 `write_player_ability` 内部完成。
-
-## 响应封装
-
-```rust
-pub(crate) fn success(data: Value) -> Value
-pub(crate) fn failure(message: impl Into<String>) -> Value
-```
-
-`success` 生成 `{"ok":true,"data":...}`，`failure` 生成 `{"ok":false,"error":"..."}`。
