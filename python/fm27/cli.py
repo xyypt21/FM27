@@ -1,8 +1,7 @@
 """命令行：读取状态、打印名单和持续监视。
 
-`cli.py` 是 Python 端唯一的入口，负责参数解析、读取桥数据、打印表格和运行月份
-监视。增长规则在 `boost.py`，月份状态机在 `controller.py`，命令行不复制业务
-逻辑。
+`cli.py` 只负责参数解析、命令分发和一次性命令。表格在 `table.py`，状态和名单
+文字在 `output.py`，月份监视循环在 `watch.py`，增长规则在 `boost.py`。
 
 命令：
 
@@ -12,121 +11,20 @@ python -m fm27 players
 python -m fm27 watch [增长参数]
 ```
 
-不带子命令或使用 `--help` 时只打印帮助。`status` 和 `players` 只读一次；
-`watch` 每 10 秒调用一次 `Controller.tick`，月份前进时自动写入。
+不带子命令或使用 `--help` 时只打印帮助。
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-import time
-import unicodedata
-from collections.abc import Iterable, Sequence
-from typing import TextIO
+from collections.abc import Sequence
 
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .controller import POLL_INTERVAL_MS, Controller
-from .model import Player, Status
-
-
-def _text_width(text: str) -> int:
-    """按终端显示宽度计算文字长度，中文按两列。"""
-    width = 0
-    for character in text:
-        if unicodedata.combining(character):
-            continue
-        width += 2 if unicodedata.east_asian_width(character) in "WF" else 1
-    return width
-
-
-def _pad(text: str, width: int, right: bool) -> str:
-    """在文字左侧或右侧补空格到指定显示宽度。"""
-    gap = " " * (width - _text_width(text))
-    return gap + text if right else text + gap
-
-
-def format_table(
-    headers: Sequence[str],
-    rows: Iterable[Sequence[str]],
-    right: Sequence[bool],
-) -> str:
-    """用空格和短横线拼一个简单的等宽表格。
-
-    Args:
-        headers: 表头文字。
-        rows: 每一行的单元格。
-        right: 每一列是否右对齐；长度必须和表头一致。
-
-    Returns:
-        多行字符串，列之间用两个空格分隔。
-    """
-    body = [tuple(row) for row in rows]
-    widths = [
-        max(_text_width(header), *(_text_width(row[index]) for row in body))
-        for index, header in enumerate(headers)
-    ]
-    lines = [
-        "  ".join(
-            _pad(value, widths[index], right[index]).rstrip()
-            for index, value in enumerate(headers)
-        ),
-        "  ".join("-" * width for width in widths),
-    ]
-    lines.extend(
-        "  ".join(
-            _pad(value, widths[index], right[index]).rstrip()
-            for index, value in enumerate(row)
-        )
-        for row in body
-    )
-    return "\n".join(lines)
-
-
-def _player_order(player: Player) -> tuple[int, str, int]:
-    """按年龄、姓名和 UID 排序。"""
-    return player.age, player.name.casefold(), player.uid
-
-
-def print_status(status: Status, out: TextIO) -> None:
-    """把游戏日期和存档计数写到 `out`。
-
-    Args:
-        status: 桥返回的状态。
-        out: 输出目标。
-    """
-    date = status.game_date or "waiting for the in-game date"
-    loads = "unknown" if status.loads is None else str(status.loads)
-    print(f"Game date  {date}", file=out)
-    print(f"Loads      {loads}", file=out)
-
-
-def format_players(players: Sequence[Player]) -> str:
-    """把球员排成 UID、姓名、年龄、CA、PA 表格。
-
-    Args:
-        players: 要显示的所有球员。
-
-    Returns:
-        按年龄、姓名、UID 排序后的表格。
-    """
-    ordered = sorted(players, key=_player_order)
-    return format_table(
-        ("UID", "Name", "Age", "CA", "PA"),
-        (
-            (
-                str(player.uid),
-                player.name,
-                player.age_text,
-                str(player.current_ability),
-                str(player.potential_ability),
-            )
-            for player in ordered
-        ),
-        (True, False, True, True, True),
-    )
+from .output import players_text, status_text
+from .watch import run_watch
 
 
 def run_status() -> int:
@@ -143,7 +41,7 @@ def run_status() -> int:
         status = bridge.status()
     finally:
         bridge.close()
-    print_status(status, sys.stdout)
+    print(status_text(status))
     return 0
 
 
@@ -161,60 +59,10 @@ def run_players() -> int:
         status, players = bridge.status(), bridge.players()
     finally:
         bridge.close()
-    print_status(status, sys.stdout)
-    print(file=sys.stdout)
-    print(format_players(players), file=sys.stdout)
+    print(status_text(status))
+    print()
+    print(players_text(players))
     return 0
-
-
-class WatchListener:
-    """把控制器日志写到标准输出。
-
-    `watch` 只打印日志，不打印计划表。
-    """
-
-    def __init__(self, out: TextIO) -> None:
-        """保存输出目标。
-
-        Args:
-            out: 日志写到哪里。
-        """
-        self._out = out
-
-    def on_log(self, message: str) -> None:
-        """带 `HH:MM:SS` 前缀打印一条日志。"""
-        stamp = time.strftime("%H:%M:%S")
-        print(f"{stamp}  {message}", file=self._out, flush=True)
-
-
-def run_watch(delta: int, ages: AbilityAges) -> int:
-    """持续监视月份，月份前进时自动写入 CA。
-
-    Args:
-        delta: 每月增加的 CA。
-        ages: 四个年龄档。
-
-    Returns:
-        进程退出码；按 `Ctrl+C` 停止时是 `0`。
-    """
-    listener = WatchListener(sys.stdout)
-    controller = Controller(listener.on_log, delta, ages)
-    print(
-        f"watching every {POLL_INTERVAL_MS // 1000} seconds; "
-        "press Ctrl+C to stop",
-        file=sys.stdout,
-        flush=True,
-    )
-    try:
-        while True:
-            controller.tick()
-            time.sleep(POLL_INTERVAL_MS / 1000)
-    except KeyboardInterrupt:
-        print(file=sys.stdout)
-        listener.on_log("stopped")
-        return 0
-    finally:
-        controller.close()
 
 
 def add_growth_options(parser: argparse.ArgumentParser) -> None:

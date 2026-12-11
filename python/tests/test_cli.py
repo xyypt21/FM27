@@ -131,7 +131,7 @@ class CommandTests(unittest.TestCase):
         out = io.StringIO()
         with (
             patch("fm27.cli.Bridge.start", return_value=bridge),
-            patch("fm27.cli.time.sleep", side_effect=KeyboardInterrupt),
+            patch("fm27.watch.time.sleep", side_effect=KeyboardInterrupt),
             redirect_stdout(out),
         ):
             code = cli.main(["watch"])

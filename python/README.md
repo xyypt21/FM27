@@ -112,12 +112,15 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
-    cli.py         命令行 status、players、watch 和表格输出
+    table.py       等宽文本表格
+    output.py      Status 和 Player 的终端文字
+    watch.py       watch 的定时循环和日志格式
+    cli.py         参数解析、命令分发和一次性命令
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`cli.py watch` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`watch.py` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
 
 ## 依赖顺序
 
@@ -126,17 +129,19 @@ python/
 ```text
 __main__.py
   └─ cli.py
+       ├─ watch.py
+       │    └─ controller.py
+       │         ├─ bridge.py ──► model.py
+       │         ├─ boost.py ───► model.py
+       │         └─ monitor.py ─► model.py
+       ├─ output.py
+       │    ├─ table.py
+       │    └─ model.py
        ├─ bridge.py ──► model.py
-       ├─ boost.py ───► model.py
-       ├─ monitor.py ─► model.py
-       └─ controller.py
-            ├─ bridge.py ──► model.py
-            ├─ boost.py ───► model.py
-            ├─ monitor.py ─► model.py
-            └─ model.py
+       └─ boost.py ───► model.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 再组合这三个模块，负责状态机。`cli.py` 依赖 `controller.py`、`bridge.py` 和 `boost.py`，只处理参数、输出和定时。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`table.py` 只拼表格，`output.py` 再组合 `table.py` 和 `model.py`。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`watch.py` 只做定时循环，`cli.py` 只做参数解析和命令分发。
 
 ## 推荐阅读顺序
 
@@ -146,8 +151,11 @@ __main__.py
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次观察，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `cli.py`：`status`、`players`、`watch` 和终端输出；
-8. `__main__.py`：`python -m fm27` 的入口。
+7. `table.py`：等宽表格宽度和补齐；
+8. `output.py`：`Status` 和 `Player` 的终端文字；
+9. `watch.py`：`watch` 的定时循环和日志格式；
+10. `cli.py`：参数解析、命令分发和一次性命令；
+11. `__main__.py`：`python -m fm27` 的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 
