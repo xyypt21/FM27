@@ -43,24 +43,6 @@ class Listener(Protocol):
         ...
 
 
-def same_state(left: Status | None, right: Status | None) -> bool:
-    """比较两次状态是否还是同一个月、同一个存档。
-
-    Args:
-        left: 一次状态，通常是预览时记录的。
-        right: 另一次状态，通常是写入前重新读取的。
-
-    Returns:
-        把两者都转成 `Observation` 后相等时返回 `True`；任意一边为空或没有
-        日期时返回 `False`。重复读取不影响结果。
-    """
-    if left is None or right is None:
-        return False
-    before = Observation.from_status(left)
-    now = Observation.from_status(right)
-    return before is not None and before == now
-
-
 class Controller:
     """管理桥的启动与关闭、预览计划、自动写入和每月轮询。
 
@@ -115,8 +97,7 @@ class Controller:
     def write_pending(self) -> WriteResult:
         """写入当前预览，通常由 `tick` 在月份前进后调用。
 
-        顺序是：确认有预览、重新读状态并用 `same_state` 确认没有过期、调用
-        `bridge.write_ca`、处理单条失败、清空预览并安静地重读球员。
+        顺序是：确认有预览、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空预览并安静地重读球员。
 
         Returns:
             整批写入结果。
@@ -135,7 +116,9 @@ class Controller:
 
         status = bridge.status()
         self._listener.on_status(status)
-        if not same_state(status, expected):
+        before = Observation.from_status(expected)
+        now = Observation.from_status(status)
+        if before is None or before != now:
             self._clear_pending()
             raise RuntimeError("the game state changed since the preview; preview again")
 

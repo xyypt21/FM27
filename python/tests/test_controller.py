@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from fm27.controller import Controller, same_state
+from fm27.controller import Controller
 from fm27.model import Change, Player, Status, WriteResult
 
 
@@ -70,19 +70,6 @@ def controller_with(bridge: FakeBridge) -> tuple[Controller, Listener]:
     return controller, listener
 
 
-class SameStateTests(unittest.TestCase):
-    def test_compares_date_and_loads(self) -> None:
-        self.assertTrue(
-            same_state(Status("2026-07-13", 1), Status("2026-07-13", 1))
-        )
-        self.assertFalse(
-            same_state(Status("2026-07-13", 1), Status("2026-07-13", 2))
-        )
-
-    def test_requires_a_date(self) -> None:
-        self.assertFalse(same_state(Status(None, 1), Status(None, 1)))
-
-
 class ControllerTests(unittest.TestCase):
     def test_tick_reads_players_and_previews(self) -> None:
         bridge = FakeBridge()
@@ -101,6 +88,15 @@ class ControllerTests(unittest.TestCase):
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
         self.assertEqual(listener.counts[-1], (1, 0))
+
+    def test_write_pending_rejects_a_changed_state(self) -> None:
+        bridge = FakeBridge()
+        controller, _ = controller_with(bridge)
+
+        bridge.status_value = Status("2026-08-13", 1)
+
+        with self.assertRaisesRegex(RuntimeError, "preview again"):
+            controller.write_pending()
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()

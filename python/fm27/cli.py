@@ -87,11 +87,6 @@ def format_table(
     return "\n".join(lines)
 
 
-def _count(number: int, noun: str) -> str:
-    """按单复数拼数量，例如 `1 player`、`2 players`。"""
-    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
-
-
 def _player_order(player: Player) -> tuple[int, str, int]:
     """按年龄、姓名和 UID 排序。"""
     return player.age, player.name.casefold(), player.uid
@@ -235,9 +230,9 @@ def run_preview(delta: int, ages: AbilityAges) -> int:
     else:
         print("no players would gain CA", file=sys.stdout)
     print(file=sys.stdout)
+    noun = "player" if len(players) == 1 else "players"
     print(
-        f"{_count(len(players), 'player')}; "
-        f"{len(changes)} would gain CA",
+        f"{len(players)} {noun}; {len(changes)} would gain CA",
         file=sys.stdout,
     )
     return 0
