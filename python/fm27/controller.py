@@ -63,7 +63,6 @@ class Controller:
         self._bridge: Bridge | None = None
         self._baseline: Observation | None = None
         self._pending_status: Status | None = None
-        self._last_watch_error: str | None = None
         self._waiting_for_date = False
         self._delta = delta
         self._ages = ages
@@ -125,8 +124,7 @@ class Controller:
         - `UNCHANGED`：什么也不做。
 
         没有日期时只在第一次记录 `waiting for the in-game date`。`MonthError`
-        会重置基线、清空状态并把原因写进日志；其他异常只在错误文字变化时记一
-        次，避免游戏未运行时每 10 秒刷屏。
+        会重置基线、清空状态并把原因写进日志；其他异常每轮都记录，不做去重。
         """
         try:
             bridge = self._ensure_bridge()
@@ -174,7 +172,6 @@ class Controller:
                     self._listener.on_log(f"{now.label()}: wrote CA automatically")
                 else:
                     self._listener.on_log(f"{now.label()}: no CA changes")
-            self._last_watch_error = None
         except MonthError as error:
             self._baseline = None
             self._clear_pending()
@@ -189,10 +186,7 @@ class Controller:
             TypeError,
             RuntimeError,
         ) as error:
-            message = str(error)
-            if message != self._last_watch_error:
-                self._listener.on_log(f"watch error: {message}")
-                self._last_watch_error = message
+            self._listener.on_log(f"watch error: {error}")
 
     def close(self) -> None:
         """关闭桥进程并丢弃引用；可重复调用。"""
