@@ -11,7 +11,7 @@ from collections.abc import Callable
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .model import Observation
+from .model import Observation, Status
 from .monitor import MonthAction, MonthError, compare
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -56,16 +56,9 @@ class Controller:
     def tick(self) -> None:
         """执行一次月份检查；错误写进日志，不抛给调用方。
 
-        顺序是：确保桥已启动、读状态、转成 `Observation`、首次读取球员并记录
-        人数、记录基线、和基线比较。比较结果的处理：
-
-        - `LOADED`：重新读球员并重置基线；
-        - `ADVANCED`：重新生成计划；有计划就先复查状态，再写入，没有就记录
-          `no CA changes`；
-        - `UNCHANGED`：什么也不做。
-
-        没有日期时只在第一次记录 `waiting for the in-game date`。`MonthError`
-        会重置基线并把原因写进日志；其他异常每轮都记录，不做去重。
+        这里只负责连接桥和捕获异常；日期判断、基线和写入分别在
+        `_check_month()`、`_start_watching()`、`_reload()` 和 `_grow()` 里。
+        `MonthError` 会重置基线，其他异常每轮都记录，不做去重。
         """
         try:
             if self._bridge is None:
@@ -77,69 +70,10 @@ class Controller:
             except (BridgeError, OSError):
                 self.close()
                 raise
-            now = Observation.from_status(status)
-            if now is None:
-                if not self._waiting_for_date:
-                    self._log("waiting for the in-game date")
-                    self._waiting_for_date = True
-                return
-            self._waiting_for_date = False
-
-            if self._baseline is None:
-                players = bridge.players()
-                changes = boost.plan(players, self._delta, self._ages)
-                self._log(
-                    f"loaded {len(players)} players; "
-                    f"{len(changes)} would gain CA"
-                )
-                self._baseline = now
-                self._log(f"watching from {now.label()}")
-                return
-
-            action = compare(self._baseline, now)
-            self._baseline = now
-            if action is MonthAction.LOADED:
-                players = bridge.players()
-                self._log(
-                    f"save loaded; reloaded {len(players)} players, "
-                    f"baseline reset to {now.label()}"
-                )
-            elif action is MonthAction.ADVANCED:
-                players = bridge.players()
-                changes = boost.plan(players, self._delta, self._ages)
-                self._log(
-                    f"{now.label()}: month advanced; "
-                    f"{len(changes)} players would gain CA"
-                )
-                if not changes:
-                    self._log(f"{now.label()}: no CA changes")
-                    return
-                latest = bridge.status()
-                before = Observation.from_status(status)
-                after = Observation.from_status(latest)
-                if before is None or before != after:
-                    raise RuntimeError(
-                        "the game state changed since the plan was generated; "
-                        "plan again"
-                    )
-                result = bridge.write_ca(changes)
-                if result.failed:
-                    reasons = "; ".join(
-                        f"{uid}: {reason}"
-                        for uid, reason in list(result.failed.items())[:3]
-                    )
-                    raise RuntimeError(
-                        f"{len(result.failed)} writes failed: {reasons}"
-                    )
-                self._log(
-                    f"wrote CA for {len(result.written)} players"
-                )
-                self._log(f"{now.label()}: wrote CA automatically")
+            self._check_month(bridge, status)
         except MonthError as error:
             self._baseline = None
-            self._log(
-                f"month check failed: {error}; baseline reset"
-            )
+            self._log(f"month check failed: {error}; baseline reset")
         except (
             BridgeError,
             OSError,
@@ -149,6 +83,77 @@ class Controller:
             RuntimeError,
         ) as error:
             self._log(f"watch error: {error}")
+
+    def _check_month(self, bridge: Bridge, status: Status) -> None:
+        """根据日期和基线选择这一轮的动作。"""
+        now = Observation.from_status(status)
+        if now is None:
+            if not self._waiting_for_date:
+                self._log("waiting for the in-game date")
+                self._waiting_for_date = True
+            return
+        self._waiting_for_date = False
+
+        if self._baseline is None:
+            self._start_watching(bridge, now)
+            return
+
+        action = compare(self._baseline, now)
+        self._baseline = now
+        if action is MonthAction.LOADED:
+            self._reload(bridge, now)
+        elif action is MonthAction.ADVANCED:
+            self._grow(bridge, status, now)
+
+    def _start_watching(self, bridge: Bridge, now: Observation) -> None:
+        """首次读到日期：记录人数、基线和开始日志。"""
+        players = bridge.players()
+        changes = boost.plan(players, self._delta, self._ages)
+        self._log(
+            f"loaded {len(players)} players; {len(changes)} would gain CA"
+        )
+        self._baseline = now
+        self._log(f"watching from {now.label()}")
+
+    def _reload(self, bridge: Bridge, now: Observation) -> None:
+        """读档后重新读取球员并重置基线。"""
+        players = bridge.players()
+        self._log(
+            f"save loaded; reloaded {len(players)} players, "
+            f"baseline reset to {now.label()}"
+        )
+
+    def _grow(self, bridge: Bridge, status: Status, now: Observation) -> None:
+        """月份前进：生成计划、复查状态并写入。"""
+        players = bridge.players()
+        changes = boost.plan(players, self._delta, self._ages)
+        self._log(
+            f"{now.label()}: month advanced; "
+            f"{len(changes)} players would gain CA"
+        )
+        if not changes:
+            self._log(f"{now.label()}: no CA changes")
+            return
+
+        latest = bridge.status()
+        before = Observation.from_status(status)
+        after = Observation.from_status(latest)
+        if before is None or before != after:
+            raise RuntimeError(
+                "the game state changed since the plan was generated; "
+                "plan again"
+            )
+
+        result = bridge.write_ca(changes)
+        if result.failed:
+            reasons = "; ".join(
+                f"{uid}: {reason}"
+                for uid, reason in list(result.failed.items())[:3]
+            )
+            raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
+
+        self._log(f"wrote CA for {len(result.written)} players")
+        self._log(f"{now.label()}: wrote CA automatically")
 
     def close(self) -> None:
         """关闭桥进程并丢弃引用；可重复调用。"""
