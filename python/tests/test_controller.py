@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+from fm27.boost import DEFAULT_AGES
 from fm27.controller import Controller
 from fm27.model import CaChange, Player, Status, WriteResult
 
@@ -65,11 +66,10 @@ def controller_with(bridge: FakeBridge) -> tuple[Controller, Listener]:
 class ControllerTests(unittest.TestCase):
     def test_tick_reads_players_and_previews(self) -> None:
         bridge = FakeBridge()
-        controller, listener = controller_with(bridge)
+        _, listener = controller_with(bridge)
 
         self.assertEqual(listener.selects[-1], True)
         self.assertEqual(listener.previews[-1][0].new_ca, 101)
-        self.assertEqual(controller.settings()[0], 1)
 
     def test_write_pending_writes_the_preview(self) -> None:
         bridge = FakeBridge()
@@ -100,15 +100,16 @@ class ControllerTests(unittest.TestCase):
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
 
-    def test_apply_settings_stores_the_values(self) -> None:
+    def test_uses_constructor_settings(self) -> None:
         bridge = FakeBridge()
-        controller, listener = controller_with(bridge)
-        ages = controller.settings()[1]
+        ages = DEFAULT_AGES
+        listener = Listener()
+        with patch("fm27.controller.Bridge.start", return_value=bridge):
+            controller = Controller(listener, 2, ages)
+            controller.tick()
 
-        controller.apply_settings(2, ages)
-
-        self.assertEqual(controller.settings(), (2, ages))
-        self.assertIn("growth settings", listener.logs[-1])
+        self.assertEqual(listener.previews[-1][0].new_ca, 102)
+        self.assertIn("growth settings", listener.logs[0])
 
 
 if __name__ == "__main__":

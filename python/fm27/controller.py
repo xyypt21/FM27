@@ -47,11 +47,18 @@ class Controller:
         _pending_status: 生成预览时的状态，写入前用来确认没有过期。
     """
 
-    def __init__(self, listener: Listener) -> None:
+    def __init__(
+        self,
+        listener: Listener,
+        delta: int = DEFAULT_DELTA,
+        ages: AbilityAges = DEFAULT_AGES,
+    ) -> None:
         """创建控制器，但不启动桥。
 
         Args:
             listener: 接收预览和日志的回调。
+            delta: 每月增加的 CA。
+            ages: 四个年龄档。
         """
         self._listener = listener
         self._bridge: Bridge | None = None
@@ -61,20 +68,6 @@ class Controller:
         self._players_loaded = False
         self._last_watch_error: str | None = None
         self._waiting_for_date = False
-        self._delta = DEFAULT_DELTA
-        self._ages = DEFAULT_AGES
-
-    def settings(self) -> tuple[int, AbilityAges]:
-        """返回当前的 `delta` 和年龄档。"""
-        return self._delta, self._ages
-
-    def apply_settings(self, delta: int, ages: AbilityAges) -> None:
-        """更新增长参数并记录一条日志。
-
-        Args:
-            delta: 每月增加的 CA。
-            ages: 四个年龄档。
-        """
         self._delta = delta
         self._ages = ages
         self._listener.on_log(
