@@ -1,17 +1,17 @@
+//! 单个球员对象 → `Player`。
+//!
 //! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
 //! `0xF8`。类名不对或字段读不出都返回错误，由调用方决定如何终止。
 //!
 //! 关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
 //! [`player_shift`] 归类后由调用方跳过。
-//!
-//! 上游公开的 `read_players` 要先扫完整球员表，`read_player_details` 又要先有
-//! `PlayerSummary`；这两个工具只需要球队名单里的单个对象，所以字段读取留在这里。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, Session, read_name_entry};
 use serde::{Deserialize, Serialize};
 
-use crate::{check_ability, check_age, read_u16, read_u32, read_u64};
+use crate::ability::{age_in_tenths, validate_abilities};
+use crate::session::{read_u16, read_u32, read_u64};
 
 /// 普通球员的类名，人员区块用偏移 0。
 const PLAYER_CLASS: &str = "db::ACTUAL_PLAYER";
@@ -24,19 +24,19 @@ const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
 
 /// 名单里读出的球员；只包含这个工具需要的字段，可以显示，也可以直接从桥的 JSON 反序列化。
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-pub struct Player {
+pub(crate) struct Player {
     /// 名和姓用空格连接。
-    pub name: String,
-    pub uid: u32,
+    pub(crate) name: String,
+    pub(crate) uid: u32,
     /// 球员对象地址；只在本次进程内有效，写回 CA 时使用。
-    pub address: u64,
+    pub(crate) address: u64,
     /// 人员区块偏移；普通球员是 `0`，球员兼教练是 `0xF8`。灰人不会出现在 `Player` 里，
     /// 所以这里实际总是 `Some`。
-    pub kind: Option<u64>,
+    pub(crate) kind: Option<u64>,
     /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
-    pub age: u16,
-    pub current_ability: u16,
-    pub potential_ability: u16,
+    pub(crate) age: u16,
+    pub(crate) current_ability: u16,
+    pub(crate) potential_ability: u16,
 }
 
 /// 读 RTTI 类名并返回人员区块偏移；灰人返回 `None`。
@@ -96,40 +96,4 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         current_ability,
         potential_ability,
     }))
-}
-
-/// 校验 CA 和 PA：都必须 `1..=200`，且 CA 不能高于 PA。
-pub(crate) fn validate_abilities(
-    current_ability: u16,
-    potential_ability: u16,
-) -> Result<(), String> {
-    check_ability(current_ability)?;
-    check_ability(potential_ability)?;
-    if current_ability > potential_ability {
-        return Err(format!(
-            "current ability {current_ability} is higher than potential ability {potential_ability}"
-        ));
-    }
-    Ok(())
-}
-
-/// 年龄小数部分按每年 365 天折算，忽略闰年；显示到一位小数时误差可接受。
-const DAYS_PER_YEAR: i32 = 365;
-
-/// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
-///
-/// 已满整岁直接用上游的 [`FmDate::age_on`]；不足一年的部分按“今年生日”和“今天”
-/// 在当年日历里的第几天求差，再按固定 365 天折算。出生日期晚于游戏日期时
-/// `age_on` 返回 `None`。
-pub(crate) fn age_in_tenths(date_of_birth: FmDate, today: FmDate) -> Result<u16, String> {
-    let years = date_of_birth
-        .age_on(today)
-        .ok_or_else(|| "the date of birth is later than the in-game date".to_owned())?;
-    let birthday = date_of_birth
-        .plus_years(i64::from(today.year) - i64::from(date_of_birth.year))
-        .ok_or_else(|| "the birthday is outside the supported range".to_owned())?;
-    let days = i32::from(today.day_of_year()) - i32::from(birthday.day_of_year());
-    let elapsed = if days < 0 { days + DAYS_PER_YEAR } else { days };
-    let tenths = i32::from(years) * 10 + elapsed * 10 / DAYS_PER_YEAR;
-    check_age(u16::try_from(tenths).unwrap_or(0))
 }

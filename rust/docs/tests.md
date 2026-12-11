@@ -1,6 +1,6 @@
 # `tests.rs`
 
-JSON 协议层的测试，对应 `command.rs`、`bridge.rs` 和 `handlers.rs`。这些测试不需要游戏，只验证请求如何解析、非法请求如何响应，以及没有会话时 `status` 和 `players` 的行为。
+JSON 协议层的测试，对应 `protocol.rs` 和 `bridge.rs`。这些测试不需要游戏，只验证请求如何解析、非法请求如何响应，以及没有会话时 `status` 和 `players` 的行为。
 
 ## 辅助函数
 
@@ -45,7 +45,7 @@ fn player() -> Player
 
 ## `status_without_a_connection_has_no_date`
 
-`handlers::status(None)` 必须返回：
+`protocol::status(None)` 必须返回：
 
 ```json
 {"game_date": null, "loads": null}

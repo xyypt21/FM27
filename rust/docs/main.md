@@ -1,6 +1,6 @@
 # `main.rs`
 
-程序入口。这个文件不包含读取逻辑，只负责声明模块、重新导出桥常用的内部项，然后启动 JSON 主循环。
+程序入口。这个文件不包含读取逻辑，只声明模块并启动 JSON 主循环。
 
 ## `#![cfg(windows)]`
 
@@ -9,14 +9,13 @@
 ## 模块声明
 
 ```rust
+mod ability;
 mod bridge;
-mod club;
-mod command;
-mod core;
-mod handlers;
+mod clubs;
 mod human;
 mod players;
-mod teams;
+mod protocol;
+mod session;
 mod upstream;
 
 #[cfg(test)]
@@ -25,23 +24,16 @@ mod read_tests;
 mod tests;
 ```
 
-`bridge`、`command` 和 `handlers` 是 JSON 协议层；`core` 是共用基础层；`club`、`teams`、`players` 和 `human` 是读取层；`upstream` 是上游代码副本。两个测试模块只在 `cargo test` 时编译。
+模块按依赖方向排列：
 
-## crate 内重新导出
+- `session` 和 `upstream` 是最底层；
+- `players`、`clubs` 建立在 `session` 上；
+- `ability` 依赖 `players` 和 `session`；
+- `human` 组合 `clubs`、`players` 和 `upstream`；
+- `protocol` 依赖 `ability`、`human` 和 `session`；
+- `bridge` 负责标准输入输出循环。
 
-```rust
-pub(crate) use core::{
-    check_ability, check_age, connect, connect_writable, duplicate, game_status, read_u16,
-    read_u32, read_u64, write_player_ability,
-};
-pub(crate) use fmlibre_core::Session;
-pub(crate) use human::human_team_players;
-pub(crate) use players::Player;
-```
-
-这些项分散在 `core`、`human`、`players` 和上游类型里，读取层和协议层都会用到。集中重新导出后，其他模块统一写 `use crate::{...}`，不必知道每个函数具体在哪个文件，也避免在多个文件重复写相同的 `use` 路径。
-
-可见性仍然只有 `pub(crate)`，不会成为 crate 的公开 API。
+两个测试模块只在 `cargo test` 时编译。
 
 ## `main`
 

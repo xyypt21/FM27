@@ -1,6 +1,6 @@
 # `read_tests.rs`
 
-读取与写入公共逻辑的测试，对应 `core.rs` 和 `players.rs`。这些测试只使用纯函数，不连接游戏，主要覆盖重复检测、年龄计算和 CA/PA 校验。
+读取与写入公共逻辑的测试，对应 `session.rs`、`ability.rs`、`players.rs` 和 `human.rs`。这些测试只使用纯函数，不连接游戏，主要覆盖重复检测、年龄计算和 CA/PA 校验。
 
 ## 辅助函数
 

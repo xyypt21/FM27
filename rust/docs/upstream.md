@@ -12,9 +12,8 @@ src/upstream.rs
 
 ```text
 players.rs   单个球员对象 → 字段（固定人员区块偏移）
-club.rs      训练经理 → 主控俱乐部
+clubs.rs     训练经理 → 主控俱乐部 → 球队
 human.rs     主控俱乐部 + 关联球队 → 球队和球员
-teams.rs     俱乐部 → 球队地址 / 关联球队
 ```
 
 ## 来源与许可

@@ -8,20 +8,17 @@
 //! {"cmd":"write_ca","changes":[{"player":{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120},"new_ca":102}]}
 //! ```
 //!
-//! 每个响应是 `{"ok":true,"data":...}` 或 `{"ok":false,"error":"..."}`。
 //! 启动时自动建立只读会话；`write_ca` 需要写入时会替换成读写会话。关闭标准输入时退出。
-//!
-//! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，
-//! 调用方重新启动桥进程即可。只做定向读取和 CA 写入，不扫描总表。
+//! 连接建立后会话只存在于本进程内；游戏退出或读档切换后读取会返回错误，调用方重新启动
+//! 桥进程即可。只做定向读取和 CA 写入，不扫描总表。
 
 use std::io::{self, BufRead, BufWriter, Write};
 
-use serde_json::{Value, json};
+use fmlibre_core::Session;
+use serde_json::Value;
 
-use crate::{Session, connect, connect_writable};
-
-use crate::command::Command;
-use crate::handlers::{players, status, write_ca};
+use crate::protocol::{Command, failure, not_connected, players, status, success, write_ca};
+use crate::session::{connect, connect_writable};
 
 /// 运行桥的主循环，直到标准输入关闭。
 pub(crate) fn run_bridge() {
@@ -90,16 +87,4 @@ fn writable_session(session: &mut Option<Session>) -> Result<&Session, String> {
         *session = Some(connect_writable()?);
     }
     Ok(session.as_ref().expect("the session was just connected"))
-}
-
-fn success(data: Value) -> Value {
-    json!({ "ok": true, "data": data })
-}
-
-fn failure(message: impl Into<String>) -> Value {
-    json!({ "ok": false, "error": message.into() })
-}
-
-fn not_connected() -> Value {
-    failure("the bridge has no game session; start the bridge again")
 }

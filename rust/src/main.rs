@@ -1,29 +1,23 @@
 //! 启动 JSON 桥：从标准输入读命令，向标准输出写响应。
+//!
+//! 模块按依赖方向排列：`session` 是最底层，`ability`、`players`、`clubs` 和 `human`
+//! 建立在它之上，`protocol` 负责请求和响应，`bridge` 负责进程循环。
 
 #![cfg(windows)]
 
+mod ability;
 mod bridge;
-mod club;
-mod command;
-mod core;
-mod handlers;
+mod clubs;
 mod human;
 mod players;
-mod teams;
+mod protocol;
+mod session;
 mod upstream;
 
 #[cfg(test)]
 mod read_tests;
 #[cfg(test)]
 mod tests;
-
-pub(crate) use core::{
-    check_ability, check_age, connect, connect_writable, duplicate, game_status, read_u16,
-    read_u32, read_u64, write_player_ability,
-};
-pub(crate) use fmlibre_core::Session;
-pub(crate) use human::human_team_players;
-pub(crate) use players::Player;
 
 fn main() {
     bridge::run_bridge();

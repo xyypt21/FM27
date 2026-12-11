@@ -1,9 +1,9 @@
-//! 读取与写入公共逻辑的测试，对应 `core.rs` 和 `players.rs`。
+//! 读取与写入公共逻辑的测试，对应 `ability.rs`、`players.rs` 和 `human.rs`。
 
 use fmlibre_core::FmDate;
 
-use crate::duplicate;
-use crate::players::{age_in_tenths, validate_abilities};
+use crate::ability::{age_in_tenths, validate_abilities};
+use crate::human::duplicate;
 
 fn date(year: u16, month: u8, day: u8) -> FmDate {
     FmDate { year, month, day }

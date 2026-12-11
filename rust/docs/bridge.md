@@ -2,7 +2,7 @@
 
 供 Python 等外部程序驱动的常驻 JSON 桥。读取和写入由同一 crate 的读取模块完成，桥只做协议转换。
 
-`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 保留主循环、命令分发和响应封装，请求类型在 `src/command.rs`，`status`、`players` 和 `write_ca` 的处理集中在 `src/handlers.rs`，连接和 CA 写入在 `src/core.rs`，球队和球员读取在 `club.rs`、`human.rs`、`teams.rs`、`players.rs`。
+`rust/` 本身就是一个二进制 crate：`src/bridge.rs` 负责主循环、命令分发和会话切换，请求类型、三个命令和响应封装在 `src/protocol.rs`，连接和底层读写在 `src/session.rs`，CA 写入在 `src/ability.rs`，球队和球员读取在 `clubs.rs`、`human.rs`、`players.rs`。
 
 桥从标准输入逐行读请求，向标准输出逐行写响应，每行一个 JSON 对象。
 
@@ -203,12 +203,11 @@ cargo test
 ```text
 src/main.rs          只调用 bridge::run_bridge()
 src/bridge.rs        主循环、命令分发和响应封装
-src/command.rs       请求和 CA 写入的协议类型
-src/handlers.rs      status、players 和 write_ca
-src/core.rs          连接、状态、底层读写和 CA 写入
-src/club.rs          训练经理 → 主控俱乐部
+src/protocol.rs      请求类型、三个命令和统一响应
+src/session.rs       连接、游戏状态和底层内存读写
+src/ability.rs       CA/PA/年龄校验、年龄计算和 CA 写入
+src/clubs.rs         训练经理 → 主控俱乐部 → 球队
 src/human.rs         受控球队和球员
-src/teams.rs         球队列表和关联球队
 src/players.rs       单个球员字段
 src/upstream.rs      上游私有代码副本
 src/read_tests.rs    读取与写入公共逻辑的测试
