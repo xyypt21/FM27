@@ -2,16 +2,9 @@
 
 同一个 crate 里的共用核心：游戏连接、游戏状态、底层读写、取值范围校验和 CA 写入。`club`、`human`、`teams`、`players` 与 JSON 桥都调用这里，不各自实现进程连接和错误文本。
 
-## 文档索引
+## 相关文档
 
-| 文档 | 内容 |
-| --- | --- |
-| [bridge.md](bridge.md) | 供 Python 等外部程序使用的 JSON 桥 |
-| [club.md](club.md) | 训练经理 → 人类经理控制的俱乐部 |
-| [human.md](human.md) | 受控俱乐部和关联球队 → 球队和球员 |
-| [players.md](players.md) | 单个球员对象 → 姓名、年龄、CA、PA |
-| [teams.md](teams.md) | 球队类型、球队列表和关联球队 |
-| [upstream.md](upstream.md) | 上游私有代码的逐字副本、来源与维护检查 |
+全部源文件的索引和依赖顺序见 [README.md](README.md)，整体构建方式见 [../README.md](../README.md)。
 
 增长规则不在 Rust 里，见 [../../python/docs/boost.md](../../python/docs/boost.md)。
 

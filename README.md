@@ -11,19 +11,11 @@ rust/
 python/             Python 命令行：增长规则、CA 预览、月份监视
 ```
 
-读取、写入和 JSON 协议都在 `rust/src/` 里。Python 只负责增长规则、月份监视和写入调度。每个源文件的说明在 `rust/docs/` 和 `python/docs/` 下：
+读取、写入和 JSON 协议都在 `rust/src/` 里。Python 只负责增长规则、月份监视和写入调度。
 
-```text
-rust/docs/core.md
-rust/docs/bridge.md
-rust/docs/club.md
-rust/docs/human.md
-rust/docs/players.md
-rust/docs/teams.md
-rust/docs/upstream.md
-python/docs/boost.md
-python/docs/cli.md
-```
+- Rust 的文件作用和依赖顺序见 `rust/README.md`；
+- Rust 每个源文件的详细说明见 `rust/docs/README.md`；
+- Python 每个模块的说明见 `python/docs/README.md`。
 
 ```powershell
 cd rust
