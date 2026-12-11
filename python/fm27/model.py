@@ -3,6 +3,18 @@
 这里只有不可变数据类，不启动桥、不读游戏、不处理输出。
 `bridge.py` 把 JSON 转成这些对象，`boost.py` 和 `cli.py` 再使用它们。
 所有数据类都是 `@dataclass(frozen=True)`，创建后不能修改；需要新状态时新建对象。
+
+数据方向：
+
+```text
+Rust ──status──► Status ──► Observation
+Rust ──players─► Player ──boost.plan──► CaChange ──write_ca──► Rust
+Rust ──write_ca 响应──► WriteResult
+```
+
+`Status`、`Player` 和 `WriteResult` 由 Rust 的输出构造；`CaChange` 在 Python 内
+由 `Player` 生成，再作为 `write_ca` 的输入发回 Rust；`Observation` 只用于 Python
+的月份比较，不会发给 Rust。
 """
 
 from __future__ import annotations
@@ -13,6 +25,8 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Status:
     """桥的当前状态，对应 `status` 命令的返回值。
+
+    由 Rust 输出构造，Python 不会把它发回 Rust。
 
     Attributes:
         game_date: `YYYY-MM-DD`；读不到日期时为 `None`。
@@ -41,6 +55,8 @@ class Status:
 @dataclass(frozen=True)
 class Player:
     """Rust 读出的球员。
+
+    由 Rust 输出构造；写 CA 时作为 `CaChange` 的一部分发回 Rust。
 
     Attributes:
         uid: 游戏里的球员 UID。
@@ -96,6 +112,8 @@ class Player:
 @dataclass(frozen=True)
 class Observation:
     """一次月份观察，只保留年和月。
+
+    由 `Status` 派生，只用于 Python 的月份比较，不会发给 Rust。
 
     用于月份监视的基线比较，不保存完整的游戏日期。
 
@@ -163,6 +181,8 @@ class Observation:
 class WriteResult:
     """`write_ca` 的整批结果。
 
+    由 Rust 输出构造，Python 只读。
+
     整条命令成功时不抛异常，单条球员的失败放在 `failed` 里。
 
     Attributes:
@@ -177,6 +197,8 @@ class WriteResult:
 @dataclass(frozen=True)
 class CaChange(Player):
     """`boost.plan` 的输出，也是 `write_ca` 的输入。
+
+    只在 Python 内由 `Player` 构造，不直接从 Rust 反序列化。
 
     名字对应 Rust 的 `CaChange`，但这里用扁平继承 `Player`，并多一个只用于显示的
     `ceiling`；桥只接收 `player` 的字段和 `new_ca`。
