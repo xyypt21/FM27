@@ -9,7 +9,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `bridge.py`：桥进程的生命周期和 JSON 收发；
 - `boost.py`：年龄档、PA 上限和增长计划；
 - `monitor.py`：比较两次日期，判断月份前进或读档；
-- `controller.py`：桥会话、预览、自动写入和月份监视；
+- `controller.py`：桥会话、增长计划、自动写入和月份监视；
 - `cli.py`：`status`、`players`、`watch` 和终端输出；
 - `__main__.py`：`python -m fm27` 的入口。
 
@@ -23,7 +23,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
   → 需要写入时临时升级为读写，写完切回只读
   → Bridge.write_ca 发送完整 Player + new_ca
   → Rust 检查 PA、写入、回读
-  → 命令行清空预览并重新读球员
+  → Python 清空计划状态并记录写入人数
 ```
 
 运行命令：

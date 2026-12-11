@@ -111,7 +111,7 @@ python/
     model.py       Status、Player、CaChange、Observation、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
-    controller.py  桥会话、预览、自动写入和月份监视
+    controller.py  桥会话、增长计划、自动写入和月份监视
     cli.py         命令行 status、players、watch 和表格输出
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
@@ -145,7 +145,7 @@ __main__.py
 3. `bridge.py`：桥进程的生命周期、JSON 收发和协议错误；
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次观察，判断月份前进或读档；
-6. `controller.py`：桥会话、预览、自动写入和月份状态机；
+6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
 7. `cli.py`：`status`、`players`、`watch` 和终端输出；
 8. `__main__.py`：`python -m fm27` 的入口。
 

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from fm27 import cli
 from fm27.boost import DEFAULT_AGES
 from fm27.bridge import BridgeError
-from fm27.model import CaChange, Player, Status
+from fm27.model import Player, Status
 
 
 def player() -> Player:
@@ -148,28 +148,6 @@ class CommandTests(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertIn("usage: fm27", out.getvalue())
-
-
-class ListenerTests(unittest.TestCase):
-    def test_prints_a_nonempty_preview(self) -> None:
-        out = io.StringIO()
-        listener = cli.WatchListener(out)
-        change = CaChange(
-            uid=1,
-            name="A B",
-            address=4096,
-            kind=0,
-            age=230,
-            current_ability=100,
-            potential_ability=120,
-            new_ca=101,
-            ceiling=120,
-        )
-
-        listener.on_preview((change,), True)
-
-        self.assertIn("New CA", out.getvalue())
-        self.assertIn("1 would gain CA", out.getvalue())
 
 
 if __name__ == "__main__":

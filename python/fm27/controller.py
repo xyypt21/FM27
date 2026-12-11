@@ -1,7 +1,7 @@
-"""桥会话、预览计划、自动写入和月份监视。
+"""桥会话、增长计划、自动写入和月份监视。
 
-`Controller` 不直接输出：预览和日志都通过 `Listener` 回调交给调用方，所以状态机
-可以单独测试。`cli.py watch` 只负责实现回调、定时调用 `tick` 和处理退出。
+`Controller` 不直接输出：日志通过 `Listener.on_log` 交给调用方，所以状态机可以
+单独测试。`cli.py watch` 只负责实现回调、定时调用 `tick` 和处理退出。
 """
 
 from __future__ import annotations
@@ -22,12 +22,8 @@ POLL_INTERVAL_MS = 10_000
 class Listener(Protocol):
     """调用方需要实现的数据回调。
 
-    `Controller` 只调用这四个方法，不直接操作输出。
+    `Controller` 只调用这个方法，不直接操作输出。
     """
-
-    def on_preview(self, changes: Sequence[CaChange], select: bool) -> None:
-        """报告新计划；`select` 为真表示这次预览值得显示。"""
-        ...
 
     def on_log(self, message: str) -> None:
         """报告一条运行日志。"""
@@ -35,15 +31,15 @@ class Listener(Protocol):
 
 
 class Controller:
-    """管理桥的启动与关闭、预览计划、自动写入和每月轮询。
+    """管理桥的启动与关闭、增长计划、自动写入和每月轮询。
 
-    保存当前桥、基线观察、待写状态和增长参数。所有运行日志和状态变化都通过
-    构造时传入的 `Listener` 发出。
+    保存当前桥、基线观察、计划状态和增长参数。所有运行日志都通过构造时传入的
+    `Listener` 发出。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
         _baseline: 上一次月份观察，用于和下一轮比较。
-        _pending_status: 生成预览时的状态，写入前用来确认没有过期。
+        _pending_status: 生成计划时的状态，写入前用来确认没有过期。
     """
 
     def __init__(
@@ -55,7 +51,7 @@ class Controller:
         """创建控制器，但不启动桥。
 
         Args:
-            listener: 接收预览和日志的回调。
+            listener: 接收日志的回调。
             delta: 每月增加的 CA。
             ages: 四个年龄档。
         """
@@ -78,15 +74,15 @@ class Controller:
         Args:
             changes: 要写入的计划，一般来自 `_plan`。
 
-        顺序是：确认有计划和对应状态、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空待写状态和预览。
+        顺序是：确认有计划和对应状态、重新读状态并确认没有过期、调用 `bridge.write_ca`、处理单条失败、清空计划状态。
 
         Returns:
             整批写入结果。
 
         Raises:
-            RuntimeError: 计划为空、没有对应状态、游戏状态在预览后变化，或有
-                球员写入失败。失败时只把前三条原因拼进错误信息，已成功的条目
-                不会回滚，失败的条目也不会重试。
+            RuntimeError: 计划为空、没有对应状态、游戏状态在计划生成后变化，
+                或有球员写入失败。失败时只把前三条原因拼进错误信息，已成功的
+                条目不会回滚，失败的条目也不会重试。
         """
         bridge = self._ensure_bridge()
         expected = self._pending_status
@@ -98,7 +94,9 @@ class Controller:
         now = Observation.from_status(status)
         if before is None or before != now:
             self._clear_pending()
-            raise RuntimeError("the game state changed since the preview; preview again")
+            raise RuntimeError(
+                "the game state changed since the plan was generated; plan again"
+            )
 
         result = bridge.write_ca(changes)
         if result.failed:
@@ -115,10 +113,10 @@ class Controller:
     def tick(self) -> None:
         """执行一次月份检查；错误写进日志，不抛给调用方。
 
-        顺序是：确保桥已启动、读状态、转成 `Observation`、首次读取球员并生成
-        预览、记录基线、和基线比较。比较结果的处理：
+        顺序是：确保桥已启动、读状态、转成 `Observation`、首次读取球员并记录
+        人数、记录基线、和基线比较。比较结果的处理：
 
-        - `LOADED`：清空待写状态和预览，重新读球员并重置基线；
+        - `LOADED`：清空计划状态，重新读球员并重置基线；
         - `ADVANCED`：重新生成计划，有计划就调用 `write_pending`，没有就记录
           `no CA changes`；
         - `UNCHANGED`：什么也不做。
@@ -206,22 +204,16 @@ class Controller:
         status: Status,
         players: Iterable[Player] | None = None,
     ) -> tuple[CaChange, ...]:
-        """生成计划、记录对应状态并推送预览。"""
+        """生成计划并记录对应状态。"""
         if players is None:
             players = self._require_bridge().players()
         changes = boost.plan(players, self._delta, self._ages)
         self._pending_status = status
-        self._set_preview(changes, select=True)
         return changes
 
-    def _set_preview(self, changes: Iterable[CaChange], select: bool) -> None:
-        """通知监听器新的预览。"""
-        self._listener.on_preview(tuple(changes), select)
-
     def _clear_pending(self) -> None:
-        """清空待写状态和预览。"""
+        """清空计划状态。"""
         self._pending_status = None
-        self._set_preview((), select=False)
 
     def _require_bridge(self) -> Bridge:
         """返回当前桥；未启动时抛出 `BridgeError`。"""

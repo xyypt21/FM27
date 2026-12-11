@@ -29,7 +29,7 @@ from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
 from .controller import POLL_INTERVAL_MS, Controller
-from .model import CaChange, Player, Status
+from .model import Player, Status
 
 
 def _text_width(text: str) -> int:
@@ -129,34 +129,6 @@ def format_players(players: Sequence[Player]) -> str:
     )
 
 
-def format_changes(changes: Sequence[CaChange]) -> str:
-    """把增长计划排成表格，包含 CA 上限和预计新 CA。
-
-    Args:
-        changes: 要显示的计划。
-
-    Returns:
-        按年龄、姓名、UID 排序后的表格。
-    """
-    ordered = sorted(changes, key=_player_order)
-    return format_table(
-        ("UID", "Name", "Age", "CA", "CA limit", "New CA", "PA"),
-        (
-            (
-                str(change.uid),
-                change.name,
-                change.age_text,
-                str(change.current_ability),
-                str(change.ceiling),
-                str(change.new_ca),
-                str(change.potential_ability),
-            )
-            for change in ordered
-        ),
-        (True, False, True, True, True, True, True),
-    )
-
-
 def run_status() -> int:
     """启动桥、打印一次状态并关闭。
 
@@ -196,34 +168,18 @@ def run_players() -> int:
 
 
 class WatchListener:
-    """把控制器日志和计划写到标准输出。
+    """把控制器日志写到标准输出。
 
-    `watch` 只需要显示非空计划和日志，其他信息不打印。
+    `watch` 只打印日志，不打印计划表。
     """
 
     def __init__(self, out: TextIO) -> None:
         """保存输出目标。
 
         Args:
-            out: 日志和计划写到哪里。
+            out: 日志写到哪里。
         """
         self._out = out
-
-    def on_preview(self, changes: Sequence[CaChange], select: bool) -> None:
-        """打印非空计划。
-
-        Args:
-            changes: 控制器生成的计划。
-            select: 为假时表示计划只是被清空，不打印。
-        """
-        if not select or not changes:
-            return
-        print(format_changes(changes), file=self._out, flush=True)
-        print(
-            f"{len(changes)} would gain CA",
-            file=self._out,
-            flush=True,
-        )
 
     def on_log(self, message: str) -> None:
         """带 `HH:MM:SS` 前缀打印一条日志。"""
