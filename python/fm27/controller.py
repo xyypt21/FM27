@@ -143,7 +143,7 @@ class Controller:
         if result.failed:
             self._clear_pending()
             reasons = "; ".join(
-                f"{item.uid}: {item.reason}" for item in result.failed[:3]
+                f"{uid}: {reason}" for uid, reason in list(result.failed.items())[:3]
             )
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 

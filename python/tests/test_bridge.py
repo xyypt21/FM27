@@ -134,10 +134,8 @@ class BridgeTests(unittest.TestCase):
 
         result = client.write_ca(changes)
 
-        self.assertEqual(len(result.written), 1)
-        self.assertEqual(result.written[0].new_ca, 102)
-        self.assertEqual(len(result.failed), 1)
-        self.assertEqual(result.failed[0].reason, "changed")
+        self.assertEqual(result.written, {1: 102})
+        self.assertEqual(result.failed, {2: "changed"})
         self.assertEqual(
             json.loads(fake.stdin.getvalue()),
             {

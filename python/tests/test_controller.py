@@ -2,13 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from fm27.controller import Controller, same_state
-from fm27.model import (
-    Change,
-    Player,
-    Status,
-    WriteResult,
-    Written,
-)
+from fm27.model import Change, Player, Status, WriteResult
 
 
 def player(ca: int = 100, pa: int = 120) -> Player:
@@ -60,10 +54,8 @@ class FakeBridge:
     def write_ca(self, changes) -> WriteResult:
         self.written = tuple(changes)
         return WriteResult(
-            written=tuple(
-                Written(uid=change.uid, new_ca=change.new_ca) for change in changes
-            ),
-            failed=(),
+            written={change.uid: change.new_ca for change in changes},
+            failed={},
         )
 
     def close(self) -> None:

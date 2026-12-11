@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from contextlib import suppress
 from pathlib import Path
 
-from .model import Change, Failed, Player, Status, WriteResult, Written
+from .model import Change, Player, Status, WriteResult
 
 
 class BridgeError(RuntimeError):
@@ -217,14 +217,8 @@ class Bridge:
         ]
         raw = self.call("write_ca", changes=payload)
         return WriteResult(
-            written=tuple(
-                Written(uid=item["uid"], new_ca=item["new_ca"])
-                for item in raw["written"]
-            ),
-            failed=tuple(
-                Failed(uid=item["uid"], reason=item["reason"])
-                for item in raw["failed"]
-            ),
+            written={item["uid"]: item["new_ca"] for item in raw["written"]},
+            failed={item["uid"]: item["reason"] for item in raw["failed"]},
         )
 
     def close(self) -> None:

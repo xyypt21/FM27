@@ -169,44 +169,18 @@ class Observation:
 
 
 @dataclass(frozen=True)
-class Written:
-    """一条成功写入的记录。
-
-    Attributes:
-        uid: 球员 UID。
-        new_ca: 写入后的 CA。
-    """
-
-    uid: int
-    new_ca: int
-
-
-@dataclass(frozen=True)
-class Failed:
-    """一条写入失败的记录。
-
-    Attributes:
-        uid: 球员 UID。
-        reason: Rust 返回的失败原因。
-    """
-
-    uid: int
-    reason: str
-
-
-@dataclass(frozen=True)
 class WriteResult:
     """`write_ca` 的整批结果。
 
     整条命令成功时不抛异常，单条球员的失败放在 `failed` 里。
 
     Attributes:
-        written: 成功写入的记录。
-        failed: 失败的记录。
+        written: 写入成功的球员，键是 UID，值是写入后的 CA。
+        failed: 写入失败的球员，键是 UID，值是 Rust 返回的失败原因。
     """
 
-    written: tuple[Written, ...]
-    failed: tuple[Failed, ...]
+    written: dict[int, int]
+    failed: dict[int, str]
 
 
 @dataclass(frozen=True)
