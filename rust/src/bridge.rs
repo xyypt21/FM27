@@ -1,7 +1,11 @@
 //! 桥的主循环和请求分发。
 //!
-//! 启动时用 [`crate::session::connect`] 建立只读会话，然后逐行读标准输入，交给
-//! [`run`] 处理；空行忽略，关闭标准输入时退出。响应写到标准输出并立即刷新。
+//! 启动时先占住单实例锁，再用 [`crate::session::connect`] 建立只读会话，然后逐行读
+//! 标准输入，交给 [`run`] 处理；空行忽略，关闭标准输入时退出。响应写到标准输出并
+//! 立即刷新。
+//!
+//! 已经有一个桥在运行时，新进程不连接游戏，而是用一条协议错误响应第一条请求并退出，
+//! 让调用方拿到明确原因。
 //!
 //! `write_ca` 需要写权限：分发时临时建立读写会话，整批写完后重新建立只读会话。
 //! 恢复失败只写标准错误，不改变已经返回的写入结果。会话只存在于本进程内，游戏退出
@@ -14,6 +18,7 @@ use fmlibre_core::Session;
 use serde_json::Value;
 
 use crate::commands;
+use crate::instance;
 use crate::protocol::{Command, failure, success};
 use crate::session::{connect, connect_writable};
 
@@ -22,6 +27,14 @@ pub(crate) fn run_bridge() {
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = BufWriter::new(stdout.lock());
+    let _lock = match instance::acquire() {
+        Ok(lock) => lock,
+        Err(error) => {
+            let _ = writeln!(out, "{}", failure(error));
+            let _ = out.flush();
+            return;
+        }
+    };
     let mut session = match connect() {
         Ok(session) => session,
         Err(error) => {

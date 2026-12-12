@@ -14,8 +14,8 @@
 //!
 //! 模块按职责拆分：`memory` 提供定宽读写，`ability` 做数值校验和年龄计算，`upstream`
 //! 保存上游副本，`club` 定位俱乐部和球队，`players` 读写单个球员，`human` 展开名单，
-//! `protocol` 定义 JSON 形状，`session` 连接游戏，`commands` 实现三个命令，`bridge`
-//! 运行主循环。
+//! `instance` 限制单实例，`protocol` 定义 JSON 形状，`session` 连接游戏，`commands`
+//! 实现三个命令，`bridge` 运行主循环。
 //!
 //! 构建 rustdoc：
 //!
@@ -30,6 +30,7 @@ mod bridge;
 mod club;
 mod commands;
 mod human;
+mod instance;
 mod memory;
 mod players;
 mod protocol;

@@ -27,6 +27,7 @@ cargo clippy --all-targets -- -D warnings
 | `club.rs` | 俱乐部和球队定位：keeper → 俱乐部 → 球队列表。 |
 | `players.rs` | 单个球员读取和 CA 写入。 |
 | `human.rs` | 人类经理层聚合：合并球队、展开名单、重复检测。 |
+| `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个桥。 |
 | `protocol.rs` | 请求和响应的 JSON 形状、解析和编码。 |
 | `session.rs` | 连接游戏进程，读取日期和存档数。 |
 | `commands.rs` | 三个命令的实现：`status`、`players`、`write_ca`。 |
@@ -48,6 +49,7 @@ cargo doc --document-private-items --no-deps --open
 ```text
 main.rs
   └─ bridge.rs                 主循环和分发
+       ├─ instance.rs          单实例锁
        ├─ session.rs           连接与游戏状态
        ├─ protocol.rs          请求/响应 JSON
        └─ commands.rs          三个命令
@@ -60,7 +62,7 @@ club.rs    ──► memory.rs, upstream.rs
 players.rs ──► memory.rs, ability.rs
 ```
 
-`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`protocol.rs` 定义 JSON 形状，`session.rs` 负责连接，`commands.rs` 实现命令，`bridge.rs` 负责主循环和会话切换。`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
+`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`protocol.rs` 定义 JSON 形状，`session.rs` 负责连接，`commands.rs` 实现命令，`instance.rs` 限制单实例，`bridge.rs` 负责主循环和会话切换。`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
 
 推荐按下面的顺序阅读：
 
@@ -68,13 +70,14 @@ players.rs ──► memory.rs, ability.rs
 2. `memory.rs`、`ability.rs`：读写原语和数值规则；
 3. `club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
 4. `protocol.rs`、`session.rs`、`commands.rs`：协议、连接和命令；
-5. `bridge.rs`：主循环和分发；
+5. `instance.rs`、`bridge.rs`：单实例锁、主循环和分发；
 6. `upstream.rs`：上游副本；
 7. `tests.rs`：不需要游戏的测试。
 
 ## 边界
 
 - Rust 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；
+- 桥进程用临时目录里的锁文件限制单实例，第二个实例不连接游戏；
 - Python 通过一行一个 JSON 调用桥，协议见 [src/protocol.rs](src/protocol.rs)；
 - 读取只沿游戏自己的指针走，不扫描俱乐部总表、球员总表或插件内存；
 - 不读取用不到的字段，避免为无关数据承担失败风险。

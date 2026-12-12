@@ -38,7 +38,7 @@ python -m fm27.web
 
 `python/main.py` 是网页端的启动文件，Windows 上可以直接双击；它会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`。
 
-同一时间只能有一个 fm27 进程使用桥，`watch`、网页端和一次性命令会互相排斥。第二个进程会提示 `another fm27 process is already using the bridge`，先停掉前一个即可。
+同一时间只能有一个桥进程，限制在 Rust 端：`watch`、网页端和一次性命令会互相排斥。第二个实例的第一条命令会收到 `another fm27 process is already using the bridge`，先停掉前一个即可。
 
 各命令的作用：
 
@@ -132,7 +132,7 @@ python/
   main.py          双击启动网页端
   build.ps1        打包单文件 exe
   fm27/
-    bridge.py      启动桥、单实例锁、JSON 收发和解析
+    bridge.py      启动桥、JSON 收发和解析
     model.py       Status、Player、CaChange、Observation、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
@@ -146,7 +146,7 @@ python/
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`watch.py` 和 `web.py` 都使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`，不要和 `watch` 同时运行，否则会各开一个桥。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`watch.py` 和 `web.py` 都使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`；不要和 `watch` 同时运行，第二个实例会被 Rust 的单实例锁拒绝。
 
 ## 依赖顺序
 
