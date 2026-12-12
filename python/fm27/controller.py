@@ -12,7 +12,7 @@ from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge
 from .model import Status
-from .monitor import MonthAction, MonthError, compare, is_loaded
+from .monitor import MonthError, is_loaded, load_changed, month_step
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000
@@ -94,11 +94,11 @@ class Controller:
             self._start_watching(bridge, status)
             return
 
-        action = compare(self._baseline, status)
+        previous = self._baseline
         self._baseline = status
-        if action is MonthAction.LOADED:
+        if load_changed(previous, status):
             self._reload(bridge, status)
-        elif action is MonthAction.ADVANCED:
+        elif month_step(previous, status) == 1:
             self._grow(bridge, status)
 
     def _start_watching(self, bridge: Bridge, now: Status) -> None:

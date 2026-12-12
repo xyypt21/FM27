@@ -77,6 +77,19 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(logs[-1], "2026-08-13: wrote CA for 1 players")
         self.assertFalse(any("would gain" in line for line in logs))
 
+    def test_tick_reloads_after_a_save_load(self) -> None:
+        bridge = FakeBridge()
+        controller, logs = controller_with(bridge)
+        bridge.status_value = Status("2026-07-13", 2)
+        with patch("fm27.controller.Bridge.start", return_value=bridge):
+            controller.tick()
+
+        self.assertIn(
+            "save loaded; reloaded 1 players, baseline reset to 2026-07-13",
+            logs,
+        )
+        self.assertEqual(bridge.written, ())
+
     def test_tick_propagates_bridge_errors_without_reconnecting(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)

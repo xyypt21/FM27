@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-from enum import Enum
-
 from .model import Status
 
 
@@ -16,20 +14,6 @@ class MonthError(RuntimeError):
 
     `Controller` 捕获后重置基线，等待下一次状态。
     """
-
-
-class MonthAction(Enum):
-    """一次月份比较的结果。
-
-    Attributes:
-        UNCHANGED: 月份没变，什么也不做。
-        LOADED: 存档计数变化，说明读了存档或重启了游戏。
-        ADVANCED: 月份正好前进一个月，可以计算并写入增长。
-    """
-
-    UNCHANGED = "unchanged"
-    LOADED = "loaded"
-    ADVANCED = "advanced"
 
 
 def is_loaded(status: Status) -> bool:
@@ -48,18 +32,19 @@ def is_loaded(status: Status) -> bool:
     )
 
 
-def months_since(previous: Status, current: Status) -> int:
-    """计算两轮状态之间的月份差。
+def month_step(previous: Status, current: Status) -> int:
+    """返回月份前进的步数。
 
     Args:
         previous: 上一次状态。
         current: 这一次状态。
 
     Returns:
-        月份差；负数表示日期倒退。
+        `0` 表示月份没变，`1` 表示正好前进一个月。
 
     Raises:
         ValueError: 任一次状态没有可用的年月。
+        MonthError: 月份差大于 1（跳月）或小于 0（日期倒退）。
     """
     if (
         previous.year is None
@@ -68,7 +53,18 @@ def months_since(previous: Status, current: Status) -> int:
         or current.month is None
     ):
         raise ValueError("the game date is not available")
-    return (current.year - previous.year) * 12 + current.month - previous.month
+
+    gap = (current.year - previous.year) * 12 + current.month - previous.month
+    if gap in (0, 1):
+        return gap
+    if gap > 1:
+        raise MonthError(
+            f"month jumped from {previous.game_date} to {current.game_date}; "
+            "expected one month at a time"
+        )
+    raise MonthError(
+        f"date moved back from {previous.game_date} to {current.game_date}"
+    )
 
 
 def load_changed(previous: Status, current: Status) -> bool:
@@ -86,38 +82,4 @@ def load_changed(previous: Status, current: Status) -> bool:
         previous.loads is not None
         and current.loads is not None
         and previous.loads != current.loads
-    )
-
-
-def compare(previous: Status, current: Status) -> MonthAction:
-    """比较两轮状态。
-
-    判断顺序固定：先检查读档，再比较月份差。读档优先，所以读档后即使日期也
-    变了，也不会误判成一次增长。
-
-    Args:
-        previous: 上一次状态。
-        current: 这一次状态。
-
-    Returns:
-        `UNCHANGED`、`LOADED` 或 `ADVANCED`。
-
-    Raises:
-        MonthError: 月份差大于 1（跳月）或小于 0（日期倒退）。
-    """
-    if load_changed(previous, current):
-        return MonthAction.LOADED
-
-    gap = months_since(previous, current)
-    if gap == 0:
-        return MonthAction.UNCHANGED
-    if gap == 1:
-        return MonthAction.ADVANCED
-    if gap > 1:
-        raise MonthError(
-            f"month jumped from {previous.game_date} to {current.game_date}; "
-            "expected one month at a time"
-        )
-    raise MonthError(
-        f"date moved back from {previous.game_date} to {current.game_date}"
     )
