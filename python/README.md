@@ -32,13 +32,15 @@ cargo build
 python -m fm27 status
 python -m fm27 players
 python -m fm27 watch
+python -m fm27.web
 ```
 
 各命令的作用：
 
 - `status`：只读一次游戏日期和存档计数，打印后退出；
 - `players`：读取主控球队球员，按年龄排序打印 UID、姓名、年龄、CA 和 PA；
-- `watch`：每 10 秒检查一次日期，月份前进时自动写入，按 `Ctrl+C` 停止。
+- `watch`：每 10 秒检查一次日期，月份前进时自动写入，按 `Ctrl+C` 停止；
+- `web`：常驻网页端，后台自动监视月份，浏览器打开 `http://127.0.0.1:8765`，按 `Ctrl+C` 停止。
 
 不带子命令或使用 `--help` 时打印帮助。
 
@@ -115,12 +117,13 @@ python/
     table.py       等宽文本表格
     output.py      Status 和 Player 的终端文字
     watch.py       watch 的定时循环和日志格式
+    web.py         本地网页端：页面、快照和后台监视
     cli.py         参数解析、命令分发和一次性命令
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`watch.py` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`watch.py` 和 `web.py` 都使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`，不要和 `watch` 同时运行，否则会各开一个桥。
 
 ## 依赖顺序
 
@@ -139,9 +142,14 @@ __main__.py
        │    └─ model.py
        ├─ bridge.py ──► model.py
        └─ boost.py ───► model.py
+
+python -m fm27.web
+  └─ web.py
+       ├─ controller.py
+       └─ model.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`table.py` 只拼表格，`output.py` 再组合 `table.py` 和 `model.py`。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`watch.py` 只做定时循环，`cli.py` 只做参数解析和命令分发。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`table.py` 只拼表格，`output.py` 再组合 `table.py` 和 `model.py`。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`watch.py` 只做定时循环，`cli.py` 只做参数解析和命令分发。`web.py` 复用同一个控制器，只再加 HTTP 和快照。
 
 ## 推荐阅读顺序
 
@@ -154,8 +162,9 @@ __main__.py
 7. `table.py`：等宽表格宽度和补齐；
 8. `output.py`：`Status` 和 `Player` 的终端文字；
 9. `watch.py`：`watch` 的定时循环和日志格式；
-10. `cli.py`：参数解析、命令分发和一次性命令；
-11. `__main__.py`：`python -m fm27` 的入口。
+10. `web.py`：本地页面、快照和后台监视；
+11. `cli.py`：参数解析、命令分发和一次性命令；
+12. `__main__.py`：`python -m fm27` 的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 

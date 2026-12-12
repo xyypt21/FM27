@@ -13,6 +13,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `table.py`：等宽文本表格；
 - `output.py`：`Status` 和 `Player` 的终端文字；
 - `watch.py`：`watch` 的定时循环和日志格式；
+- `web.py`：本地网页端，页面、快照和后台监视；
 - `cli.py`：参数解析、命令分发和一次性命令；
 - `__main__.py`：`python -m fm27` 的入口。
 
@@ -35,6 +36,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 python -m fm27 status
 python -m fm27 players
 python -m fm27 watch
+python -m fm27.web
 ```
 
 查看 API 文档：
