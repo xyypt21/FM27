@@ -52,8 +52,8 @@ _logs: deque[str] = deque(maxlen=LOG_LIMIT)
 _snapshot: dict[str, object] = {"status": None, "logs": ()}
 
 
-def _render(status: dict[str, object] | None, logs: tuple[str, ...]) -> str:
-    """把当前快照填进页面模板。
+def _read(status: dict[str, object] | None, logs: tuple[str, ...]) -> str:
+    """读取快照并渲染成页面。
 
     Args:
         status: 当前状态快照；还没发布时为 `None`。
@@ -83,7 +83,7 @@ def _log(message: str) -> None:
     _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}
 
 
-def _publish(status: Status) -> None:
+def _write(status: Status) -> None:
     """用本轮状态替换快照。"""
     global _snapshot
     _snapshot = {
@@ -100,7 +100,7 @@ def _watch(stop: threading.Event, server: _Server) -> None:
     controller = Controller(_log)
     try:
         while not stop.is_set():
-            _publish(controller.tick())
+            _write(controller.tick())
             stop.wait(POLL_INTERVAL_MS / 1000)
     except (
         BridgeError,
@@ -135,7 +135,7 @@ class _Handler(_QuietHandler):
     def do_GET(self) -> None:
         """返回内嵌页面或当前快照。"""
         if self.path == "/":
-            page = _render(_snapshot["status"], _snapshot["logs"])
+            page = _read(_snapshot["status"], _snapshot["logs"])
             self._send(200, "text/html; charset=utf-8", page.encode("utf-8"))
         elif self.path == "/api/state":
             body = json.dumps(_snapshot, ensure_ascii=False)
