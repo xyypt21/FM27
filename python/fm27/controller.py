@@ -7,12 +7,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .model import Observation, Player, Status
+from .model import Observation, Status
 from .monitor import MonthAction, MonthError, compare
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -25,7 +24,6 @@ class Controller:
     保存当前桥、基线观察和增长参数。所有运行日志都通过构造时传入的回调发出。
 
     Attributes:
-        players: 最近一次读到的球员；写入成功后 CA 同步更新，只读。
         _bridge: 当前桥进程；未启动时为 `None`。
         _baseline: 上一次月份观察，用于和下一轮比较。
     """
@@ -49,7 +47,6 @@ class Controller:
         self._waiting_for_date = False
         self._delta = delta
         self._ages = ages
-        self.players: tuple[Player, ...] = ()
         self._log(
             "growth settings: "
             f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
@@ -116,7 +113,6 @@ class Controller:
     def _start_watching(self, bridge: Bridge, now: Observation) -> None:
         """首次读到日期：读取球员、记录基线和开始日志。"""
         players = bridge.players()
-        self.players = players
         self._log(f"loaded {len(players)} players")
         self._baseline = now
         self._log(f"watching from {now.label()}")
@@ -124,7 +120,6 @@ class Controller:
     def _reload(self, bridge: Bridge, now: Observation) -> None:
         """读档后重新读取球员并重置基线。"""
         players = bridge.players()
-        self.players = players
         self._log(
             f"save loaded; reloaded {len(players)} players, "
             f"baseline reset to {now.label()}"
@@ -133,7 +128,6 @@ class Controller:
     def _grow(self, bridge: Bridge, now: Observation) -> None:
         """月份前进：生成计划并写入。"""
         players = bridge.players()
-        self.players = players
         changes = boost.plan(players, self._delta, self._ages)
         self._log(
             f"{now.label()}: month advanced; "
@@ -144,15 +138,6 @@ class Controller:
             return
 
         result = bridge.write_ca(changes)
-        self.players = tuple(
-            replace(
-                player,
-                current_ability=result.written.get(
-                    player.uid, player.current_ability
-                ),
-            )
-            for player in players
-        )
         if result.failed:
             reasons = "; ".join(
                 f"{uid}: {reason}"

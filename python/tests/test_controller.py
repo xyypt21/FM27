@@ -56,14 +56,13 @@ class ControllerTests(unittest.TestCase):
 
         self.assertIn("loaded 1 players", logs)
 
-    def test_tick_returns_the_status_and_caches_players(self) -> None:
+    def test_tick_returns_the_status(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
         with patch("fm27.controller.Bridge.start", return_value=bridge):
             status = controller.tick()
 
         self.assertEqual(status, bridge.status_value)
-        self.assertEqual(controller.players, (player(),))
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
@@ -75,7 +74,6 @@ class ControllerTests(unittest.TestCase):
             controller.tick()
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
-        self.assertEqual(controller.players[0].current_ability, 101)
 
     def test_uses_constructor_settings(self) -> None:
         bridge = FakeBridge()

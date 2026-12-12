@@ -1,4 +1,4 @@
-"""本地网页端：只读状态、球员和日志，后台自动监视月份。
+"""本地网页端：只读状态和日志，后台自动监视月份。
 
 一个进程同时做两件事：后台线程按 `Controller` 的轮询间隔检查月份并写入，
 HTTP 服务把一个内嵌页面和当前快照发给浏览器。页面每 2 秒轮询一次，不做
@@ -23,7 +23,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .controller import POLL_INTERVAL_MS, Controller
-from .model import Player, Status
+from .model import Status
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -35,7 +35,6 @@ LOG_LIMIT = 200
 _lock = threading.Lock()
 _state: dict[str, object] = {
     "status": None,
-    "players": [],
     "logs": deque(maxlen=LOG_LIMIT),
 }
 
@@ -49,26 +48,13 @@ def _log(message: str) -> None:
         logs.append(line)
 
 
-def _player_json(player: Player) -> dict[str, object]:
-    """把一个球员转成页面需要的字段。"""
-    return {
-        "uid": player.uid,
-        "name": player.name,
-        "age": player.age_text,
-        "ca": player.current_ability,
-        "pa": player.potential_ability,
-    }
-
-
-def _publish(status: Status, players: tuple[Player, ...]) -> None:
-    """用本轮状态和球员替换快照，球员按年龄、姓名和 UID 排序。"""
-    ordered = sorted(players, key=lambda p: (p.age, p.name.casefold(), p.uid))
+def _publish(status: Status) -> None:
+    """用本轮状态替换快照。"""
     with _lock:
         _state["status"] = {
             "game_date": status.game_date,
             "loads": status.loads,
         }
-        _state["players"] = [_player_json(player) for player in ordered]
 
 
 def state() -> dict[str, object]:
@@ -78,7 +64,6 @@ def state() -> dict[str, object]:
         assert isinstance(logs, deque)
         return {
             "status": _state["status"],
-            "players": list(_state["players"]),
             "logs": list(logs),
         }
 
@@ -90,7 +75,7 @@ def _watch(stop: threading.Event) -> None:
         while not stop.is_set():
             status = controller.tick()
             if status is not None:
-                _publish(status, controller.players)
+                _publish(status)
             stop.wait(POLL_INTERVAL_MS / 1000)
     finally:
         controller.close()
@@ -155,9 +140,6 @@ _PAGE = """<!doctype html>
   h1 { font-size: 20px; margin: 0 0 16px; }
   h2 { font-size: 15px; margin: 0 0 8px; }
   section { margin-bottom: 24px; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #ddd; }
-  th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
   #log { background: #f6f6f6; padding: 8px; height: 180px; overflow: auto; margin: 0; }
   .value { font-variant-numeric: tabular-nums; }
 </style>
@@ -168,23 +150,10 @@ _PAGE = """<!doctype html>
   <div>Loads <strong id="loads" class="value">unknown</strong></div>
 </section>
 <section>
-  <h2>Players (<span id="count">0</span>)</h2>
-  <table>
-    <thead><tr><th>UID</th><th>Name</th><th>Age</th><th>CA</th><th>PA</th></tr></thead>
-    <tbody id="players"></tbody>
-  </table>
-</section>
-<section>
   <h2>Log</h2>
   <pre id="log"></pre>
 </section>
 <script>
-function esc(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
-
 async function poll() {
   try {
     const response = await fetch("/api/state");
@@ -193,11 +162,6 @@ async function poll() {
     document.querySelector("#date").textContent = status.game_date || "unknown";
     document.querySelector("#loads").textContent =
       status.loads === null || status.loads === undefined ? "unknown" : status.loads;
-    document.querySelector("#count").textContent = state.players.length;
-    document.querySelector("#players").innerHTML = state.players.map((p) =>
-      `<tr><td>${p.uid}</td><td>${esc(p.name)}</td>` +
-      `<td>${p.age}</td><td>${p.ca}</td><td>${p.pa}</td></tr>`
-    ).join("");
     const log = document.querySelector("#log");
     log.textContent = state.logs.join("\\n");
     log.scrollTop = log.scrollHeight;
