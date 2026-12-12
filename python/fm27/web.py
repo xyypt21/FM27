@@ -11,13 +11,12 @@ python -m fm27.web
 ```
 
 默认只监听 `127.0.0.1:8765`，不对外网开放。端口不允许复用，第二个实例会直接
-绑定失败。写入规则、月份状态机仍由 `controller.py` 负责，这里只发布快照。
+绑定失败。写入规则、月份状态机仍由 `controller.py` 负责，这里只维护快照。
 """
 
 from __future__ import annotations
 
 import json
-import sys
 import threading
 from collections import deque
 from html import escape
@@ -25,7 +24,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 
-from .bridge import BridgeError
 from .controller import POLL_INTERVAL_MS, Controller, log
 from .model import Status
 
@@ -35,16 +33,7 @@ PORT = 8765
 # 页面只展示最近这些行日志。
 LOG_LIMIT = 200
 
-
-def _page_path() -> Path:
-    """返回 `page.html` 的位置：打包后用解压目录，源码运行用本文件旁边。"""
-    bundle = getattr(sys, "_MEIPASS", None)
-    if bundle is not None:
-        return Path(bundle) / "fm27" / "page.html"
-    return Path(__file__).with_name("page.html")
-
-
-_PAGE = Template(_page_path().read_text(encoding="utf-8"))
+_PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8"))
 
 # 只有后台线程写日志。快照是不可变的，整块替换；HTTP 线程只读引用，
 # 所以不需要锁。
@@ -52,27 +41,15 @@ _logs: deque[str] = deque(maxlen=LOG_LIMIT)
 _snapshot: dict[str, object] = {"status": None, "logs": ()}
 
 
-def _read(status: dict[str, object] | None, logs: tuple[str, ...]) -> str:
-    """读取快照并渲染成页面。
-
-    Args:
-        status: 当前状态快照；还没发布时为 `None`。
-        logs: 最近的日志行。
-
-    Returns:
-        完整的 HTML 页面。
-    """
-    date = "unknown"
-    loads = "unknown"
-    if status is not None:
-        if status.get("game_date"):
-            date = escape(str(status["game_date"]))
-        if status.get("loads") is not None:
-            loads = escape(str(status["loads"]))
+def _read() -> str:
+    """把当前快照渲染成页面。"""
+    status = _snapshot["status"] or {}
+    date = status.get("game_date") or "unknown"
+    loads = status.get("loads")
     return _PAGE.substitute(
-        date=date,
-        loads=loads,
-        logs=escape("\n".join(logs)),
+        date=escape(str(date)),
+        loads=escape("unknown" if loads is None else str(loads)),
+        logs=escape("\n".join(_snapshot["logs"])),
     )
 
 
@@ -87,10 +64,7 @@ def _write(status: Status) -> None:
     """用本轮状态替换快照。"""
     global _snapshot
     _snapshot = {
-        "status": {
-            "game_date": status.game_date,
-            "loads": status.loads,
-        },
+        "status": {"game_date": status.game_date, "loads": status.loads},
         "logs": tuple(_logs),
     }
 
@@ -102,14 +76,7 @@ def _watch(stop: threading.Event, server: _Server) -> None:
         while not stop.is_set():
             _write(controller.tick())
             stop.wait(POLL_INTERVAL_MS / 1000)
-    except (
-        BridgeError,
-        OSError,
-        ValueError,
-        KeyError,
-        TypeError,
-        RuntimeError,
-    ) as error:
+    except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
         _log(f"watch error: {error}")
         stop.set()
         server.shutdown()
@@ -133,23 +100,23 @@ class _Handler(_QuietHandler):
     """只处理页面和快照两个 GET 路径。"""
 
     def do_GET(self) -> None:
-        """返回内嵌页面或当前快照。"""
+        """返回页面或当前快照。"""
         if self.path == "/":
-            page = _read(_snapshot["status"], _snapshot["logs"])
-            self._send(200, "text/html; charset=utf-8", page.encode("utf-8"))
+            self._send(200, "text/html; charset=utf-8", _read())
         elif self.path == "/api/state":
             body = json.dumps(_snapshot, ensure_ascii=False)
-            self._send(200, "application/json; charset=utf-8", body.encode("utf-8"))
+            self._send(200, "application/json; charset=utf-8", body)
         else:
-            self._send(404, "text/plain; charset=utf-8", b"not found")
+            self._send(404, "text/plain; charset=utf-8", "not found")
 
-    def _send(self, code: int, content_type: str, body: bytes) -> None:
+    def _send(self, code: int, content_type: str, body: str) -> None:
         """发送一个带 `Content-Length` 的完整响应。"""
+        data = body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(data)
 
 
 def main() -> int:
