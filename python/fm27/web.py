@@ -22,7 +22,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .bridge import BridgeError
-from .controller import POLL_INTERVAL_MS, Controller, log_line
+from .controller import POLL_INTERVAL_MS, Controller, log
 from .model import Status
 
 HOST = "127.0.0.1"
@@ -38,9 +38,9 @@ _snapshot: dict[str, object] = {"status": None, "logs": ()}
 
 
 def _log(message: str) -> None:
-    """带 `HH:MM:SS` 前缀记录一行，并刷新快照。"""
+    """用和 `watch` 相同的日志函数打印，并把这一行放进快照。"""
     global _snapshot
-    _logs.append(log_line(message))
+    _logs.append(log(message))
     _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}
 
 

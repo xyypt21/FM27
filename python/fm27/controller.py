@@ -1,11 +1,13 @@
 """桥会话、增长计划、自动写入和月份监视。
 
 `Controller` 不直接输出：日志通过构造时传入的回调交给调用方，所以状态机可以
-单独测试。`cli.py watch` 只负责实现回调、定时调用 `tick` 和处理退出。
+单独测试。`watch` 和 `web` 都把 `log` 作为回调传入，终端和网页因此拿到相同的
+日志。
 """
 
 from __future__ import annotations
 
+import sys
 import time
 from collections.abc import Callable
 
@@ -19,9 +21,20 @@ from .monitor import MonthError, is_loaded, load_changed, month_step
 POLL_INTERVAL_MS = 10_000
 
 
-def log_line(message: str) -> str:
-    """给一条日志加上 `HH:MM:SS` 前缀，供终端和网页共用。"""
-    return f"{time.strftime('%H:%M:%S')}  {message}"
+def log(message: str) -> str:
+    """带 `HH:MM:SS` 前缀打印一条日志，并返回这一行。
+
+    `watch` 和 `web` 都用它，保证终端和网页的日志完全一致。
+
+    Args:
+        message: 不带时间前缀的日志。
+
+    Returns:
+        `HH:MM:SS  message` 形式的整行。
+    """
+    line = f"{time.strftime('%H:%M:%S')}  {message}"
+    print(line, file=sys.stdout, flush=True)
+    return line
 
 
 class Controller:

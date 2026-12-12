@@ -137,7 +137,7 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
-    watch.py       watch 的定时循环和日志格式
+    watch.py       watch 的定时循环
     web.py         本地网页端：页面、快照和后台监视
     cli.py         参数解析、命令分发和一次性命令
     __main__.py    python -m fm27 入口
@@ -177,7 +177,7 @@ main.py
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次状态，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `watch.py`：`watch` 的定时循环和日志格式；
+7. `watch.py`：`watch` 的定时循环；
 8. `web.py`：本地页面、快照和后台监视；
 9. `cli.py`：参数解析、命令分发和一次性命令；
 10. `__main__.py`：`python -m fm27` 的入口；

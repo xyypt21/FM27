@@ -1,6 +1,7 @@
 """`watch` 子命令：按固定间隔检查月份并自动写入 CA。
 
-循环和日志格式在这里，月份状态机在 `controller.py`，增长规则在 `boost.py`。
+循环在这里，日志由 `controller.log` 打印，月份状态机在 `controller.py`，增长
+规则在 `boost.py`。
 """
 
 from __future__ import annotations
@@ -9,12 +10,7 @@ import sys
 import time
 
 from .boost import AbilityAges
-from .controller import POLL_INTERVAL_MS, Controller, log_line
-
-
-def _log(message: str) -> None:
-    """带 `HH:MM:SS` 前缀打印一条日志。"""
-    print(log_line(message), file=sys.stdout, flush=True)
+from .controller import POLL_INTERVAL_MS, Controller, log
 
 
 def run_watch(delta: int, ages: AbilityAges) -> int:
@@ -30,7 +26,7 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
     Raises:
         BridgeError: 桥启动、读取或写入失败。
     """
-    controller = Controller(_log, delta, ages)
+    controller = Controller(log, delta, ages)
     print(
         f"watching every {POLL_INTERVAL_MS // 1000} seconds; "
         "press Ctrl+C to stop",
@@ -43,5 +39,5 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
             time.sleep(POLL_INTERVAL_MS / 1000)
     except KeyboardInterrupt:
         print(file=sys.stdout)
-        _log("stopped")
+        log("stopped")
         return 0
