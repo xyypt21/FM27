@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 
 from . import boost
@@ -16,6 +17,11 @@ from .monitor import MonthError, is_loaded, load_changed, month_step
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000
+
+
+def log_line(message: str) -> str:
+    """给一条日志加上 `HH:MM:SS` 前缀，供终端和网页共用。"""
+    return f"{time.strftime('%H:%M:%S')}  {message}"
 
 
 class Controller:

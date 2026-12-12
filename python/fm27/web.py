@@ -18,12 +18,11 @@ from __future__ import annotations
 
 import json
 import threading
-import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .bridge import BridgeError
-from .controller import POLL_INTERVAL_MS, Controller
+from .controller import POLL_INTERVAL_MS, Controller, log_line
 from .model import Status
 
 HOST = "127.0.0.1"
@@ -41,7 +40,7 @@ _snapshot: dict[str, object] = {"status": None, "logs": ()}
 def _log(message: str) -> None:
     """带 `HH:MM:SS` 前缀记录一行，并刷新快照。"""
     global _snapshot
-    _logs.append(f"{time.strftime('%H:%M:%S')}  {message}")
+    _logs.append(log_line(message))
     _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}
 
 

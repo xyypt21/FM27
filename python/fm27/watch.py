@@ -9,13 +9,12 @@ import sys
 import time
 
 from .boost import AbilityAges
-from .controller import POLL_INTERVAL_MS, Controller
+from .controller import POLL_INTERVAL_MS, Controller, log_line
 
 
 def _log(message: str) -> None:
     """带 `HH:MM:SS` 前缀打印一条日志。"""
-    stamp = time.strftime("%H:%M:%S")
-    print(f"{stamp}  {message}", file=sys.stdout, flush=True)
+    print(log_line(message), file=sys.stdout, flush=True)
 
 
 def run_watch(delta: int, ages: AbilityAges) -> int:
