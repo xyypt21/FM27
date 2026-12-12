@@ -1,7 +1,7 @@
 import unittest
 
 from fm27.model import Status
-from fm27.monitor import MonthAction, MonthError, compare
+from fm27.monitor import MonthAction, MonthError, compare, month_label
 
 
 def status(year: int, month: int, loads: int | None) -> Status:
@@ -10,8 +10,9 @@ def status(year: int, month: int, loads: int | None) -> Status:
 
 class StatusMonthTests(unittest.TestCase):
     def test_labels_the_month(self) -> None:
-        self.assertEqual(status(2026, 7, None).label(), "2026-07")
-        self.assertEqual(status(2027, 1, None).label(), "2027-01")
+        self.assertEqual(month_label(status(2026, 7, None)), "2026-07")
+        self.assertEqual(month_label(status(2027, 1, None)), "2027-01")
+        self.assertEqual(month_label(Status(None, None)), "unknown")
 
     def test_measures_the_month_gap(self) -> None:
         previous = status(2026, 7, 3)

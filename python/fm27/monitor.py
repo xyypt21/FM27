@@ -32,6 +32,20 @@ class MonthAction(Enum):
     ADVANCED = "advanced"
 
 
+def month_label(status: Status) -> str:
+    """返回 `YYYY-MM` 形式的月份标签。
+
+    Args:
+        status: 一轮游戏状态。
+
+    Returns:
+        月份标签；没有可用年月时返回 `"unknown"`。
+    """
+    if status.year is None or status.month is None:
+        return "unknown"
+    return f"{status.year:04}-{status.month:02}"
+
+
 def compare(previous: Status, current: Status) -> MonthAction:
     """比较两轮状态。
 
@@ -58,9 +72,9 @@ def compare(previous: Status, current: Status) -> MonthAction:
         return MonthAction.ADVANCED
     if gap > 1:
         raise MonthError(
-            f"month jumped from {previous.label()} to {current.label()}; "
+            f"month jumped from {month_label(previous)} to {month_label(current)}; "
             "expected one month at a time"
         )
     raise MonthError(
-        f"date moved back from {previous.label()} to {current.label()}"
+        f"date moved back from {month_label(previous)} to {month_label(current)}"
     )

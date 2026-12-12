@@ -68,17 +68,6 @@ class Status:
             loads=raw.get("loads"),
         )
 
-    @property
-    def has_date(self) -> bool:
-        """日期是否可以用于月份比较。"""
-        return self.year is not None and self.month is not None
-
-    def label(self) -> str:
-        """返回 `YYYY-MM` 形式的标签。"""
-        if self.year is None or self.month is None:
-            return "unknown"
-        return f"{self.year:04}-{self.month:02}"
-
     def months_since(self, previous: Status) -> int:
         """计算距离 `previous` 的月份差。
 

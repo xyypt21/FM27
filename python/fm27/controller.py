@@ -12,7 +12,7 @@ from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge
 from .model import Status
-from .monitor import MonthAction, MonthError, compare
+from .monitor import MonthAction, MonthError, compare, month_label
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000
@@ -83,7 +83,7 @@ class Controller:
 
     def _check_month(self, bridge: Bridge, status: Status) -> None:
         """根据日期和基线选择这一轮的动作。"""
-        if not status.has_date:
+        if status.year is None or status.month is None:
             if not self._waiting_for_date:
                 self._log("waiting for the in-game date")
                 self._waiting_for_date = True
@@ -106,14 +106,14 @@ class Controller:
         players = bridge.players()
         self._log(f"loaded {len(players)} players")
         self._baseline = now
-        self._log(f"watching from {now.label()}")
+        self._log(f"watching from {month_label(now)}")
 
     def _reload(self, bridge: Bridge, now: Status) -> None:
         """读档后重新读取球员并重置基线。"""
         players = bridge.players()
         self._log(
             f"save loaded; reloaded {len(players)} players, "
-            f"baseline reset to {now.label()}"
+            f"baseline reset to {month_label(now)}"
         )
 
     def _grow(self, bridge: Bridge, now: Status) -> None:
@@ -121,7 +121,7 @@ class Controller:
         players = bridge.players()
         changes = boost.plan(players, self._delta, self._ages)
         if not changes:
-            self._log(f"{now.label()}: no CA changes")
+            self._log(f"{month_label(now)}: no CA changes")
             return
 
         result = bridge.write_ca(changes)
@@ -132,4 +132,4 @@ class Controller:
             )
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 
-        self._log(f"{now.label()}: wrote CA for {len(result.written)} players")
+        self._log(f"{month_label(now)}: wrote CA for {len(result.written)} players")
