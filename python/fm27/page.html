@@ -74,7 +74,16 @@ async function saveConfig() {
   }
 }
 
-config.addEventListener("change", saveConfig);
+let saveTimer;
+config.addEventListener("input", () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveConfig, 500);
+});
+config.addEventListener("change", () => {
+  clearTimeout(saveTimer);
+  saveConfig();
+});
+config.addEventListener("submit", (event) => event.preventDefault());
 
 poll();
 </script>

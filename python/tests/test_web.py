@@ -1,5 +1,7 @@
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fm27 import web
@@ -36,9 +38,16 @@ class WebStateTests(unittest.TestCase):
     def test_watch_stops_the_server_on_error(self) -> None:
         stop = threading.Event()
         server = FakeServer()
-        with patch("fm27.web.Controller") as controller:
-            controller.return_value.tick.side_effect = RuntimeError("gone")
-            web._Server.watch(server, stop)
+        with tempfile.TemporaryDirectory() as directory:
+            config_file = Path(directory) / "fm27.json"
+            with (
+                patch("fm27.web.Controller") as controller,
+                patch("fm27.web.config_path", return_value=config_file),
+            ):
+                controller.return_value.tick.side_effect = RuntimeError("gone")
+                web._Server.watch(server, stop)
+
+            self.assertTrue(config_file.exists())
 
         self.assertTrue(stop.is_set())
         self.assertTrue(server.shutdown_called)

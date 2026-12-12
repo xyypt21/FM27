@@ -25,7 +25,7 @@ from pathlib import Path
 from string import Template
 
 from .boost import AbilityAges
-from .config import Config
+from .config import Config, config_path
 from .controller import POLL_INTERVAL_MS, Controller
 from .model import Status
 
@@ -102,6 +102,13 @@ class _Server(ThreadingHTTPServer):
     def watch(self, stop: threading.Event) -> None:
         """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
         config = _state.config
+        path = config_path()
+        if not path.exists():
+            try:
+                config.save(path)
+            except OSError as error:
+                _state.log(f"cannot save config: {error}")
+        _state.log(f"config: {path}")
         controller = Controller(_state.log, config.delta, config.ages)
         self.controller = controller
         try:
