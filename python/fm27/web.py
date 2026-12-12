@@ -18,13 +18,13 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 
 from .controller import POLL_INTERVAL_MS, Controller
-from .controller import log as log_line
 from .model import Status
 
 HOST = "127.0.0.1"
@@ -47,11 +47,13 @@ class _State:
         self.snapshot: dict[str, object] = {"status": None, "logs": ()}
 
     def log(self, message: str) -> None:
-        """用 `controller.log` 打印，并把这一行放进快照。"""
+        """打印带时间前缀的一行，并放进快照。"""
+        line = f"{time.strftime('%H:%M:%S')}  {message}"
+        print(line, flush=True)
         logs = self.snapshot["logs"]
         self.snapshot = {
             **self.snapshot,
-            "logs": (*logs, log_line(message))[-LOG_LIMIT:],
+            "logs": (*logs, line)[-LOG_LIMIT:],
         }
 
     def publish(self, status: Status) -> None:

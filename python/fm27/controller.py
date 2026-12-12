@@ -1,13 +1,11 @@
 """桥会话、增长计划、自动写入和月份监视。
 
 `Controller` 不直接输出：日志通过构造时传入的回调交给调用方，所以状态机可以
-单独测试。网页端把 `log` 作为回调传入，终端和网页因此拿到相同的日志。
+单独测试。网页端把 `_state.log` 作为回调传入，终端和网页因此拿到相同的日志。
 """
 
 from __future__ import annotations
 
-import sys
-import time
 from collections.abc import Callable
 
 from . import boost
@@ -18,22 +16,6 @@ from .monitor import MonthError, is_loaded, load_changed, month_step
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000
-
-
-def log(message: str) -> str:
-    """带 `HH:MM:SS` 前缀打印一条日志，并返回这一行。
-
-    网页端用它，保证终端和网页的日志完全一致。
-
-    Args:
-        message: 不带时间前缀的日志。
-
-    Returns:
-        `HH:MM:SS  message` 形式的整行。
-    """
-    line = f"{time.strftime('%H:%M:%S')}  {message}"
-    print(line, file=sys.stdout, flush=True)
-    return line
 
 
 class Controller:
