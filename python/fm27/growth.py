@@ -95,13 +95,13 @@ class AbilityAges:
             age: 年龄，单位十分之一年。
 
         Returns:
-            到达或超过 `growth_age` 时返回 0；其余至少 1 个月，最多 36 个月。
-            `age` 的十分之一年按 1.2 个月折算后向下取整。
+            到达或超过 `growth_age` 时返回 0；其余为剩余月数，最多 36 个月。
+            `age` 的十分之一年按 1.2 个月折算后向下取整，所以最小也是 1。
         """
         if age >= self.growth_age * 10:
             return 0
         months = (self.growth_age * 10 - age) * 12 // 10
-        return max(1, min(months, HORIZON_MONTHS))
+        return min(months, HORIZON_MONTHS)
 
     def expected_pa(self, age: int, current: int, potential: int, delta: int) -> int:
         """返回预期 PA：按当前速度和剩余时间能走到的 CA。
