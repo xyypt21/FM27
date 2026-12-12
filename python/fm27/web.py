@@ -66,9 +66,7 @@ def _watch(stop: threading.Event, server: _Server) -> None:
     controller = Controller(_log)
     try:
         while not stop.is_set():
-            status = controller.tick()
-            if status is not None:
-                _publish(status)
+            _publish(controller.tick())
             stop.wait(POLL_INTERVAL_MS / 1000)
     except (
         BridgeError,
