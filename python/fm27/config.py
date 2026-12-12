@@ -12,7 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges, validate_boost
+from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges, validate_boost
 
 
 def config_path() -> Path:

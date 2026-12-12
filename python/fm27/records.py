@@ -1,14 +1,14 @@
 """桥返回的数据、增长计划和写入结果。
 
 这里只有不可变数据类，不启动桥、不读游戏、不处理输出。
-`bridge.py` 把 JSON 转成这些对象，`boost.py` 和 `controller.py` 再使用它们。
+`client.py` 把 JSON 转成这些对象，`growth.py` 和 `controller.py` 再使用它们。
 所有数据类都是 `@dataclass(frozen=True)`，创建后不能修改；需要新状态时新建对象。
 
 数据方向：
 
 ```text
 Rust ──status──► Status
-Rust ──players─► Player ──boost.plan──► CaChange ──write_ca──► Rust
+Rust ──players─► Player ──growth.plan──► CaChange ──write_ca──► Rust
 Rust ──write_ca 响应──► WriteResult
 ```
 
@@ -145,7 +145,7 @@ class WriteResult:
 
 @dataclass(frozen=True)
 class CaChange(Player):
-    """`boost.plan` 的输出，也是 `write_ca` 的输入。
+    """`growth.plan` 的输出，也是 `write_ca` 的输入。
 
     只在 Python 内由 `Player` 构造，不直接从 Rust 反序列化。
 

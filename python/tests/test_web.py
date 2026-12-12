@@ -2,9 +2,9 @@ import threading
 import unittest
 
 from fm27 import web
-from fm27.boost import DEFAULT_AGES
 from fm27.config import Config
-from fm27.model import CaChange, Status
+from fm27.growth import DEFAULT_AGES
+from fm27.records import CaChange, Status
 
 
 class FakeController:

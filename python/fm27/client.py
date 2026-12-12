@@ -1,9 +1,9 @@
-"""启动 `fm27-bridge.exe`，按行发送 JSON 请求并解析响应。
+"""启动 `fm27-bridge.exe`，按行发送请求并解析响应。
 
-`bridge.py` 是 `rust/src` 的 Python 客户端，不含任何 FM 读取逻辑。协议本身见
-`rust/src/protocol.rs`：请求是一行一个 JSON 对象，响应用 `ok` 区分成功和失败。
-桥进程启动时会自己以只读方式连接游戏，`write_ca` 时临时切换成读写，写完再切回
-只读，所以 Python 侧没有单独的连接命令。
+`client.py` 是 `rust/src/server.rs` 的 Python 客户端，不含任何 FM 读取逻辑。
+协议本身见 `protocol.py` 和 `rust/src/protocol.rs`：请求是一行一个 JSON 对象，
+响应用 `ok` 区分成功和失败。桥进程启动时会自己以只读方式连接游戏，`write_ca`
+时临时切换成读写，写完再切回只读，所以 Python 侧没有单独的连接命令。
 
 调用方必须让 `Bridge` 的请求串行发送：单线程使用，或自己加锁，不要在上一条响应
 返回前从另一个线程发第二条。
@@ -14,20 +14,13 @@
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
 
-from .model import CaChange, Player, Status, WriteResult
-
-
-class BridgeError(RuntimeError):
-    """桥返回错误、进程退出或响应无法解析时抛出。
-
-    CLI 捕获它，写进日志并打印错误。
-    """
+from .protocol import BridgeError, decode, encode
+from .records import CaChange, Player, Status, WriteResult
 
 
 def default_bridge_path() -> Path:
@@ -98,9 +91,8 @@ class Bridge:
     def call(self, cmd: str, **fields: object) -> dict[str, object]:
         """发送一条命令，返回响应里的 `data` 对象。
 
-        所有命令都经过这里：把 `{"cmd": cmd, **fields}` 序列化成一行写入标准
-        输入，再读一行标准输出。只接受 `{"ok": true, "data": {...}}` 和
-        `{"ok": false, "error": "..."}` 两种响应。
+        所有命令都经过这里：用 `protocol.encode` 把 `{"cmd": cmd, **fields}`
+        序列化成一行写入标准输入，再读一行标准输出交给 `protocol.decode`。
 
         Args:
             cmd: 命令名，例如 `"status"`、`"players"` 或 `"write_ca"`。
@@ -114,7 +106,7 @@ class Bridge:
                 响应不是合法 JSON，或 `ok`/`data` 的形状不对；桥返回
                 `ok:false` 时抛出其中的错误文本。
         """
-        request = json.dumps({"cmd": cmd, **fields}, ensure_ascii=False)
+        request = encode(cmd, **fields)
         try:
             self._process.stdin.write(request + "\n")
             self._process.stdin.flush()
@@ -123,24 +115,7 @@ class Bridge:
             raise BridgeError(f"the bridge is not available: {error}") from error
         if not line:
             raise BridgeError("the bridge is not available")
-
-        try:
-            answer = json.loads(line)
-        except json.JSONDecodeError:
-            answer = None
-        if not isinstance(answer, dict):
-            raise BridgeError(
-                f"the bridge sent an unexpected response: {line.rstrip()}"
-            )
-
-        if answer.get("ok") is False:
-            raise BridgeError(str(answer.get("error", "unknown bridge error")))
-        data = answer.get("data") if answer.get("ok") is True else None
-        if not isinstance(data, dict):
-            raise BridgeError(
-                f"the bridge sent an unexpected response: {line.rstrip()}"
-            )
-        return data
+        return decode(line)
 
     def status(self) -> Status:
         """查询当前游戏日期和存档数。

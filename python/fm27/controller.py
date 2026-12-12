@@ -1,6 +1,6 @@
 """月份状态机：比较日期，决定等待、重读还是写入。
 
-桥会话和增长计算在 `session.py`。`Controller` 只保存基线和等待状态，所有
+桥会话和增长计算在 `bridge_session.py`。`Controller` 只保存基线和等待状态，所有
 日志通过构造时传入的回调发出。
 """
 
@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
-from .model import CaChange, Status
+from .bridge_session import Session
+from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .monitor import MonthError, is_loaded, load_changed, month_step
-from .session import Session
+from .records import CaChange, Status
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000

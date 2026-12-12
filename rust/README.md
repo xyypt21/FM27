@@ -20,7 +20,7 @@ cargo clippy --all-targets -- -D warnings
 
 | 文件 | 职责 |
 | --- | --- |
-| `main.rs` | 程序入口。声明模块，然后调用 `bridge::run_bridge()`。 |
+| `main.rs` | 程序入口。声明模块，然后调用 `server::run_bridge()`。 |
 | `memory.rs` | 定宽内存读写。不依赖本 crate 的其他模块。 |
 | `ability.rs` | CA/PA/年龄校验和年龄计算。不访问内存。 |
 | `upstream.rs` | 上游 `fmlibre-core` 私有代码的逐字副本，只把 `pub(crate)` 改成 `pub`。 |
@@ -29,9 +29,9 @@ cargo clippy --all-targets -- -D warnings
 | `human.rs` | 人类经理层聚合：合并球队、展开名单、重复检测。 |
 | `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个桥。 |
 | `protocol.rs` | 请求和响应的 JSON 形状、解析和编码。 |
-| `session.rs` | 查找并连接游戏进程，建立只读或读写会话。 |
+| `game_session.rs` | 查找并连接游戏进程，建立只读或读写会话。 |
 | `commands.rs` | 三个命令的实现：`status` 读取日期和存档数，`players` 和 `write_ca` 处理球员。 |
-| `bridge.rs` | JSON 主循环和请求分发。 |
+| `server.rs` | JSON 主循环和请求分发。 |
 | `tests.rs` | 不需要游戏的测试。覆盖协议解析、非法请求、重复检测、年龄计算和能力校验。 |
 
 文档直接写在源码里：文件顶部用 `//!` 说明模块职责、流程和边界；函数、结构体和字段用 `///` 说明参数、返回值和失败行为；返回 `Result` 的函数另有 `# Errors` 段列出失败条件。生成并打开：
@@ -48,9 +48,9 @@ cargo doc --document-private-items --no-deps --open
 
 ```text
 main.rs
-  └─ bridge.rs                 主循环和分发
+  └─ server.rs                 主循环和分发
        ├─ instance.rs          单实例锁
-       ├─ session.rs           连接与游戏状态
+       ├─ game_session.rs      连接与游戏状态
        ├─ protocol.rs          请求/响应 JSON
        └─ commands.rs          三个命令
             ├─ human.rs        俱乐部 → 球队 → 球员聚合
@@ -62,15 +62,15 @@ club.rs    ──► memory.rs, upstream.rs
 players.rs ──► memory.rs, ability.rs
 ```
 
-`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`protocol.rs` 定义 JSON 形状，`session.rs` 负责连接，`commands.rs` 实现命令，`instance.rs` 限制单实例，`bridge.rs` 负责主循环和会话切换。`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
+`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`protocol.rs` 定义 JSON 形状，`game_session.rs` 负责连接，`commands.rs` 实现命令，`instance.rs` 限制单实例，`server.rs` 负责主循环和会话切换。`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
 
 推荐按下面的顺序阅读：
 
 1. `main.rs`：入口和模块清单；
 2. `memory.rs`、`ability.rs`：读写原语和数值规则；
 3. `club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
-4. `protocol.rs`、`session.rs`、`commands.rs`：协议、连接和命令；
-5. `instance.rs`、`bridge.rs`：单实例锁、主循环和分发；
+4. `protocol.rs`、`game_session.rs`、`commands.rs`：协议、连接和命令；
+5. `instance.rs`、`server.rs`：单实例锁、主循环和分发；
 6. `upstream.rs`：上游副本；
 7. `tests.rs`：不需要游戏的测试。
 

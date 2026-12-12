@@ -1,10 +1,10 @@
 import unittest
 from unittest.mock import patch
 
-from fm27.boost import DEFAULT_AGES
-from fm27.bridge import BridgeError
 from fm27.controller import Controller
-from fm27.model import CaChange, Player, Status, WriteResult
+from fm27.growth import DEFAULT_AGES
+from fm27.protocol import BridgeError
+from fm27.records import CaChange, Player, Status, WriteResult
 
 
 def player(ca: int = 100, pa: int = 120) -> Player:
@@ -43,7 +43,7 @@ class FakeBridge:
 
 def controller_with(bridge: FakeBridge) -> tuple[Controller, list[str]]:
     logs: list[str] = []
-    with patch("fm27.session.Bridge.start", return_value=bridge):
+    with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
         controller = Controller(logs.append)
         controller.tick()
     return controller, logs
@@ -59,7 +59,7 @@ class ControllerTests(unittest.TestCase):
     def test_tick_returns_the_status(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
-        with patch("fm27.session.Bridge.start", return_value=bridge):
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
             status = controller.tick()
 
         self.assertEqual(status, bridge.status_value)
@@ -67,10 +67,10 @@ class ControllerTests(unittest.TestCase):
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
         controller, logs = controller_with(bridge)
-        with patch("fm27.session.Bridge.start", return_value=bridge):
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
             controller.tick()
         bridge.status_value = Status("2026-08-13", 1)
-        with patch("fm27.session.Bridge.start", return_value=bridge):
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
             controller.tick()
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
@@ -81,7 +81,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, logs = controller_with(bridge)
         bridge.status_value = Status("2026-07-13", 2)
-        with patch("fm27.session.Bridge.start", return_value=bridge):
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
             controller.tick()
 
         self.assertIn(
@@ -95,7 +95,7 @@ class ControllerTests(unittest.TestCase):
         controller, _ = controller_with(bridge)
         bridge.status_error = BridgeError("bridge is gone")
         with (
-            patch("fm27.session.Bridge.start") as start,
+            patch("fm27.bridge_session.Bridge.start") as start,
             self.assertRaisesRegex(BridgeError, "gone"),
         ):
             controller.tick()
@@ -106,7 +106,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         ages = DEFAULT_AGES
         logs: list[str] = []
-        with patch("fm27.session.Bridge.start", return_value=bridge):
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
             controller = Controller(logs.append, 2, ages)
             controller.tick()
             bridge.status_value = Status("2026-08-13", 1)
@@ -119,7 +119,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, logs = controller_with(bridge)
         controller.update(2, DEFAULT_AGES)
-        with patch("fm27.session.Bridge.start", return_value=bridge):
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
             bridge.status_value = Status("2026-08-13", 1)
             controller.tick()
 
@@ -147,7 +147,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         logs: list[str] = []
 
-        with patch("fm27.session.Bridge.start", return_value=bridge) as start:
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge) as start:
             controller = Controller(logs.append)
             changes = controller.preview(bridge.status_value)
 

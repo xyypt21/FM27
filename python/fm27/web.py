@@ -26,7 +26,7 @@ from string import Template
 
 from .config import Config, config_path
 from .controller import POLL_INTERVAL_MS, Controller
-from .model import CaChange, Status
+from .records import CaChange, Status
 
 HOST = "127.0.0.1"
 PORT = 8765

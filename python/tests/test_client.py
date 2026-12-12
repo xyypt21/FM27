@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fm27.bridge import Bridge, BridgeError, default_bridge_path
-from fm27.model import CaChange
+from fm27.client import Bridge, BridgeError, default_bridge_path
+from fm27.records import CaChange
 
 
 class RecordingInput(io.StringIO):
@@ -171,7 +171,7 @@ class BridgeTests(unittest.TestCase):
     def test_bridge_path_uses_the_pyinstaller_bundle(self) -> None:
         with (
             tempfile.TemporaryDirectory() as folder,
-            patch("fm27.bridge.sys._MEIPASS", folder, create=True),
+            patch("fm27.client.sys._MEIPASS", folder, create=True),
         ):
             self.assertEqual(
                 default_bridge_path(),

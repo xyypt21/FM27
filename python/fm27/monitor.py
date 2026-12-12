@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from .model import Status
+from .records import Status
 
 
 class MonthError(RuntimeError):

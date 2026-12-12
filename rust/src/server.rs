@@ -1,6 +1,6 @@
 //! 桥的主循环和请求分发。
 //!
-//! 启动时先占住单实例锁，再用 [`crate::session::connect`] 建立只读会话，然后逐行读
+//! 启动时先占住单实例锁，再用 [`crate::game_session::connect`] 建立只读会话，然后逐行读
 //! 标准输入，交给 [`run`] 处理；空行忽略，关闭标准输入时退出。响应写到标准输出并
 //! 立即刷新。
 //!
@@ -20,7 +20,7 @@ use serde_json::Value;
 use crate::commands;
 use crate::instance;
 use crate::protocol::{Command, failure, success};
-use crate::session::{connect, connect_writable};
+use crate::game_session::{connect, connect_writable};
 
 /// 运行桥的主循环，直到标准输入关闭。
 pub(crate) fn run_bridge() {

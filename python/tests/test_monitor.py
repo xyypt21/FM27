@@ -1,12 +1,12 @@
 import unittest
 
-from fm27.model import Status
 from fm27.monitor import (
     MonthError,
     is_loaded,
     load_changed,
     month_step,
 )
+from fm27.records import Status
 
 
 def status(year: int, month: int, loads: int | None) -> Status:

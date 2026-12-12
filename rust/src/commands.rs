@@ -1,9 +1,9 @@
 //! 三个桥命令的具体实现。
 //!
 //! `status` 读取游戏状态，`players` 读取人类经理名单，`write_ca` 逐条写回 CA。
-//! 请求解析和响应编码在 [`crate::protocol`]，会话建立和切换在 [`crate::session`]。
+//! 请求解析和响应编码在 [`crate::protocol`]，会话建立和切换在 [`crate::game_session`]。
 //!
-//! `write_ca` 的会话切换由 [`crate::bridge`] 负责：这里拿到的会话已经可写，写完整批
+//! `write_ca` 的会话切换由 [`crate::server`] 负责：这里拿到的会话已经可写，写完整批
 //! 后由调用方切回只读。
 
 use fmlibre_core::Session;

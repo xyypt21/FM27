@@ -4,7 +4,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 
 ```text
 Python 网页端
-  ├─ boost.py        年龄档、PA 比例、计划
+  ├─ growth.py       年龄档、PA 比例、计划
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
@@ -63,7 +63,7 @@ pip install pyinstaller pdoc
 
 ## 增长规则
 
-规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员和写入后的 CA。
+规则在 `python/fm27/growth.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员和写入后的 CA。
 
 默认参数：
 
@@ -120,11 +120,12 @@ Growth age  24
 python/
   build.ps1        打包单文件 exe
   fm27/
-    bridge.py      启动桥、JSON 收发和解析
-    model.py       Status、Player、CaChange、WriteResult
-    boost.py       年龄档、校验和计划
+    protocol.py    一行 JSON 的请求编码和响应解码
+    client.py      启动桥、发送请求和解析响应
+    records.py     Status、Player、CaChange、WriteResult
+    growth.py      年龄档、校验和计划
     monitor.py     月份和读档比较
-    session.py     桥会话：懒启动、读取、预览和写入
+    bridge_session.py  桥会话：懒启动、读取、预览和写入
     controller.py  月份状态机：等待、重读和写入时机
     config.py      增长参数的读取、校验和保存
     web.py         本地网页端：快照和后台监视
@@ -134,7 +135,7 @@ python/
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`。
+`client.py` 不包含 FM 读取逻辑；它只是 `rust/src/server.rs` 的客户端。`bridge_session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `growth.py` 里实现一份。`web.py` 只监听 `127.0.0.1`。
 
 ## 依赖顺序
 
@@ -144,34 +145,34 @@ python/
 main.py
   └─ web.py
        ├─ controller.py
-       │    ├─ session.py
-       │    │    ├─ bridge.py ──► model.py
-       │    │    └─ boost.py ───► model.py
-       │    └─ monitor.py ─► model.py
-       ├─ config.py ──► boost.py ──► model.py
-       ├─ bridge.py ──► model.py
-       └─ model.py
+       │    ├─ bridge_session.py
+       │    │    ├─ client.py ──► protocol.py
+       │    │    └─ growth.py ──► records.py
+       │    └─ monitor.py ─► records.py
+       ├─ config.py ──► growth.py ──► records.py
+       └─ records.py
 
 __main__.py
   └─ web.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`session.py` 组合 `bridge.py` 和 `boost.py`；`controller.py` 组合 `session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `boost.py` 的校验。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py` 和 `growth.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `growth.py` 的校验。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
 
 ## 推荐阅读顺序
 
 1. `__init__.py`：包总览、模块职责和一次月份增长的数据流；
-2. `model.py`：`Status`、`Player`、`CaChange` 和写入结果；
-3. `bridge.py`：桥进程的生命周期、JSON 收发和协议错误；
-4. `boost.py`：年龄档、PA 上限和增长计划；
-5. `monitor.py`：比较两次状态，判断月份前进或读档；
-6. `session.py`：桥会话：懒启动、读取、预览和写入；
-7. `controller.py`：月份状态机：等待、重读和写入时机；
-8. `config.py`：增长参数的读取、校验和保存；
-9. `web.py`：快照、后台监视、HTTP 路由和配置表单；
-10. `page.html`：页面模板：把快照渲染成 HTML；
-11. `__main__.py`：`python -m fm27` 的入口；
-12. `main.py`：启动网页端并打开浏览器。
+2. `records.py`：`Status`、`Player`、`CaChange` 和写入结果；
+3. `protocol.py`：一行 JSON 的请求编码和响应解码；
+4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
+5. `growth.py`：年龄档、PA 上限和增长计划；
+6. `monitor.py`：比较两次状态，判断月份前进或读档；
+7. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
+8. `controller.py`：月份状态机：等待、重读和写入时机；
+9. `config.py`：增长参数的读取、校验和保存；
+10. `web.py`：快照、后台监视、HTTP 路由和配置表单；
+11. `page.html`：页面模板：把快照渲染成 HTML；
+12. `__main__.py`：`python -m fm27` 的入口；
+13. `main.py`：启动网页端并打开浏览器。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 

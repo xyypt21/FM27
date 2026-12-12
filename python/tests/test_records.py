@@ -1,6 +1,6 @@
 import unittest
 
-from fm27.model import Player, Status
+from fm27.records import Player, Status
 
 
 def player(age: int) -> Player:

@@ -1,7 +1,7 @@
 import unittest
 
-from fm27.boost import AbilityAges, plan, validate_boost
-from fm27.model import Player
+from fm27.growth import AbilityAges, plan, validate_boost
+from fm27.records import Player
 
 
 def valid_ages() -> AbilityAges:

@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .model import CaChange, Player
+from .records import CaChange, Player
 
 ABILITY_MIN = 1
 ABILITY_MAX = 200

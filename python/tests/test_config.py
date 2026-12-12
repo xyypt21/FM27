@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fm27.boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from fm27.config import Config
+from fm27.growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 
 
 class ConfigTests(unittest.TestCase):

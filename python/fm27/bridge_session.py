@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import boost
-from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
-from .bridge import Bridge
-from .model import CaChange, Player, Status, WriteResult
+from . import growth
+from .client import Bridge
+from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
+from .records import CaChange, Player, Status, WriteResult
 
 
 class Session:
@@ -91,7 +91,7 @@ class Session:
             会增长的球员；已达到上限的不出现。
         """
         delta, ages = self._growth
-        return boost.plan(self.players(), delta, ages)
+        return growth.plan(self.players(), delta, ages)
 
     def write(self, changes: tuple[CaChange, ...]) -> WriteResult:
         """把增长计划写回游戏。
