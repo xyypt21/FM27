@@ -34,9 +34,10 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 
 | 量 | 计算 |
 | --- | --- |
-| ECA | 剩余至少 12 个月时 `max(CA, min(CA + 12 * delta, 最终上限))`，否则 CA |
+| ECA | `max(CA, min(CA + delta * min(剩余月数, 12), 最终上限))` |
 
-不足一年可练的球员 ECA 直接等于 CA，所以年龄大的球员看到的也是 CA。
+不足一年可练时按实际剩余月数增加，所以越接近 `growth_age` 加成越小；到达
+`growth_age` 时 ECA 等于 CA。
 """
 
 from __future__ import annotations
@@ -131,7 +132,7 @@ class AbilityAges:
     def expected_ca(self, age: int, current: int, ceiling: int, delta: int) -> int:
         """返回一年后的预期 CA（ECA）。
 
-        只对还能练满一年的球员计算；不足一年时直接返回当前 CA。
+        剩余不足一年时用实际剩余月数计算，所以年龄越大加成越小。
 
         Args:
             age: 年龄，单位十分之一年。
@@ -140,12 +141,10 @@ class AbilityAges:
             delta: 每月增加的 CA。
 
         Returns:
-            `max(current, min(current + 12 * delta, ceiling))`；剩余不足
-            12 个月时返回 `current`。
+            `max(current, min(current + delta * min(months_left(age), 12), ceiling))`。
         """
-        if self.months_left(age) < 12:
-            return current
-        return max(current, min(current + 12 * delta, ceiling))
+        months = min(self.months_left(age), 12)
+        return max(current, min(current + delta * months, ceiling))
 
 
 # 默认档：24 岁及以下可以增长，之后按 22/20/18 岁逐级降低比例。

@@ -71,10 +71,12 @@ class AbilityAgesTests(unittest.TestCase):
     def test_expected_ca_never_drops_below_current(self) -> None:
         self.assertEqual(valid_ages().expected_ca(170, 110, 84, 1), 110)
 
-    def test_expected_ca_equals_ca_without_a_full_year(self) -> None:
+    def test_expected_ca_uses_the_actual_months_under_one_year(self) -> None:
         ages = valid_ages()
 
-        self.assertEqual(ages.expected_ca(231, 100, 180, 1), 100)
+        # 23.1 岁只剩 10 个月，23.5 岁只剩 6 个月。
+        self.assertEqual(ages.expected_ca(231, 100, 180, 1), 110)
+        self.assertEqual(ages.expected_ca(235, 100, 180, 1), 106)
         self.assertEqual(ages.expected_ca(240, 100, 180, 1), 100)
 
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
@@ -154,7 +156,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(changes[0].expected_pa, 146)
         self.assertEqual(changes[0].ceiling, 146)
         self.assertEqual(changes[0].new_ca, 141)
-        self.assertEqual(changes[0].expected_ca, 140)
+        self.assertEqual(changes[0].expected_ca, 146)
 
     def test_does_not_grow_at_growth_age(self) -> None:
         ages = valid_ages()
