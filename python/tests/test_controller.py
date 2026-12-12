@@ -50,11 +50,11 @@ def controller_with(bridge: FakeBridge) -> tuple[Controller, list[str]]:
 
 
 class ControllerTests(unittest.TestCase):
-    def test_tick_logs_loaded_players(self) -> None:
+    def test_tick_logs_start_watching(self) -> None:
         bridge = FakeBridge()
         _, logs = controller_with(bridge)
 
-        self.assertIn("loaded 1 players", logs)
+        self.assertIn("watching from 2026-07-13; loaded 1 players", logs)
 
     def test_tick_returns_the_status(self) -> None:
         bridge = FakeBridge()

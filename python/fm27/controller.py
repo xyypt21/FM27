@@ -102,11 +102,10 @@ class Controller:
             self._grow(bridge, status)
 
     def _start_watching(self, bridge: Bridge, now: Status) -> None:
-        """首次读到日期：读取球员、记录基线和开始日志。"""
+        """首次读到日期：读取球员、记录基线并记一行开始日志。"""
         players = bridge.players()
-        self._log(f"loaded {len(players)} players")
         self._baseline = now
-        self._log(f"watching from {now.game_date}")
+        self._log(f"watching from {now.game_date}; loaded {len(players)} players")
 
     def _reload(self, bridge: Bridge, now: Status) -> None:
         """读档后重新读取球员并重置基线。"""
