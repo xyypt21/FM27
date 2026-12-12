@@ -180,26 +180,25 @@ class BridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(BridgeError, "closed"):
             client.call("status")
 
-    def test_bridge_path_prefers_the_program_directory(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
-            executable = Path(folder) / "fm27-bridge.exe"
-            executable.touch()
-            with patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27.py")]):
-                self.assertEqual(default_bridge_path(), executable)
-
-    def test_bridge_path_falls_back_to_target_debug(self) -> None:
+    def test_bridge_path_uses_the_pyinstaller_bundle(self) -> None:
         with (
             tempfile.TemporaryDirectory() as folder,
-            patch("fm27.bridge.sys.argv", [str(Path(folder) / "fm27.py")]),
+            patch("fm27.bridge.sys._MEIPASS", folder, create=True),
         ):
             self.assertEqual(
                 default_bridge_path(),
-                Path(__file__).resolve().parents[2]
-                / "rust"
-                / "target"
-                / "debug"
-                / "fm27-bridge.exe",
+                Path(folder) / "fm27-bridge.exe",
             )
+
+    def test_bridge_path_falls_back_to_target_debug(self) -> None:
+        self.assertEqual(
+            default_bridge_path(),
+            Path(__file__).resolve().parents[2]
+            / "rust"
+            / "target"
+            / "debug"
+            / "fm27-bridge.exe",
+        )
 
 
 if __name__ == "__main__":

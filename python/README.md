@@ -22,7 +22,7 @@ rust/target/debug/fm27-bridge.exe
 cargo build
 ```
 
-成功后优先使用程序同目录的 `fm27-bridge.exe`，没有时使用仓库的 `rust/target/debug/fm27-bridge.exe`。
+打包后的 exe 只用内嵌的 `fm27-bridge.exe`，不查找程序同目录；从源码运行时使用仓库的 `rust/target/debug/fm27-bridge.exe`。
 
 ## 命令
 
