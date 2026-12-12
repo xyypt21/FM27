@@ -12,14 +12,15 @@ use serde_json::{Value, json};
 use crate::human::human_team_players;
 use crate::players::write_player_ability;
 use crate::protocol::CaChange;
-use crate::session::game_status;
 
 /// 读取游戏日期和存档计数；读不到的字段是 null。
 pub(crate) fn status(session: &Session) -> Value {
-    let status = game_status(session);
+    let game_date = session
+        .game_date()
+        .map(|date| format!("{:04}-{:02}-{:02}", date.year, date.month, date.day));
     json!({
-        "game_date": status.game_date,
-        "loads": status.loads,
+        "game_date": game_date,
+        "loads": session.loads(),
     })
 }
 

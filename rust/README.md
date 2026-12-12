@@ -29,8 +29,8 @@ cargo clippy --all-targets -- -D warnings
 | `human.rs` | 人类经理层聚合：合并球队、展开名单、重复检测。 |
 | `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个桥。 |
 | `protocol.rs` | 请求和响应的 JSON 形状、解析和编码。 |
-| `session.rs` | 连接游戏进程，读取日期和存档数。 |
-| `commands.rs` | 三个命令的实现：`status`、`players`、`write_ca`。 |
+| `session.rs` | 查找并连接游戏进程，建立只读或读写会话。 |
+| `commands.rs` | 三个命令的实现：`status` 读取日期和存档数，`players` 和 `write_ca` 处理球员。 |
 | `bridge.rs` | JSON 主循环和请求分发。 |
 | `tests.rs` | 不需要游戏的测试。覆盖协议解析、非法请求、重复检测、年龄计算和能力校验。 |
 
