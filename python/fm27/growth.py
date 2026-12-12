@@ -28,7 +28,7 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 
 剩余月数超过 3 年时只按 3 年算：再远的 PA 在短时间内兑现不了，按远期目标
 放行没有意义。剩余时间不足 3 年时 EPA 就是按当前速度能走到的终点，老将因此
-不会一直被加到 PA。
+不会一直被加到 PA；超过 `growth_age` 时剩余月数为 0，EPA 直接等于当前 CA。
 """
 
 from __future__ import annotations
@@ -95,8 +95,11 @@ class AbilityAges:
             age: 年龄，单位十分之一年。
 
         Returns:
-            至少 1 个月，最多 36 个月。0.1 年按 1.2 个月折算。
+            超过 `growth_age` 时返回 0；其余至少 1 个月，最多 36 个月。
+            `age` 的十分之一年按 1.2 个月折算后向下取整。
         """
+        if age > self.growth_age * 10:
+            return 0
         months = (self.growth_age * 10 - age) * 12 // 10
         return max(1, min(months, HORIZON_MONTHS))
 
@@ -110,8 +113,11 @@ class AbilityAges:
             delta: 每月增加的 CA。
 
         Returns:
-            `min(potential, current + delta * months_left(age))`。
+            `min(potential, current + delta * months_left(age))`；超过
+            `growth_age` 时没有剩余时间，直接返回当前 `current`。
         """
+        if age > self.growth_age * 10:
+            return current
         return min(potential, current + delta * self.months_left(age))
 
 

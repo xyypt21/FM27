@@ -54,6 +54,13 @@ class AbilityAgesTests(unittest.TestCase):
     def test_expected_pa_never_exceeds_pa(self) -> None:
         self.assertEqual(valid_ages().expected_pa(170, 80, 90, 1), 90)
 
+    def test_expected_pa_equals_ca_past_growth_age(self) -> None:
+        ages = valid_ages()
+
+        self.assertEqual(ages.months_left(241), 0)
+        self.assertEqual(ages.expected_pa(241, 120, 180, 1), 120)
+        self.assertEqual(ages.expected_pa(241, 150, 120, 1), 150)
+
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
         validate_boost(1, valid_ages())
         validate_boost(200, valid_ages())
