@@ -1,20 +1,20 @@
-"""月份监视：比较前后两次观察，决定是否进入下一轮增长。
+"""月份监视：比较前后两次状态，决定是否进入下一轮增长。
 
 这里只做比较，不读游戏、不写 CA，也不负责 10 秒定时。轮询由 `cli.py watch`
-驱动，每次把上一次观察作为 `previous`、新观察作为 `current`。
+驱动，每次把上一次状态作为 `previous`、新状态作为 `current`。
 """
 
 from __future__ import annotations
 
 from enum import Enum
 
-from .model import Observation
+from .model import Status
 
 
 class MonthError(RuntimeError):
     """日期倒退或一次跨过多个月。
 
-    `Controller` 捕获后重置基线，等待下一次观察。
+    `Controller` 捕获后重置基线，等待下一次状态。
     """
 
 
@@ -32,15 +32,15 @@ class MonthAction(Enum):
     ADVANCED = "advanced"
 
 
-def compare(previous: Observation, current: Observation) -> MonthAction:
-    """比较两轮观察。
+def compare(previous: Status, current: Status) -> MonthAction:
+    """比较两轮状态。
 
     判断顺序固定：先检查读档，再比较月份差。读档优先，所以读档后即使日期也
     变了，也不会误判成一次增长。
 
     Args:
-        previous: 上一次观察。
-        current: 这一次观察。
+        previous: 上一次状态。
+        current: 这一次状态。
 
     Returns:
         `UNCHANGED`、`LOADED` 或 `ADVANCED`。

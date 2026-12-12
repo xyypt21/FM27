@@ -133,7 +133,7 @@ python/
   build.ps1        打包单文件 exe
   fm27/
     bridge.py      启动桥、JSON 收发和解析
-    model.py       Status、Player、CaChange、Observation、WriteResult
+    model.py       Status、Player、CaChange、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
@@ -175,10 +175,10 @@ main.py
 ## 推荐阅读顺序
 
 1. `__init__.py`：包总览、模块职责和一次月份增长的数据流；
-2. `model.py`：`Status`、`Player`、`CaChange`、`Observation` 和写入结果；
+2. `model.py`：`Status`、`Player`、`CaChange` 和写入结果；
 3. `bridge.py`：桥进程的生命周期、JSON 收发和协议错误；
 4. `boost.py`：年龄档、PA 上限和增长计划；
-5. `monitor.py`：比较两次观察，判断月份前进或读档；
+5. `monitor.py`：比较两次状态，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
 7. `output.py`：`Status` 的终端文字；
 8. `watch.py`：`watch` 的定时循环和日志格式；

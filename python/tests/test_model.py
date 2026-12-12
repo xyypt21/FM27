@@ -37,6 +37,14 @@ class ModelTests(unittest.TestCase):
 
         self.assertEqual(status.game_date, "2026-07-13")
         self.assertEqual(status.loads, 3)
+        self.assertEqual(status.year, 2026)
+        self.assertEqual(status.month, 7)
+        self.assertTrue(status.has_date)
+
+    def test_marks_an_invalid_date(self) -> None:
+        self.assertFalse(Status(None, 3).has_date)
+        self.assertFalse(Status("not a date", 3).has_date)
+        self.assertEqual(Status("not a date", 3).label(), "unknown")
 
     def test_reads_player(self) -> None:
         player = Player.from_raw(

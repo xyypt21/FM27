@@ -11,7 +11,7 @@ from collections.abc import Callable
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge
-from .model import Observation, Status
+from .model import Status
 from .monitor import MonthAction, MonthError, compare
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -21,12 +21,12 @@ POLL_INTERVAL_MS = 10_000
 class Controller:
     """管理桥的启动、增长计划、自动写入和每月轮询。
 
-    保存当前桥、基线观察和增长参数。所有运行日志都通过构造时传入的回调发出。
+    保存当前桥、基线状态和增长参数。所有运行日志都通过构造时传入的回调发出。
     桥出错时异常向上抛出，由调用方退出程序，不再自动重连。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
-        _baseline: 上一次月份观察，用于和下一轮比较。
+        _baseline: 上一次月份状态，用于和下一轮比较。
     """
 
     def __init__(
@@ -44,7 +44,7 @@ class Controller:
         """
         self._log = log
         self._bridge: Bridge | None = None
-        self._baseline: Observation | None = None
+        self._baseline: Status | None = None
         self._waiting_for_date = False
         self._delta = delta
         self._ages = ages
@@ -83,8 +83,7 @@ class Controller:
 
     def _check_month(self, bridge: Bridge, status: Status) -> None:
         """根据日期和基线选择这一轮的动作。"""
-        now = Observation.from_status(status)
-        if now is None:
+        if not status.has_date:
             if not self._waiting_for_date:
                 self._log("waiting for the in-game date")
                 self._waiting_for_date = True
@@ -92,24 +91,24 @@ class Controller:
         self._waiting_for_date = False
 
         if self._baseline is None:
-            self._start_watching(bridge, now)
+            self._start_watching(bridge, status)
             return
 
-        action = compare(self._baseline, now)
-        self._baseline = now
+        action = compare(self._baseline, status)
+        self._baseline = status
         if action is MonthAction.LOADED:
-            self._reload(bridge, now)
+            self._reload(bridge, status)
         elif action is MonthAction.ADVANCED:
-            self._grow(bridge, now)
+            self._grow(bridge, status)
 
-    def _start_watching(self, bridge: Bridge, now: Observation) -> None:
+    def _start_watching(self, bridge: Bridge, now: Status) -> None:
         """首次读到日期：读取球员、记录基线和开始日志。"""
         players = bridge.players()
         self._log(f"loaded {len(players)} players")
         self._baseline = now
         self._log(f"watching from {now.label()}")
 
-    def _reload(self, bridge: Bridge, now: Observation) -> None:
+    def _reload(self, bridge: Bridge, now: Status) -> None:
         """读档后重新读取球员并重置基线。"""
         players = bridge.players()
         self._log(
@@ -117,7 +116,7 @@ class Controller:
             f"baseline reset to {now.label()}"
         )
 
-    def _grow(self, bridge: Bridge, now: Observation) -> None:
+    def _grow(self, bridge: Bridge, now: Status) -> None:
         """月份前进：生成计划并写入。"""
         players = bridge.players()
         changes = boost.plan(players, self._delta, self._ages)

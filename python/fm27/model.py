@@ -7,34 +7,51 @@
 数据方向：
 
 ```text
-Rust ──status──► Status ──► Observation
+Rust ──status──► Status
 Rust ──players─► Player ──boost.plan──► CaChange ──write_ca──► Rust
 Rust ──write_ca 响应──► WriteResult
 ```
 
 `Status`、`Player` 和 `WriteResult` 由 Rust 的输出构造；`CaChange` 在 Python 内
-由 `Player` 生成，再作为 `write_ca` 的输入发回 Rust；`Observation` 只用于 Python
-的月份比较，不会发给 Rust。
+由 `Player` 生成，再作为 `write_ca` 的输入发回 Rust。`Status` 同时保存原始日期
+字符串和解析出的年月，供网页显示和月份比较共用。
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class Status:
-    """桥的当前状态，对应 `status` 命令的返回值。
+    """桥的当前状态，同时用于网页显示和月份比较。
 
-    由 Rust 输出构造，Python 不会把它发回 Rust。
+    由 Rust 的 `status` 输出构造，Python 不会把它发回 Rust。`game_date` 保留
+    原始字符串给网页显示，构造时解析出 `year` 和 `month`；日期缺失或格式不对
+    时年月都是 `None`。
 
     Attributes:
         game_date: `YYYY-MM-DD`；读不到日期时为 `None`。
         loads: 游戏启动以来读过的存档数；读不到时为 `None`。
+        year: 从 `game_date` 解析出的四位年份；日期无效时为 `None`。
+        month: 从 `game_date` 解析出的月份；日期无效时为 `None`。
     """
 
     game_date: str | None
     loads: int | None
+    year: int | None = field(init=False, default=None)
+    month: int | None = field(init=False, default=None)
+
+    def __post_init__(self) -> None:
+        """从 `game_date` 解析年月，格式不对时保持 `None`。"""
+        year = month = None
+        if self.game_date:
+            try:
+                year, month, _ = (int(part) for part in self.game_date.split("-"))
+            except (TypeError, ValueError):
+                year = month = None
+        object.__setattr__(self, "year", year)
+        object.__setattr__(self, "month", month)
 
     @classmethod
     def from_raw(cls, raw: dict) -> Status:
@@ -49,6 +66,54 @@ class Status:
         return cls(
             game_date=raw.get("game_date"),
             loads=raw.get("loads"),
+        )
+
+    @property
+    def has_date(self) -> bool:
+        """日期是否可以用于月份比较。"""
+        return self.year is not None and self.month is not None
+
+    def label(self) -> str:
+        """返回 `YYYY-MM` 形式的标签。"""
+        if self.year is None or self.month is None:
+            return "unknown"
+        return f"{self.year:04}-{self.month:02}"
+
+    def months_since(self, previous: Status) -> int:
+        """计算距离 `previous` 的月份差。
+
+        Args:
+            previous: 上一次状态。
+
+        Returns:
+            月份差；负数表示日期倒退。
+
+        Raises:
+            ValueError: 任一次状态没有可用的年月。
+        """
+        if (
+            self.year is None
+            or self.month is None
+            or previous.year is None
+            or previous.month is None
+        ):
+            raise ValueError("the game date is not available")
+        return (self.year - previous.year) * 12 + self.month - previous.month
+
+    def load_changed(self, previous: Status) -> bool:
+        """判断两次状态之间是否读过存档。
+
+        Args:
+            previous: 上一次状态。
+
+        Returns:
+            两次 `loads` 都有值且不相等时返回 `True`；任一次读不到存档数时
+            无法判断，返回 `False`。
+        """
+        return (
+            previous.loads is not None
+            and self.loads is not None
+            and previous.loads != self.loads
         )
 
 
@@ -107,74 +172,6 @@ class Player:
         只做整数除法和取模，不四舍五入，所以 `240` 显示为 `"24.0"`。
         """
         return f"{self.age // 10}.{self.age % 10}"
-
-
-@dataclass(frozen=True)
-class Observation:
-    """一次月份观察，只保留年和月。
-
-    由 `Status` 派生，只用于 Python 的月份比较，不会发给 Rust。
-
-    用于月份监视的基线比较，不保存完整的游戏日期。
-
-    Attributes:
-        year: 四位年份。
-        month: 月份。
-        loads: 存档计数；读不到时为 `None`。
-    """
-
-    year: int
-    month: int
-    loads: int | None
-
-    @classmethod
-    def from_status(cls, status: Status) -> Observation | None:
-        """从桥状态构造观察。
-
-        Args:
-            status: `status` 命令的结果。
-
-        Returns:
-            新的观察；`game_date` 为空或不是 `年-月-日` 三段整数时返回 `None`。
-        """
-        if not status.game_date:
-            return None
-        try:
-            year, month, _ = (int(part) for part in status.game_date.split("-"))
-        except (TypeError, ValueError):
-            return None
-        return cls(year=year, month=month, loads=status.loads)
-
-    def label(self) -> str:
-        """返回 `YYYY-MM` 形式的标签。"""
-        return f"{self.year:04}-{self.month:02}"
-
-    def months_since(self, previous: Observation) -> int:
-        """计算距离 `previous` 的月份差。
-
-        Args:
-            previous: 上一次观察。
-
-        Returns:
-            月份差；负数表示日期倒退。
-        """
-        return (self.year - previous.year) * 12 + self.month - previous.month
-
-    def load_changed(self, previous: Observation) -> bool:
-        """判断两次观察之间是否读过存档。
-
-        Args:
-            previous: 上一次观察。
-
-        Returns:
-            两次 `loads` 都有值且不相等时返回 `True`；任一次读不到存档数时
-            无法判断，返回 `False`。
-        """
-        return (
-            previous.loads is not None
-            and self.loads is not None
-            and previous.loads != self.loads
-        )
 
 
 @dataclass(frozen=True)
