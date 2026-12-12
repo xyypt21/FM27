@@ -149,15 +149,17 @@ class CaChange(Player):
 
     只在 Python 内由 `Player` 构造，不直接从 Rust 反序列化。
 
-    名字对应 Rust 的 `CaChange`，但这里用扁平继承 `Player`，并多两个只用于显示
+    名字对应 Rust 的 `CaChange`，但这里用扁平继承 `Player`，并多三个只用于显示
     的字段；桥只接收 `player` 的字段和 `new_ca`。
 
     Attributes:
         new_ca: 按 `delta` 和上限算出的新 CA。
         ceiling: 最终上限，年龄档比例和 EPA 取小，由 `plan` 算好后带进表格。
         expected_pa: 预期 PA，按当前速度和最多 3 年剩余时间能走到的 CA。
+        expected_ca: 一年后的预期 CA（ECA）；不足一年可练时等于当前 CA。
     """
 
     new_ca: int
     ceiling: int
     expected_pa: int
+    expected_ca: int

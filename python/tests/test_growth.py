@@ -62,6 +62,21 @@ class AbilityAgesTests(unittest.TestCase):
         self.assertEqual(ages.expected_pa(240, 150, 120, 1), 150)
         self.assertEqual(ages.expected_pa(241, 120, 180, 1), 120)
 
+    def test_expected_ca_adds_one_year_when_time_is_left(self) -> None:
+        self.assertEqual(valid_ages().expected_ca(170, 80, 130, 1), 92)
+
+    def test_expected_ca_never_exceeds_the_ceiling(self) -> None:
+        self.assertEqual(valid_ages().expected_ca(170, 80, 85, 1), 85)
+
+    def test_expected_ca_never_drops_below_current(self) -> None:
+        self.assertEqual(valid_ages().expected_ca(170, 110, 84, 1), 110)
+
+    def test_expected_ca_equals_ca_without_a_full_year(self) -> None:
+        ages = valid_ages()
+
+        self.assertEqual(ages.expected_ca(231, 100, 180, 1), 100)
+        self.assertEqual(ages.expected_ca(240, 100, 180, 1), 100)
+
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
         validate_boost(1, valid_ages())
         validate_boost(200, valid_ages())
@@ -139,6 +154,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(changes[0].expected_pa, 146)
         self.assertEqual(changes[0].ceiling, 146)
         self.assertEqual(changes[0].new_ca, 141)
+        self.assertEqual(changes[0].expected_ca, 140)
 
     def test_does_not_grow_at_growth_age(self) -> None:
         ages = valid_ages()
@@ -151,6 +167,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(changes[0].expected_pa, 116)
         self.assertEqual(changes[0].ceiling, 116)
         self.assertEqual(changes[0].new_ca, 81)
+        self.assertEqual(changes[0].expected_ca, 92)
 
 
 if __name__ == "__main__":

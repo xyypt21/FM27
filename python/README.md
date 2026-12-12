@@ -4,7 +4,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 
 ```text
 Python 网页端
-  ├─ growth.py       年龄档、EPA、计划
+  ├─ growth.py       年龄档、EPA/ECA、计划
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
@@ -74,6 +74,8 @@ EPA      = min(PA, CA + Delta * 剩余月数)
 ```
 
 剩余时间超过 3 年时只按 3 年算，因为更远的 PA 在短时间内兑现不了。到达 `growth_age` 时没有剩余时间，EPA 等于当前 CA。预览里的 `Ceiling` 是实际生效的上限，`EPA` 是按当前速度能走到的终点。
+
+`ECA` 表示一年后的预期 CA：剩余至少 12 个月时取 `CA + 12 * Delta`，再用 `Ceiling` 封顶；不足一年可练时等于当前 CA。它只用于展示，不影响写入。
 
 默认参数：
 
@@ -176,7 +178,7 @@ __main__.py
 2. `records.py`：`Status`、`Player`、`CaChange` 和写入结果；
 3. `protocol.py`：一行 JSON 的请求编码和响应解码；
 4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
-5. `growth.py`：年龄档、EPA 上限和增长计划；
+5. `growth.py`：年龄档、EPA/ECA 上限和增长计划；
 6. `monitor.py`：比较两次状态，判断月份前进或读档；
 7. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 8. `controller.py`：月份状态机：等待、重读和写入时机；

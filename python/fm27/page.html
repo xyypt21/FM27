@@ -166,7 +166,7 @@ $style
   <div class="table-wrap">
     <table id="preview-table">
       <thead>
-        <tr><th>Name</th><th>Age</th><th title="Current ability">CA</th><th title="Ability after this month">New CA</th><th title="Final limit: age band and EPA">Ceiling</th><th title="Expected PA: CA + delta × up to 3 years">EPA</th><th title="Potential ability">PA</th></tr>
+        <tr><th>Name</th><th>Age</th><th title="Current ability">CA</th><th title="Ability after this month">New CA</th><th title="Expected CA in one year">ECA</th><th title="Final limit: age band and EPA">Ceiling</th><th title="Expected PA: CA + delta × up to 3 years">EPA</th><th title="Potential ability">PA</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -211,6 +211,7 @@ async function poll() {
         change.age,
         change.current_ability,
         change.new_ca,
+        change.expected_ca,
         change.ceiling,
         change.expected_pa,
         change.potential_ability,
@@ -224,7 +225,7 @@ async function poll() {
     if (!rows.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 7;
+      cell.colSpan = 8;
       cell.className = "empty";
       cell.textContent = "No CA changes this month";
       row.append(cell);

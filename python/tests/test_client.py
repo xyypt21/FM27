@@ -118,6 +118,7 @@ class BridgeTests(unittest.TestCase):
                 potential_ability=120,
                 ceiling=120,
                 expected_pa=120,
+                expected_ca=100,
             ),
             CaChange(
                 uid=2,
@@ -130,6 +131,7 @@ class BridgeTests(unittest.TestCase):
                 potential_ability=110,
                 ceiling=110,
                 expected_pa=110,
+                expected_ca=102,
             ),
         )
 

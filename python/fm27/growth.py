@@ -29,6 +29,14 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 剩余月数超过 3 年时只按 3 年算：再远的 PA 在短时间内兑现不了，按远期目标
 放行没有意义。剩余时间不足 3 年时 EPA 就是按当前速度能走到的终点，老将因此
 不会一直被加到 PA；到达 `growth_age` 时剩余月数为 0，EPA 直接等于当前 CA。
+
+另外用 ECA 表示一年后的预期 CA，只用于展示：
+
+| 量 | 计算 |
+| --- | --- |
+| ECA | 剩余至少 12 个月时 `max(CA, min(CA + 12 * delta, 最终上限))`，否则 CA |
+
+不足一年可练的球员 ECA 直接等于 CA，所以年龄大的球员看到的也是 CA。
 """
 
 from __future__ import annotations
@@ -120,6 +128,25 @@ class AbilityAges:
             return current
         return min(potential, current + delta * self.months_left(age))
 
+    def expected_ca(self, age: int, current: int, ceiling: int, delta: int) -> int:
+        """返回一年后的预期 CA（ECA）。
+
+        只对还能练满一年的球员计算；不足一年时直接返回当前 CA。
+
+        Args:
+            age: 年龄，单位十分之一年。
+            current: 当前 CA。
+            ceiling: 最终上限，由 `ceiling` 和 EPA 取小得到。
+            delta: 每月增加的 CA。
+
+        Returns:
+            `max(current, min(current + 12 * delta, ceiling))`；剩余不足
+            12 个月时返回 `current`。
+        """
+        if self.months_left(age) < 12:
+            return current
+        return max(current, min(current + 12 * delta, ceiling))
+
 
 # 默认档：24 岁及以下可以增长，之后按 22/20/18 岁逐级降低比例。
 DEFAULT_AGES = AbilityAges(
@@ -171,7 +198,7 @@ def plan(
 
     顺序是：校验参数、遍历球员、超过 `growth_age` 的跳过、按年龄取 PA 的固定
     比例，再用 EPA 封顶、把 CA 增加 `delta` 且不超过上限、只保留 `new_ca`
-    大于当前 CA 的条目。
+    大于当前 CA 的条目。ECA 只用于展示，不影响写入。
 
     Args:
         players: 桥读出的球员。
@@ -198,6 +225,12 @@ def plan(
             delta,
         )
         ceiling = min(ceiling, expected_pa)
+        expected_ca = ages.expected_ca(
+            player.age,
+            player.current_ability,
+            ceiling,
+            delta,
+        )
         new_ca = min(player.current_ability + delta, ceiling)
         if new_ca > player.current_ability:
             changes.append(
@@ -212,6 +245,7 @@ def plan(
                     potential_ability=player.potential_ability,
                     ceiling=ceiling,
                     expected_pa=expected_pa,
+                    expected_ca=expected_ca,
                 )
             )
     return tuple(changes)
