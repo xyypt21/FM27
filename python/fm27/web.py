@@ -18,13 +18,13 @@ from __future__ import annotations
 
 import json
 import threading
-from collections import deque
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 
-from .controller import POLL_INTERVAL_MS, Controller, log
+from .controller import POLL_INTERVAL_MS, Controller
+from .controller import log as log_line
 from .model import Status
 
 HOST = "127.0.0.1"
@@ -39,24 +39,26 @@ _PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8
 class _State:
     """页面读到的快照。
 
-    只有后台线程更新：日志和状态先写进实例，再整块替换 `snapshot`。
-    HTTP 线程只读 `snapshot` 引用，所以不需要锁。
+    只有后台线程更新：每次都整块替换 `snapshot`，HTTP 线程只读引用，
+    所以不需要锁。日志也只保存在快照里，不再单独维护一份。
     """
 
     def __init__(self) -> None:
-        self._logs: deque[str] = deque(maxlen=LOG_LIMIT)
         self.snapshot: dict[str, object] = {"status": None, "logs": ()}
 
     def log(self, message: str) -> None:
         """用 `controller.log` 打印，并把这一行放进快照。"""
-        self._logs.append(log(message))
-        self.snapshot = {**self.snapshot, "logs": tuple(self._logs)}
+        logs = self.snapshot["logs"]
+        self.snapshot = {
+            **self.snapshot,
+            "logs": (*logs, log_line(message))[-LOG_LIMIT:],
+        }
 
     def publish(self, status: Status) -> None:
         """用本轮状态替换快照。"""
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
-            "logs": tuple(self._logs),
+            "logs": self.snapshot["logs"],
         }
 
 
