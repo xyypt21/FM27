@@ -1,7 +1,7 @@
 """本地网页端：只读状态和日志，后台自动监视月份。
 
 一个进程同时做两件事：后台线程按 `Controller` 的轮询间隔检查月份并写入，
-HTTP 服务把一个内嵌页面和当前快照发给浏览器。页面每 2 秒轮询一次，不做
+HTTP 服务把 `page.html` 和当前快照发给浏览器。页面每 2 秒轮询一次，不做
 SSE 或 WebSocket。
 
 启动：
@@ -17,14 +17,17 @@ python -m fm27.web
 from __future__ import annotations
 
 import json
+import sys
 import threading
 from collections import deque
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from string import Template
 
 from .bridge import BridgeError
 from .controller import POLL_INTERVAL_MS, Controller, log
 from .model import Status
-from .page import render
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -32,10 +35,45 @@ PORT = 8765
 # 页面只展示最近这些行日志。
 LOG_LIMIT = 200
 
+
+def _page_path() -> Path:
+    """返回 `page.html` 的位置：打包后用解压目录，源码运行用本文件旁边。"""
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle is not None:
+        return Path(bundle) / "fm27" / "page.html"
+    return Path(__file__).with_name("page.html")
+
+
+_PAGE = Template(_page_path().read_text(encoding="utf-8"))
+
 # 只有后台线程写日志。快照是不可变的，整块替换；HTTP 线程只读引用，
 # 所以不需要锁。
 _logs: deque[str] = deque(maxlen=LOG_LIMIT)
 _snapshot: dict[str, object] = {"status": None, "logs": ()}
+
+
+def _render(status: dict[str, object] | None, logs: tuple[str, ...]) -> str:
+    """把当前快照填进页面模板。
+
+    Args:
+        status: 当前状态快照；还没发布时为 `None`。
+        logs: 最近的日志行。
+
+    Returns:
+        完整的 HTML 页面。
+    """
+    date = "unknown"
+    loads = "unknown"
+    if status is not None:
+        if status.get("game_date"):
+            date = escape(str(status["game_date"]))
+        if status.get("loads") is not None:
+            loads = escape(str(status["loads"]))
+    return _PAGE.substitute(
+        date=date,
+        loads=loads,
+        logs=escape("\n".join(logs)),
+    )
 
 
 def _log(message: str) -> None:
@@ -97,7 +135,7 @@ class _Handler(_QuietHandler):
     def do_GET(self) -> None:
         """返回内嵌页面或当前快照。"""
         if self.path == "/":
-            page = render(_snapshot["status"], _snapshot["logs"])
+            page = _render(_snapshot["status"], _snapshot["logs"])
             self._send(200, "text/html; charset=utf-8", page.encode("utf-8"))
         elif self.path == "/api/state":
             body = json.dumps(_snapshot, ensure_ascii=False)
