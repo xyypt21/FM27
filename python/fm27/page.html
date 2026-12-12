@@ -1,66 +1,210 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FM27</title>
 <style>
-  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; color: #222; }
-  h1 { font-size: 20px; margin: 0 0 16px; }
-  h2 { font-size: 15px; margin: 0 0 8px; }
-  section { margin-bottom: 24px; }
-  #log { background: #f6f6f6; padding: 8px; height: 180px; overflow: auto; margin: 0; }
-  .value { font-variant-numeric: tabular-nums; }
-  #preview-table { border-collapse: collapse; }
-  #preview-table th, #preview-table td { text-align: left; padding: 2px 12px 2px 0; }
-  #preview-msg { color: #666; font-weight: normal; }
-  label { display: inline-block; margin: 0 16px 8px 0; }
-  input { width: 64px; margin-left: 4px; }
-  #config-msg { color: #666; }
+$style
 </style>
+<style>
+  :root {
+    --ok: #2f8f4e;
+    --bad: #c0392b;
+    --row-even: #f7f8fa;
+    --row-hover: #edf0f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ok: #5ec27a;
+      --bad: #ff7b72;
+      --row-even: rgba(255, 255, 255, .03);
+      --row-hover: rgba(255, 255, 255, .07);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+    font-size: 15px;
+  }
+  h1 { margin: 0 0 18px; font-size: 20px; }
+  section { margin-bottom: 22px; }
+  h2 { margin: 0 0 8px; font-size: 15px; }
+  .value { font-variant-numeric: tabular-nums; }
+  .status-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    font-size: 14px;
+  }
+  .status-line strong { font-size: 15px; }
+  .connection {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--pico-muted-color);
+    font-size: 13px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 3px rgba(47, 143, 78, .18);
+  }
+  body.offline .dot {
+    background: var(--bad);
+    box-shadow: 0 0 0 3px rgba(192, 57, 43, .18);
+  }
+  .fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    margin: 0;
+  }
+  .field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .field input {
+    width: 64px;
+    height: auto;
+    margin: 0;
+    padding: 4px 6px;
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  #config-msg { font-size: 12px; color: var(--pico-muted-color); }
+  #config-msg.saved { color: var(--ok); }
+  #config-msg.error { color: var(--bad); }
+  .preview-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .preview-head h2 { margin: 0; }
+  .badge { font-size: 12px; color: var(--pico-muted-color); }
+  .table-wrap {
+    max-height: 300px;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    border: 1px solid var(--pico-muted-border-color);
+    border-radius: 8px;
+  }
+  table { margin: 0; font-size: 13px; }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 6px 10px;
+    background: var(--pico-card-background-color);
+    color: var(--pico-muted-color);
+    border-bottom: 1px solid var(--pico-muted-border-color);
+  }
+  th, td { padding: 5px 10px; white-space: nowrap; }
+  th:not(:first-child), td:not(:first-child) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  tbody td:first-child { font-weight: 500; }
+  tbody td:nth-child(4) { color: var(--ok); font-weight: 650; }
+  tbody tr:nth-child(even) td { background: var(--row-even); }
+  tbody tr:hover td { background: var(--row-hover); }
+  td.empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--pico-muted-color);
+    font-weight: 400;
+  }
+  #log {
+    max-height: 160px;
+    margin: 0;
+    overflow: auto;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--pico-code-background-color);
+    color: var(--pico-code-color);
+    border-radius: 8px;
+  }
+</style>
+</head>
+<body>
 <h1>FM27</h1>
 <section>
   <h2>Status</h2>
-  <div>Game date <strong id="date" class="value">$date</strong></div>
-  <div>Loads <strong id="loads" class="value">$loads</strong></div>
+  <div class="status-line">
+    <span>Game date <strong id="date" class="value">$date</strong></span>
+    <span>Loads <strong id="loads" class="value">$loads</strong></span>
+    <span class="connection"><span class="dot" aria-hidden="true"></span><span id="connection">connecting</span></span>
+  </div>
 </section>
 <section>
   <h2>Growth</h2>
-  <form id="config">
-    <label>Delta <input type="number" name="delta" min="1" max="200" value="$delta"></label>
-    <label>70% age <input type="number" name="seventy_age" min="1" max="100" value="$seventy_age"></label>
-    <label>80% age <input type="number" name="eighty_age" min="1" max="100" value="$eighty_age"></label>
-    <label>90% age <input type="number" name="ninety_age" min="1" max="100" value="$ninety_age"></label>
-    <label>Growth age <input type="number" name="growth_age" min="1" max="100" value="$growth_age"></label>
-    <span id="config-msg"></span>
+  <form id="config" class="fields">
+    <label class="field">Delta <input type="number" name="delta" min="1" max="200" value="$delta"></label>
+    <label class="field">70% age <input type="number" name="seventy_age" min="1" max="100" value="$seventy_age"></label>
+    <label class="field">80% age <input type="number" name="eighty_age" min="1" max="100" value="$eighty_age"></label>
+    <label class="field">90% age <input type="number" name="ninety_age" min="1" max="100" value="$ninety_age"></label>
+    <label class="field">Growth age <input type="number" name="growth_age" min="1" max="100" value="$growth_age"></label>
+    <span id="config-msg" aria-live="polite"></span>
   </form>
 </section>
 <section>
-  <h2>Preview <span id="preview-msg" class="value"></span></h2>
-  <table id="preview-table">
-    <thead>
-      <tr><th>Name</th><th>Age</th><th>CA</th><th>New CA</th><th>PA</th></tr>
-    </thead>
-    <tbody></tbody>
-  </table>
+  <div class="preview-head">
+    <h2>Preview</h2>
+    <span id="preview-msg" class="badge value" aria-live="polite"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="preview-table">
+      <thead>
+        <tr><th>Name</th><th>Age</th><th title="Current ability">CA</th><th title="Ability after this month">New CA</th><th title="Potential ability">PA</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
 </section>
 <section>
   <h2>Log</h2>
   <pre id="log">$logs</pre>
 </section>
 <script>
+const date = document.querySelector("#date");
+const loads = document.querySelector("#loads");
+const connection = document.querySelector("#connection");
+const log = document.querySelector("#log");
+const count = document.querySelector("#preview-msg");
+const tbody = document.querySelector("#preview-table tbody");
+
+function setConnected(ok) {
+  document.body.classList.toggle("offline", !ok);
+  connection.textContent = ok ? "connected" : "disconnected";
+}
+
 async function poll() {
   try {
     const response = await fetch("/api/state");
     const state = await response.json();
     const status = state.status || {};
-    document.querySelector("#date").textContent = status.game_date || "unknown";
-    document.querySelector("#loads").textContent =
+    date.textContent = status.game_date || "unknown";
+    loads.textContent =
       status.loads === null || status.loads === undefined ? "unknown" : status.loads;
-    const log = document.querySelector("#log");
+    setConnected(true);
+
+    const pinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
     log.textContent = state.logs.join("\n");
-    log.scrollTop = log.scrollHeight;
+    if (pinned) log.scrollTop = log.scrollHeight;
+
     const preview = state.preview || [];
-    document.querySelector("#preview-table tbody").replaceChildren(...preview.map((change) => {
+    const rows = preview.map((change) => {
       const row = document.createElement("tr");
       for (const value of [
         change.name,
@@ -74,16 +218,41 @@ async function poll() {
         row.append(cell);
       }
       return row;
-    }));
-    document.querySelector("#preview-msg").textContent = preview.length + " players";
+    });
+    if (!rows.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.className = "empty";
+      cell.textContent = "No CA changes this month";
+      row.append(cell);
+      rows.push(row);
+    }
+    tbody.replaceChildren(...rows);
+    count.textContent =
+      preview.length + (preview.length === 1 ? " player" : " players");
   } catch (error) {
-    document.querySelector("#date").textContent = "disconnected";
+    date.textContent = "disconnected";
+    setConnected(false);
   }
   setTimeout(poll, 2000);
 }
 
 const config = document.querySelector("#config");
 const configMessage = document.querySelector("#config-msg");
+let messageTimer;
+
+function setMessage(text, ok) {
+  configMessage.textContent = text;
+  configMessage.className = ok ? "saved" : "error";
+  clearTimeout(messageTimer);
+  if (ok) {
+    messageTimer = setTimeout(() => {
+      configMessage.textContent = "";
+      configMessage.className = "";
+    }, 1500);
+  }
+}
 
 async function saveConfig() {
   const data = {};
@@ -97,9 +266,13 @@ async function saveConfig() {
       body: JSON.stringify(data),
     });
     const result = await response.json();
-    configMessage.textContent = response.ok ? "Saved" : result.error;
+    if (response.ok) {
+      setMessage("Saved", true);
+    } else {
+      setMessage(result.error || "Save failed", false);
+    }
   } catch (error) {
-    configMessage.textContent = "Save failed";
+    setMessage("Save failed", false);
   }
 }
 
@@ -116,4 +289,5 @@ config.addEventListener("submit", (event) => event.preventDefault());
 
 poll();
 </script>
+</body>
 </html>

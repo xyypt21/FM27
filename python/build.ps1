@@ -19,6 +19,7 @@ python -m PyInstaller `
     --paths "$here" `
     --add-binary "$root\rust\target\release\fm27-bridge.exe;." `
     --add-data "$here\fm27\page.html;fm27" `
+    --add-data "$here\fm27\pico.css;fm27" `
     "$here\fm27\main.py"
 
 python -m pdoc `

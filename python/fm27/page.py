@@ -2,6 +2,7 @@
 
 这里只负责浏览器看到的内容，不涉及 HTTP、线程或控制器。`web.py` 在每轮监视后
 调用 `State.publish()` 更新快照，HTTP 线程再用 `State.render()` 生成页面。
+基础样式来自同目录的 `pico.css`，页面布局在 `page.html` 里补齐。
 """
 
 from __future__ import annotations
@@ -17,7 +18,13 @@ from .records import CaChange, Status
 # 页面只展示最近这些行日志。
 LOG_LIMIT = 200
 
-_PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8"))
+_HERE = Path(__file__).parent
+_PAGE = Template((_HERE / "page.html").read_text(encoding="utf-8"))
+_STYLE = (
+    (_HERE / "pico.css")
+    .read_text(encoding="utf-8")
+    .removeprefix('@charset "UTF-8";')
+)
 
 
 class State:
@@ -72,6 +79,7 @@ class State:
         config = self.config
         ages = config.ages
         return _PAGE.substitute(
+            style=_STYLE,
             date=escape(str(date)),
             loads=escape("unknown" if loads is None else str(loads)),
             logs=escape("\n".join(snapshot["logs"])),

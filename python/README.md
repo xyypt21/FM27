@@ -129,7 +129,8 @@ python/
     controller.py  月份状态机：等待、重读和写入时机
     config.py      增长参数的读取、校验和保存
     page.py        页面快照、日志和渲染
-    page.html      页面模板：把快照渲染成 HTML
+    page.html      页面布局：把快照渲染成 HTML
+    pico.css       基础样式：Pico CSS，自动浅色/深色
     web.py         本地网页端：HTTP、后台监视和组装
     main.py        启动网页端并打开浏览器
     __main__.py    python -m fm27 入口
@@ -157,7 +158,7 @@ __main__.py
   └─ web.py
 ```
 
-`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py` 和 `growth.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `growth.py` 的校验。`page.py` 读取 `page.html`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py` 和 `growth.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `growth.py` 的校验。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
 
 ## 推荐阅读顺序
 
@@ -171,7 +172,7 @@ __main__.py
 8. `controller.py`：月份状态机：等待、重读和写入时机；
 9. `config.py`：增长参数的读取、校验和保存；
 10. `page.py`：页面快照、日志和渲染；
-11. `page.html`：页面模板：把快照渲染成 HTML；
+11. `page.html`：页面布局：把快照渲染成 HTML；
 12. `web.py`：HTTP 路由、后台监视和组装；
 13. `__main__.py`：`python -m fm27` 的入口；
 14. `main.py`：启动网页端并打开浏览器。
