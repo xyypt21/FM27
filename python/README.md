@@ -1,9 +1,9 @@
-# FM27 Python 命令行
+# FM27 Python 网页端
 
 Python 端负责增长规则、月份监视和写入调度。Rust 只负责读取名单和写回 CA。
 
 ```text
-Python CLI
+Python 网页端
   ├─ boost.py        年龄档、PA 比例、计划
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
@@ -24,30 +24,24 @@ cargo build
 
 打包后的 exe 只用内嵌的 `fm27-bridge.exe`，不查找程序同目录；从源码运行时使用仓库的 `rust/target/debug/fm27-bridge.exe`。
 
-## 命令
+## 启动
 
 在 `python/` 目录下运行：
 
 ```text
 python main.py
-python -m fm27 status
-python -m fm27 watch
+```
+
+`python/main.py` 是网页端的启动文件，Windows 上可以直接双击；它会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`。也可以直接启动服务：
+
+```text
+python -m fm27
 python -m fm27.web
 ```
 
-`python/main.py` 是网页端的启动文件，Windows 上可以直接双击；它会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`。
+网页端是唯一的入口：后台每 10 秒检查一次月份，月份前进时自动写入；页面显示当前日期、存档计数和日志。按 `Ctrl+C` 停止。
 
-同一时间只能有一个桥进程，限制在 Rust 端：`watch`、网页端和一次性命令会互相排斥。第二个实例的第一条命令会收到 `another fm27 process is already using the bridge`，先停掉前一个即可。
-
-网页端的端口也不允许复用。重复双击 exe 时，第二个窗口会因端口被占用启动失败并停在控制台，浏览器仍打开第一个实例的页面。
-
-各命令的作用：
-
-- `status`：只读一次游戏日期和存档计数，打印后退出；
-- `watch`：每 10 秒检查一次日期，月份前进时自动写入，按 `Ctrl+C` 停止；
-- `web`：常驻网页端，后台自动监视月份，浏览器打开 `http://127.0.0.1:8765`，按 `Ctrl+C` 停止。
-
-不带子命令或使用 `--help` 时打印帮助。
+同一时间只能有一个桥进程，限制在 Rust 端。第二个实例的第一条命令会收到 `another fm27 process is already using the bridge`，先停掉前一个即可。网页端的端口也不允许复用；重复双击 exe 时，第二个窗口会因端口被占用启动失败并停在控制台，浏览器仍打开第一个实例的页面。
 
 需要 Python 3.10 以上；只使用标准库，不需要安装第三方包。
 
@@ -67,32 +61,9 @@ exe 保留控制台窗口：日志同时显示在终端和网页里，关闭窗�
 pip install pyinstaller pdoc
 ```
 
-## 增长参数
-
-`watch` 接受以下参数：
-
-```text
---delta N
---growth-age N
---ninety-age N
---eighty-age N
---seventy-age N
-```
-
-例如：
-
-```text
-python -m fm27 watch --delta 2
-python -m fm27 watch --growth-age 23 --ninety-age 21
-```
-
-参数校验和增长规则完全一致，规则和边界见 `boost.py` 的模块 docstring。
-
 ## 增长规则
 
-规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。
-
-默认参数：
+规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。网页端使用固定默认参数，暂不提供修改入口：
 
 ```text
 Delta       1
@@ -137,37 +108,32 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
-    watch.py       watch 的定时循环
     web.py         本地网页端：页面、快照和后台监视
-    cli.py         参数解析、命令分发和一次性命令
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`watch.py` 和 `web.py` 都使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`；不要和 `watch` 同时运行，第二个实例会被 Rust 的单实例锁拒绝。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`web.py` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`。
 
 ## 依赖顺序
 
 模块之间的 `import` 关系是单向的：
 
 ```text
-__main__.py
-  └─ cli.py
-       ├─ watch.py
-       │    └─ controller.py
-       │         ├─ bridge.py ──► model.py
-       │         ├─ boost.py ───► model.py
-       │         └─ monitor.py ─► model.py
-       ├─ bridge.py ──► model.py
-       └─ boost.py ───► model.py
-
 main.py
   └─ web.py
        ├─ controller.py
+       │    ├─ bridge.py ──► model.py
+       │    ├─ boost.py ───► model.py
+       │    └─ monitor.py ─► model.py
+       ├─ bridge.py ──► model.py
        └─ model.py
+
+__main__.py
+  └─ web.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`watch.py` 只做定时循环，`cli.py` 只做参数解析和命令分发。`web.py` 复用同一个控制器，只再加 HTTP 和快照。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`web.py` 在控制器外面加 HTTP 和快照。
 
 ## 推荐阅读顺序
 
@@ -177,11 +143,9 @@ main.py
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次状态，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `watch.py`：`watch` 的定时循环；
-8. `web.py`：本地页面、快照和后台监视；
-9. `cli.py`：参数解析、命令分发和一次性命令；
-10. `__main__.py`：`python -m fm27` 的入口；
-11. `main.py`：双击启动网页端的入口。
+7. `web.py`：本地页面、快照和后台监视；
+8. `__main__.py`：`python -m fm27` 的入口；
+9. `main.py`：双击启动网页端的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 
@@ -205,7 +169,7 @@ python -m pdoc --docformat google fm27
 python -m unittest discover -s python/tests -t python
 ```
 
-这些测试只验证增长规则、月份比较、协议封装、字段转换、命令行输出和控制器状态机，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
+这些测试只验证增长规则、月份比较、协议封装、字段转换、网页快照和控制器状态机，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
 
 ## 常见错误
 

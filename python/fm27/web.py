@@ -38,7 +38,7 @@ _snapshot: dict[str, object] = {"status": None, "logs": ()}
 
 
 def _log(message: str) -> None:
-    """用和 `watch` 相同的日志函数打印，并把这一行放进快照。"""
+    """用 `controller.log` 打印，并把这一行放进快照。"""
     global _snapshot
     _logs.append(log(message))
     _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}

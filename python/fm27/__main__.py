@@ -1,10 +1,9 @@
-"""`python -m fm27` 的入口。
+"""`python -m fm27` 的入口：启动网页端。
 
-把参数原样交给 `cli.main`，返回值作为进程退出码。不带子命令时由 `cli` 打印
-帮助并返回 `0`。
+和 `python -m fm27.web` 相同，返回值作为进程退出码。
 """
 
-from .cli import main
+from .web import main
 
 if __name__ == "__main__":
     raise SystemExit(main())
