@@ -54,12 +54,13 @@ class AbilityAgesTests(unittest.TestCase):
     def test_expected_pa_never_exceeds_pa(self) -> None:
         self.assertEqual(valid_ages().expected_pa(170, 80, 90, 1), 90)
 
-    def test_expected_pa_equals_ca_past_growth_age(self) -> None:
+    def test_expected_pa_equals_ca_at_growth_age(self) -> None:
         ages = valid_ages()
 
-        self.assertEqual(ages.months_left(241), 0)
+        self.assertEqual(ages.months_left(240), 0)
+        self.assertEqual(ages.expected_pa(240, 120, 180, 1), 120)
+        self.assertEqual(ages.expected_pa(240, 150, 120, 1), 150)
         self.assertEqual(ages.expected_pa(241, 120, 180, 1), 120)
-        self.assertEqual(ages.expected_pa(241, 150, 120, 1), 150)
 
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
         validate_boost(1, valid_ages())
@@ -139,15 +140,10 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(changes[0].ceiling, 146)
         self.assertEqual(changes[0].new_ca, 141)
 
-    def test_old_players_stop_at_the_expected_pa(self) -> None:
+    def test_does_not_grow_at_growth_age(self) -> None:
         ages = valid_ages()
-        ca = 140
-        for age in range(235, 241):
-            changes = plan((player(1, age, ca, 180),), 1, ages)
-            if changes:
-                ca = changes[0].new_ca
 
-        self.assertEqual(ca, 146)
+        self.assertEqual(plan((player(1, 240, 140, 180),), 1, ages), ())
 
     def test_young_players_keep_growing_toward_epa(self) -> None:
         changes = plan((player(1, 170, 80, 180),), 1, valid_ages())
