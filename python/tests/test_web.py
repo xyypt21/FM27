@@ -1,16 +1,19 @@
-import tempfile
 import threading
 import unittest
-from pathlib import Path
-from unittest.mock import patch
 
 from fm27 import web
 from fm27.model import Status
 
 
+class FakeController:
+    def tick(self) -> Status:
+        raise RuntimeError("gone")
+
+
 class FakeServer:
     def __init__(self) -> None:
         self.shutdown_called = False
+        self.controller = FakeController()
 
     def shutdown(self) -> None:
         self.shutdown_called = True
@@ -38,16 +41,8 @@ class WebStateTests(unittest.TestCase):
     def test_watch_stops_the_server_on_error(self) -> None:
         stop = threading.Event()
         server = FakeServer()
-        with tempfile.TemporaryDirectory() as directory:
-            config_file = Path(directory) / "fm27.json"
-            with (
-                patch("fm27.web.Controller") as controller,
-                patch("fm27.web.config_path", return_value=config_file),
-            ):
-                controller.return_value.tick.side_effect = RuntimeError("gone")
-                web._Server.watch(server, stop)
 
-            self.assertTrue(config_file.exists())
+        web._Server.watch(server, stop)
 
         self.assertTrue(stop.is_set())
         self.assertTrue(server.shutdown_called)

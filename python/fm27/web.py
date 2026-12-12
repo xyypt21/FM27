@@ -93,23 +93,13 @@ class _Server(ThreadingHTTPServer):
     """禁止端口复用，第二个实例必须绑定失败，不能和第一个抢请求。"""
 
     allow_reuse_address = False
-    controller: Controller | None = None
+    controller: Controller
 
     def watch(self, stop: threading.Event) -> None:
         """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
-        config = _state.config
-        path = config_path()
-        if not path.exists():
-            try:
-                config.save(path)
-            except OSError as error:
-                _state.log(f"cannot save config: {error}")
-        _state.log(f"config: {path}")
-        controller = Controller(_state.log, config.delta, config.ages)
-        self.controller = controller
         try:
             while not stop.is_set():
-                _state.publish(controller.tick())
+                _state.publish(self.controller.tick())
                 stop.wait(POLL_INTERVAL_MS / 1000)
         except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
             _state.log(f"watch error: {error}")
@@ -162,9 +152,7 @@ class _Handler(_QuietHandler):
 
         config.save()
         _state.config = config
-        controller = getattr(self.server, "controller", None)
-        if controller is not None:
-            controller.update(config.delta, config.ages)
+        self.server.controller.update(config.delta, config.ages)
         self._send(200, "application/json; charset=utf-8", '{"ok": true}')
 
     def _send(self, code: int, content_type: str, body: str) -> None:
@@ -185,6 +173,15 @@ def main() -> int:
     """
     stop = threading.Event()
     server = _Server((HOST, PORT), _Handler)
+    config = _state.config
+    path = config_path()
+    if not path.exists():
+        try:
+            config.save(path)
+        except OSError as error:
+            _state.log(f"cannot save config: {error}")
+    _state.log(f"config: {path}")
+    server.controller = Controller(_state.log, config.delta, config.ages)
     thread = threading.Thread(target=server.watch, args=(stop,), daemon=True)
     thread.start()
 
