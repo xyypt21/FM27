@@ -10,6 +10,9 @@
   section { margin-bottom: 24px; }
   #log { background: #f6f6f6; padding: 8px; height: 180px; overflow: auto; margin: 0; }
   .value { font-variant-numeric: tabular-nums; }
+  #preview-table { border-collapse: collapse; }
+  #preview-table th, #preview-table td { text-align: left; padding: 2px 12px 2px 0; }
+  #preview-msg { color: #666; font-weight: normal; }
   label { display: inline-block; margin: 0 16px 8px 0; }
   input { width: 64px; margin-left: 4px; }
   #config-msg { color: #666; }
@@ -32,6 +35,15 @@
   </form>
 </section>
 <section>
+  <h2>Preview <span id="preview-msg" class="value"></span></h2>
+  <table id="preview-table">
+    <thead>
+      <tr><th>Name</th><th>Age</th><th>CA</th><th>New CA</th><th>PA</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</section>
+<section>
   <h2>Log</h2>
   <pre id="log">$logs</pre>
 </section>
@@ -47,6 +59,23 @@ async function poll() {
     const log = document.querySelector("#log");
     log.textContent = state.logs.join("\n");
     log.scrollTop = log.scrollHeight;
+    const preview = state.preview || [];
+    document.querySelector("#preview-table tbody").replaceChildren(...preview.map((change) => {
+      const row = document.createElement("tr");
+      for (const value of [
+        change.name,
+        change.age,
+        change.current_ability,
+        change.new_ca,
+        change.potential_ability,
+      ]) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      return row;
+    }));
+    document.querySelector("#preview-msg").textContent = preview.length + " players";
   } catch (error) {
     document.querySelector("#date").textContent = "disconnected";
   }

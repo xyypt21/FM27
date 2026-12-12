@@ -4,7 +4,7 @@ import unittest
 from fm27 import web
 from fm27.boost import DEFAULT_AGES
 from fm27.config import Config
-from fm27.model import Status
+from fm27.model import CaChange, Status
 
 
 class FakeController:
@@ -27,12 +27,40 @@ class WebStateTests(unittest.TestCase):
         self.state = web._State(Config(1, DEFAULT_AGES))
 
     def test_publish_exposes_status(self) -> None:
-        self.state.publish(Status("2026-07-13", 1))
+        self.state.publish(Status("2026-07-13", 1), ())
 
         snapshot = self.state.snapshot
 
         self.assertEqual(
             snapshot["status"], {"game_date": "2026-07-13", "loads": 1}
+        )
+
+    def test_publish_exposes_preview(self) -> None:
+        change = CaChange(
+            uid=1,
+            name="A B",
+            address=4096,
+            kind=0,
+            age=230,
+            current_ability=100,
+            potential_ability=120,
+            new_ca=101,
+            ceiling=120,
+        )
+
+        self.state.publish(Status("2026-07-13", 1), (change,))
+
+        self.assertEqual(
+            self.state.snapshot["preview"],
+            [
+                {
+                    "name": "A B",
+                    "age": "23.0",
+                    "current_ability": 100,
+                    "new_ca": 101,
+                    "potential_ability": 120,
+                }
+            ],
         )
 
     def test_logs_keep_the_most_recent_lines(self) -> None:

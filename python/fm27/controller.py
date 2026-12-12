@@ -11,7 +11,7 @@ from collections.abc import Callable
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge
-from .model import Status
+from .model import CaChange, Status
 from .monitor import MonthError, is_loaded, load_changed, month_step
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
@@ -68,6 +68,20 @@ class Controller:
             f"{ages.ninety_age}/{ages.growth_age}"
         )
 
+    def _ensure_bridge(self) -> Bridge:
+        """返回当前桥；未启动时先启动并记一行日志。
+
+        Returns:
+            已启动的桥。
+
+        Raises:
+            BridgeError: 桥可执行文件不存在。
+        """
+        if self._bridge is None:
+            self._bridge = Bridge.start()
+            self._log("started the bridge; connecting read-only")
+        return self._bridge
+
     def tick(self) -> Status:
         """执行一次月份检查；桥错误向上抛出。
 
@@ -83,10 +97,7 @@ class Controller:
             OSError: 桥进程的管道读写失败。
             RuntimeError: 有 CA 写入失败。
         """
-        if self._bridge is None:
-            self._bridge = Bridge.start()
-            self._log("started the bridge; connecting read-only")
-        bridge = self._bridge
+        bridge = self._ensure_bridge()
         status = bridge.status()
         try:
             self._check_month(bridge, status)
@@ -94,6 +105,27 @@ class Controller:
             self._baseline = None
             self._log(f"month check failed: {error}; baseline reset")
         return status
+
+    def preview(self, status: Status) -> tuple[CaChange, ...]:
+        """读取球员并按当前参数计算会增长的计划，不写入。
+
+        未读档时直接返回空计划；可以每轮 `tick` 之后调用，用于网页预览。
+
+        Args:
+            status: 本轮 `tick` 返回的状态。
+
+        Returns:
+            按当前 `delta` 和年龄档会增长的球员；已达到上限的不出现。
+
+        Raises:
+            BridgeError: 读取失败或桥不可用。
+            OSError: 桥进程的管道读写失败。
+        """
+        if not is_loaded(status):
+            return ()
+        players = self._ensure_bridge().players()
+        delta, ages = self._growth
+        return boost.plan(players, delta, ages)
 
     def _check_month(self, bridge: Bridge, status: Status) -> None:
         """根据日期和基线选择这一轮的动作。"""

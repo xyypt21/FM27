@@ -1,4 +1,4 @@
-"""本地网页端：只读状态和日志，后台自动监视月份。
+"""本地网页端：状态、增长预览和日志，后台自动监视月份。
 
 一个进程同时做两件事：后台线程按 `Controller` 的轮询间隔检查月份并写入，
 HTTP 服务把 `page.html` 和当前快照发给浏览器。页面每 2 秒轮询一次，不做
@@ -26,7 +26,7 @@ from string import Template
 
 from .config import Config, config_path
 from .controller import POLL_INTERVAL_MS, Controller
-from .model import Status
+from .model import CaChange, Status
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -40,13 +40,18 @@ _PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8
 class _State:
     """页面读到的快照和当前增长参数。
 
-    快照只有后台线程更新：每次都整块替换 `snapshot`，HTTP 线程只读引用，
-    所以不需要锁。日志也只保存在快照里，不再单独维护一份。
+    快照包含本轮状态、增长预览和最近日志。只有后台线程更新：每次都整块替换
+    `snapshot`，HTTP 线程只读引用，所以不需要锁。日志也只保存在快照里，不再
+    单独维护一份。
     """
 
     def __init__(self, config: Config) -> None:
         self.config = config
-        self.snapshot: dict[str, object] = {"status": None, "logs": ()}
+        self.snapshot: dict[str, object] = {
+            "status": None,
+            "preview": [],
+            "logs": (),
+        }
 
     def log(self, message: str) -> None:
         """打印带时间前缀的一行，并放进快照。"""
@@ -58,10 +63,20 @@ class _State:
             "logs": (*logs, line)[-LOG_LIMIT:],
         }
 
-    def publish(self, status: Status) -> None:
-        """用本轮状态替换快照。"""
+    def publish(self, status: Status, changes: tuple[CaChange, ...]) -> None:
+        """用本轮状态和增长预览替换快照。"""
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
+            "preview": [
+                {
+                    "name": change.name,
+                    "age": change.age_text,
+                    "current_ability": change.current_ability,
+                    "new_ca": change.new_ca,
+                    "potential_ability": change.potential_ability,
+                }
+                for change in changes
+            ],
             "logs": self.snapshot["logs"],
         }
 
@@ -105,7 +120,8 @@ class _Server(ThreadingHTTPServer):
         """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
         try:
             while not stop.is_set():
-                self.state.publish(self.controller.tick())
+                status = self.controller.tick()
+                self.state.publish(status, self.controller.preview(status))
                 stop.wait(POLL_INTERVAL_MS / 1000)
         except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
             self.state.log(f"watch error: {error}")
