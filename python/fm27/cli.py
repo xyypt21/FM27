@@ -1,7 +1,7 @@
 """命令行：读取状态和持续监视。
 
-`cli.py` 只负责参数解析、命令分发和一次性命令。状态文字在 `output.py`，
-月份监视循环在 `watch.py`，增长规则在 `boost.py`。
+`cli.py` 只负责参数解析、命令分发和一次性命令。月份监视循环在 `watch.py`，
+增长规则在 `boost.py`。
 
 命令：
 
@@ -22,7 +22,6 @@ from collections.abc import Sequence
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .output import status_text
 from .watch import run_watch
 
 
@@ -37,7 +36,9 @@ def run_status() -> int:
     """
     bridge = Bridge.start()
     status = bridge.status()
-    print(status_text(status))
+    date = status.game_date or "waiting for the in-game date"
+    loads = "unknown" if status.loads is None else str(status.loads)
+    print(f"Game date  {date}\nLoads      {loads}")
     return 0
 
 
