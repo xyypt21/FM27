@@ -82,7 +82,15 @@ class _Server(ThreadingHTTPServer):
     allow_reuse_address = False
 
 
-class _Handler(BaseHTTPRequestHandler):
+class _QuietHandler(BaseHTTPRequestHandler):
+    """关闭默认的每请求访问日志，避免轮询刷屏。"""
+
+    def log_message(self, format: str, *args: object) -> None:
+        """忽略请求日志。"""
+        del format, args
+
+
+class _Handler(_QuietHandler):
     """只处理页面和快照两个 GET 路径。"""
 
     def do_GET(self) -> None:
@@ -94,10 +102,6 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, "application/json; charset=utf-8", body.encode("utf-8"))
         else:
             self._send(404, "text/plain; charset=utf-8", b"not found")
-
-    def log_message(self, format: str, *args: object) -> None:
-        """不打印每个请求，避免轮询刷屏。"""
-        del format, args
 
     def _send(self, code: int, content_type: str, body: bytes) -> None:
         """发送一个带 `Content-Length` 的完整响应。"""
