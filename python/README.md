@@ -29,10 +29,10 @@ cargo build
 在 `python/` 目录下运行：
 
 ```text
-python main.py
+python -m fm27.main
 ```
 
-`python/main.py` 是网页端的启动文件，Windows 上可以直接双击；它会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`。也可以直接启动服务：
+`fm27/main.py` 会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`；打包后的 exe 双击同样走这里。只想启动服务、不打开浏览器：
 
 ```text
 python -m fm27
@@ -53,7 +53,7 @@ python -m fm27.web
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-脚本先执行 `cargo build --release`，再用 PyInstaller 把 `main.py` 和 `fm27-bridge.exe` 打成一个文件，输出 `python/dist/fm27.exe`；最后用 pdoc 把 API 文档重新生成到 `python/docs/`。双击即可运行，目标机器不需要安装 Python 或 Rust。
+脚本先执行 `cargo build --release`，再用 PyInstaller 把 `fm27/main.py` 和 `fm27-bridge.exe` 打成一个文件，输出 `python/dist/fm27.exe`；最后用 pdoc 把 API 文档重新生成到 `python/docs/`。双击即可运行，目标机器不需要安装 Python 或 Rust。
 
 exe 保留控制台窗口：日志同时显示在终端和网页里，关闭窗口或按 `Ctrl+C` 停止。构建时需要 PyInstaller 和 pdoc：
 
@@ -100,7 +100,6 @@ Growth age  24
 
 ```text
 python/
-  main.py          双击启动网页端
   build.ps1        打包单文件 exe
   fm27/
     bridge.py      启动桥、JSON 收发和解析
@@ -110,6 +109,7 @@ python/
     controller.py  桥会话、增长计划、自动写入和月份监视
     web.py         本地网页端：快照和后台监视
     page.html      页面模板：把快照渲染成 HTML
+    main.py        启动网页端并打开浏览器
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
@@ -147,7 +147,7 @@ __main__.py
 7. `web.py`：快照、后台监视和 HTTP 路由；
 8. `page.html`：页面模板：把快照渲染成 HTML；
 9. `__main__.py`：`python -m fm27` 的入口；
-10. `main.py`：双击启动网页端的入口。
+10. `main.py`：启动网页端并打开浏览器。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 

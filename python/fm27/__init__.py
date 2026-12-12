@@ -12,6 +12,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `monitor.py`：比较两次日期，判断月份前进或读档；
 - `controller.py`：桥会话、增长计划、自动写入和月份监视；
 - `web.py`：本地网页端，快照和后台监视；
+- `main.py`：启动网页端并打开浏览器；
 - `__main__.py`：`python -m fm27` 的入口。
 
 一次完整的月份增长：
@@ -30,7 +31,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 运行命令：
 
 ```text
-python main.py
+python -m fm27.main
 python -m fm27
 python -m fm27.web
 ```

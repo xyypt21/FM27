@@ -1,4 +1,4 @@
-# 构建单文件 exe：先编译 Rust 桥，再用 PyInstaller 打包 python/main.py，
+# 构建单文件 exe：先编译 Rust 桥，再用 PyInstaller 打包 fm27/main.py，
 # 最后用 pdoc 重新生成 API 文档。
 $ErrorActionPreference = "Stop"
 
@@ -16,9 +16,10 @@ python -m PyInstaller `
     --distpath "$here\dist" `
     --workpath "$here\build" `
     --specpath "$here\build" `
+    --paths "$here" `
     --add-binary "$root\rust\target\release\fm27-bridge.exe;." `
     --add-data "$here\fm27\page.html;fm27" `
-    "$here\main.py"
+    "$here\fm27\main.py"
 
 python -m pdoc `
     --docformat google `
