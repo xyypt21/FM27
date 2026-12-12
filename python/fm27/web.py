@@ -35,49 +35,56 @@ LOG_LIMIT = 200
 
 _PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8"))
 
-# 只有后台线程写日志。快照是不可变的，整块替换；HTTP 线程只读引用，
-# 所以不需要锁。
-_logs: deque[str] = deque(maxlen=LOG_LIMIT)
-_snapshot: dict[str, object] = {"status": None, "logs": ()}
+
+class _State:
+    """页面读到的快照。
+
+    只有后台线程更新：日志和状态先写进实例，再整块替换 `snapshot`。
+    HTTP 线程只读 `snapshot` 引用，所以不需要锁。
+    """
+
+    def __init__(self) -> None:
+        self._logs: deque[str] = deque(maxlen=LOG_LIMIT)
+        self.snapshot: dict[str, object] = {"status": None, "logs": ()}
+
+    def log(self, message: str) -> None:
+        """用 `controller.log` 打印，并把这一行放进快照。"""
+        self._logs.append(log(message))
+        self.snapshot = {**self.snapshot, "logs": tuple(self._logs)}
+
+    def publish(self, status: Status) -> None:
+        """用本轮状态替换快照。"""
+        self.snapshot = {
+            "status": {"game_date": status.game_date, "loads": status.loads},
+            "logs": tuple(self._logs),
+        }
+
+
+_state = _State()
 
 
 def _render() -> str:
     """把当前快照渲染成页面。"""
-    status = _snapshot["status"] or {}
+    snapshot = _state.snapshot
+    status = snapshot["status"] or {}
     date = status.get("game_date") or "unknown"
     loads = status.get("loads")
     return _PAGE.substitute(
         date=escape(str(date)),
         loads=escape("unknown" if loads is None else str(loads)),
-        logs=escape("\n".join(_snapshot["logs"])),
+        logs=escape("\n".join(snapshot["logs"])),
     )
-
-
-def _log(message: str) -> None:
-    """用 `controller.log` 打印，并把这一行放进快照。"""
-    global _snapshot
-    _logs.append(log(message))
-    _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}
-
-
-def _publish(status: Status) -> None:
-    """用本轮状态替换快照。"""
-    global _snapshot
-    _snapshot = {
-        "status": {"game_date": status.game_date, "loads": status.loads},
-        "logs": tuple(_logs),
-    }
 
 
 def _watch(stop: threading.Event, server: _Server) -> None:
     """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
-    controller = Controller(_log)
+    controller = Controller(_state.log)
     try:
         while not stop.is_set():
-            _publish(controller.tick())
+            _state.publish(controller.tick())
             stop.wait(POLL_INTERVAL_MS / 1000)
     except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
-        _log(f"watch error: {error}")
+        _state.log(f"watch error: {error}")
         stop.set()
         server.shutdown()
 
@@ -104,7 +111,7 @@ class _Handler(_QuietHandler):
         if self.path == "/":
             self._send(200, "text/html; charset=utf-8", _render())
         elif self.path == "/api/state":
-            body = json.dumps(_snapshot, ensure_ascii=False)
+            body = json.dumps(_state.snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body)
         else:
             self._send(404, "text/plain; charset=utf-8", "not found")

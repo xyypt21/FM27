@@ -16,19 +16,19 @@ class FakeServer:
 
 class WebStateTests(unittest.TestCase):
     def test_publish_exposes_status(self) -> None:
-        web._publish(Status("2026-07-13", 1))
+        web._state.publish(Status("2026-07-13", 1))
 
-        snapshot = web._snapshot
+        snapshot = web._state.snapshot
 
         self.assertEqual(
             snapshot["status"], {"game_date": "2026-07-13", "loads": 1}
         )
 
     def test_logs_keep_the_most_recent_lines(self) -> None:
-        web._log("first")
-        web._log("second")
+        web._state.log("first")
+        web._state.log("second")
 
-        logs = web._snapshot["logs"]
+        logs = web._state.snapshot["logs"]
 
         self.assertTrue(logs[-2].endswith("  first"))
         self.assertTrue(logs[-1].endswith("  second"))
@@ -42,7 +42,9 @@ class WebStateTests(unittest.TestCase):
 
         self.assertTrue(stop.is_set())
         self.assertTrue(server.shutdown_called)
-        self.assertTrue(web._snapshot["logs"][-1].endswith("  watch error: gone"))
+        self.assertTrue(
+            web._state.snapshot["logs"][-1].endswith("  watch error: gone")
+        )
 
 
 if __name__ == "__main__":
