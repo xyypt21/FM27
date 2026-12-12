@@ -16,6 +16,18 @@ class MonthError(RuntimeError):
     """
 
 
+def has_date(status: Status) -> bool:
+    """判断状态是否带有可比较的年月。
+
+    Args:
+        status: 一轮游戏状态。
+
+    Returns:
+        年、月都可用时返回 `True`。
+    """
+    return status.year is not None and status.month is not None
+
+
 def is_loaded(status: Status) -> bool:
     """判断游戏是否已经读档。
 
@@ -23,13 +35,9 @@ def is_loaded(status: Status) -> bool:
         status: 一轮游戏状态。
 
     Returns:
-        年、月、存档计数都可用时返回 `True`。
+        有可比较的年月且存档计数可用时返回 `True`。
     """
-    return (
-        status.year is not None
-        and status.month is not None
-        and status.loads is not None
-    )
+    return has_date(status) and status.loads is not None
 
 
 def month_step(previous: Status, current: Status) -> int:
@@ -46,12 +54,7 @@ def month_step(previous: Status, current: Status) -> int:
         ValueError: 任一次状态没有可用的年月。
         MonthError: 月份差大于 1（跳月）或小于 0（日期倒退）。
     """
-    if (
-        previous.year is None
-        or previous.month is None
-        or current.year is None
-        or current.month is None
-    ):
+    if not (has_date(previous) and has_date(current)):
         raise ValueError("the game date is not available")
 
     gap = (current.year - previous.year) * 12 + current.month - previous.month
