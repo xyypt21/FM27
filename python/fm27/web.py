@@ -22,6 +22,7 @@ import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from .bridge import BridgeError
 from .controller import POLL_INTERVAL_MS, Controller
 from .model import Status
 
@@ -68,8 +69,8 @@ def state() -> dict[str, object]:
         }
 
 
-def _watch(stop: threading.Event) -> None:
-    """后台监视循环；`stop` 置位后关闭桥并退出。"""
+def _watch(stop: threading.Event, server: _Server) -> None:
+    """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
     controller = Controller(_log)
     try:
         while not stop.is_set():
@@ -77,8 +78,17 @@ def _watch(stop: threading.Event) -> None:
             if status is not None:
                 _publish(status)
             stop.wait(POLL_INTERVAL_MS / 1000)
-    finally:
-        controller.close()
+    except (
+        BridgeError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        RuntimeError,
+    ) as error:
+        _log(f"watch error: {error}")
+        stop.set()
+        server.shutdown()
 
 
 class _Server(ThreadingHTTPServer):
@@ -121,7 +131,7 @@ def main() -> int:
     """
     stop = threading.Event()
     server = _Server((HOST, PORT), _Handler)
-    thread = threading.Thread(target=_watch, args=(stop,), daemon=True)
+    thread = threading.Thread(target=_watch, args=(stop, server), daemon=True)
     thread.start()
 
     print(f"fm27 web: http://{HOST}:{PORT}")

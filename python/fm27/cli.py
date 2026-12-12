@@ -28,7 +28,7 @@ from .watch import run_watch
 
 
 def run_status() -> int:
-    """启动桥、打印一次状态并关闭。
+    """启动桥、打印一次状态后退出。
 
     Returns:
         进程退出码，正常时是 `0`。
@@ -37,16 +37,13 @@ def run_status() -> int:
         BridgeError: 桥启动或读取失败。
     """
     bridge = Bridge.start()
-    try:
-        status = bridge.status()
-    finally:
-        bridge.close()
+    status = bridge.status()
     print(status_text(status))
     return 0
 
 
 def run_players() -> int:
-    """启动桥、打印一次球员名单并关闭。
+    """启动桥、打印一次球员名单后退出。
 
     Returns:
         进程退出码，正常时是 `0`。
@@ -55,10 +52,7 @@ def run_players() -> int:
         BridgeError: 桥启动或读取失败。
     """
     bridge = Bridge.start()
-    try:
-        status, players = bridge.status(), bridge.players()
-    finally:
-        bridge.close()
+    status, players = bridge.status(), bridge.players()
     print(status_text(status))
     print()
     print(players_text(players))
@@ -175,7 +169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         delta, ages = settings_from(args)
         return run_watch(delta, ages)
-    except (BridgeError, OSError, ValueError) as error:
+    except (BridgeError, OSError, ValueError, RuntimeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

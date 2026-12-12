@@ -219,4 +219,4 @@ python -m unittest discover -s python/tests -t python
 
 - `bridge not found`：先运行 `cargo build`；
 - `the club at 0x0 is not a club`：游戏通常还停在主菜单或没有继续存档，读档并继续后重新运行命令；
-- `the bridge is not running`：`watch` 会每 10 秒自动重试。
+- `the bridge is not running`：程序会输出错误并退出，重新启动即可。

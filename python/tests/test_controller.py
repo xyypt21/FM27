@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from fm27.boost import DEFAULT_AGES
+from fm27.bridge import BridgeError
 from fm27.controller import Controller
 from fm27.model import CaChange, Player, Status, WriteResult
 
@@ -21,10 +22,12 @@ def player(ca: int = 100, pa: int = 120) -> Player:
 class FakeBridge:
     def __init__(self) -> None:
         self.status_value = Status("2026-07-13", 1)
-        self.closed = False
+        self.status_error: Exception | None = None
         self.written: tuple[CaChange, ...] = ()
 
     def status(self) -> Status:
+        if self.status_error is not None:
+            raise self.status_error
         return self.status_value
 
     def players(self) -> tuple[Player, ...]:
@@ -36,9 +39,6 @@ class FakeBridge:
             written={change.uid: change.new_ca for change in changes},
             failed={},
         )
-
-    def close(self) -> None:
-        self.closed = True
 
 
 def controller_with(bridge: FakeBridge) -> tuple[Controller, list[str]]:
@@ -76,6 +76,18 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual([change.new_ca for change in bridge.written], [101])
         self.assertEqual(logs[-1], "2026-08: wrote CA for 1 players")
         self.assertFalse(any("would gain" in line for line in logs))
+
+    def test_tick_propagates_bridge_errors_without_reconnecting(self) -> None:
+        bridge = FakeBridge()
+        controller, _ = controller_with(bridge)
+        bridge.status_error = BridgeError("bridge is gone")
+        with (
+            patch("fm27.controller.Bridge.start") as start,
+            self.assertRaisesRegex(BridgeError, "gone"),
+        ):
+            controller.tick()
+
+        start.assert_not_called()
 
     def test_uses_constructor_settings(self) -> None:
         bridge = FakeBridge()

@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
-from .bridge import Bridge, BridgeError
+from .bridge import Bridge
 from .model import Observation, Status
 from .monitor import MonthAction, MonthError, compare
 
@@ -19,9 +19,10 @@ POLL_INTERVAL_MS = 10_000
 
 
 class Controller:
-    """管理桥的启动与关闭、增长计划、自动写入和每月轮询。
+    """管理桥的启动、增长计划、自动写入和每月轮询。
 
     保存当前桥、基线观察和增长参数。所有运行日志都通过构造时传入的回调发出。
+    桥出错时异常向上抛出，由调用方退出程序，不再自动重连。
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
@@ -53,40 +54,31 @@ class Controller:
             f"{ages.ninety_age}/{ages.growth_age}"
         )
 
-    def tick(self) -> Status | None:
-        """执行一次月份检查；错误写进日志，不抛给调用方。
+    def tick(self) -> Status:
+        """执行一次月份检查；桥错误向上抛出。
 
-        这里只负责连接桥和捕获异常；日期判断、基线和写入分别在
-        `_check_month()`、`_start_watching()`、`_reload()` 和 `_grow()` 里。
-        `MonthError` 会重置基线，其他异常每轮都记录，不做去重。
+        第一次调用时启动桥。日期判断、基线和写入分别在 `_check_month()`、
+        `_start_watching()`、`_reload()` 和 `_grow()` 里。`MonthError` 会重置
+        基线后继续，其他异常交给调用方退出程序。
 
         Returns:
-            本轮读到的 `Status`；桥不可用或读取失败时为 `None`。
+            本轮读到的 `Status`。
+
+        Raises:
+            BridgeError: 桥启动、读取或写入失败。
+            OSError: 桥进程的管道读写失败。
+            RuntimeError: 有 CA 写入失败。
         """
-        status: Status | None = None
+        if self._bridge is None:
+            self._bridge = Bridge.start()
+            self._log("started the bridge; connecting read-only")
+        bridge = self._bridge
+        status = bridge.status()
         try:
-            if self._bridge is None:
-                self._bridge = Bridge.start()
-                self._log("started the bridge; connecting read-only")
-            bridge = self._bridge
-            try:
-                status = bridge.status()
-            except (BridgeError, OSError):
-                self.close()
-                raise
             self._check_month(bridge, status)
         except MonthError as error:
             self._baseline = None
             self._log(f"month check failed: {error}; baseline reset")
-        except (
-            BridgeError,
-            OSError,
-            ValueError,
-            KeyError,
-            TypeError,
-            RuntimeError,
-        ) as error:
-            self._log(f"watch error: {error}")
         return status
 
     def _check_month(self, bridge: Bridge, status: Status) -> None:
@@ -142,9 +134,3 @@ class Controller:
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 
         self._log(f"{now.label()}: wrote CA for {len(result.written)} players")
-
-    def close(self) -> None:
-        """关闭桥进程并丢弃引用；可重复调用。"""
-        if self._bridge is not None:
-            self._bridge.close()
-            self._bridge = None

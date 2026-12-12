@@ -27,6 +27,9 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
 
     Returns:
         进程退出码；按 `Ctrl+C` 停止时是 `0`。
+
+    Raises:
+        BridgeError: 桥启动、读取或写入失败。
     """
     controller = Controller(_log, delta, ages)
     print(
@@ -43,5 +46,3 @@ def run_watch(delta: int, ages: AbilityAges) -> int:
         print(file=sys.stdout)
         _log("stopped")
         return 0
-    finally:
-        controller.close()

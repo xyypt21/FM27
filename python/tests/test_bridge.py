@@ -89,7 +89,6 @@ class BridgeTests(unittest.TestCase):
 
         with self.assertRaises(BridgeError):
             client.call("status")
-
     def test_parses_players(self) -> None:
         client = bridge(
             '{"ok":true,"data":{"players":[{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120}]}}'
@@ -168,17 +167,6 @@ class BridgeTests(unittest.TestCase):
                 ],
             },
         )
-
-    def test_close_is_idempotent(self) -> None:
-        fake = FakeProcess()
-        client = Bridge(fake)
-
-        client.close()
-        client.close()
-
-        self.assertTrue(fake.stdin.closed)
-        with self.assertRaisesRegex(BridgeError, "closed"):
-            client.call("status")
 
     def test_bridge_path_uses_the_pyinstaller_bundle(self) -> None:
         with (

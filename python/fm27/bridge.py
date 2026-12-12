@@ -18,7 +18,6 @@ import json
 import subprocess
 import sys
 from collections.abc import Iterable
-from contextlib import suppress
 from pathlib import Path
 
 from .model import CaChange, Player, Status, WriteResult
@@ -55,8 +54,7 @@ class Bridge:
     """一个桥进程；请求必须串行发送。
 
     构造时只接管已经启动的进程；正常使用通过 `Bridge.start()`。没有内部锁，
-    调用方必须单线程使用，不能在上一条响应返回前再发一条；已经关闭后调用
-    `call` 会报错。
+    调用方必须单线程使用，不能在上一条响应返回前再发一条。
     """
 
     def __init__(self, process: subprocess.Popen[str]) -> None:
@@ -66,7 +64,6 @@ class Bridge:
             process: 标准输入输出已经接成文本管道的桥进程。
         """
         self._process = process
-        self._closed = False
 
     @classmethod
     def start(cls) -> Bridge:
@@ -113,13 +110,10 @@ class Bridge:
             响应里的 `data` 对象。
 
         Raises:
-            BridgeError: 已经关闭、桥进程已退出、管道读写失败、读到空响应、
+            BridgeError: 桥进程已退出、管道读写失败、读到空响应、
                 响应不是合法 JSON，或 `ok`/`data` 的形状不对；桥返回
                 `ok:false` 时抛出其中的错误文本。
         """
-        if self._closed:
-            raise BridgeError("the bridge is closed")
-
         request = json.dumps({"cmd": cmd, **fields}, ensure_ascii=False)
         try:
             self._process.stdin.write(request + "\n")
@@ -223,27 +217,3 @@ class Bridge:
             written={item["uid"]: item["new_ca"] for item in raw["written"]},
             failed={item["uid"]: item["reason"] for item in raw["failed"]},
         )
-
-    def close(self) -> None:
-        """关闭标准输入并等待桥退出。
-
-        最多等 2 秒；超时就 `kill()` 再等 2 秒，最后关闭标准输入输出。可以重复
-        调用，第二次直接返回。
-        """
-        if self._closed:
-            return
-        self._closed = True
-        process = self._process
-        if process.poll() is None:
-            if process.stdin is not None:
-                with suppress(OSError):
-                    process.stdin.close()
-            try:
-                process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=2)
-        for stream in (process.stdin, process.stdout):
-            if stream is not None:
-                with suppress(OSError):
-                    stream.close()

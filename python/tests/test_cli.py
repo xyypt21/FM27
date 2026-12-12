@@ -25,16 +25,12 @@ class FakeBridge:
     def __init__(self) -> None:
         self.status_value = Status("2026-07-13", 1)
         self.player_values = (player(),)
-        self.closed = False
 
     def status(self) -> Status:
         return self.status_value
 
     def players(self) -> tuple[Player, ...]:
         return self.player_values
-
-    def close(self) -> None:
-        self.closed = True
 
 
 class SettingsTests(unittest.TestCase):
@@ -92,7 +88,7 @@ class CommandTests(unittest.TestCase):
             code = cli.main(argv)
         return code, out.getvalue(), err.getvalue()
 
-    def test_status_prints_the_date_and_closes_the_bridge(self) -> None:
+    def test_status_prints_the_date(self) -> None:
         bridge = FakeBridge()
 
         code, out, _ = self.run_main(["status"], bridge)
@@ -100,7 +96,6 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("2026-07-13", out)
         self.assertIn("Loads      1", out)
-        self.assertTrue(bridge.closed)
 
     def test_players_prints_the_table(self) -> None:
         bridge = FakeBridge()
@@ -111,7 +106,6 @@ class CommandTests(unittest.TestCase):
         self.assertIn("UID", out)
         self.assertIn("A B", out)
         self.assertIn("23.0", out)
-        self.assertTrue(bridge.closed)
 
     def test_reports_a_bridge_error(self) -> None:
         out = io.StringIO()
@@ -126,7 +120,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("not running", err.getvalue())
 
-    def test_watch_closes_the_bridge_on_interrupt(self) -> None:
+    def test_watch_stops_on_interrupt(self) -> None:
         bridge = FakeBridge()
         out = io.StringIO()
         with (
@@ -137,7 +131,6 @@ class CommandTests(unittest.TestCase):
             code = cli.main(["watch"])
 
         self.assertEqual(code, 0)
-        self.assertTrue(bridge.closed)
         self.assertIn("watching every 10 seconds", out.getvalue())
         self.assertIn("stopped", out.getvalue())
 
