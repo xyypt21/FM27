@@ -24,7 +24,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 
-from .boost import AbilityAges
 from .config import Config, config_path
 from .controller import POLL_INTERVAL_MS, Controller
 from .model import Status
@@ -86,44 +85,48 @@ class _State:
         )
 
 
-_state = _State(Config.load())
-
-
 class _Server(ThreadingHTTPServer):
     """禁止端口复用，第二个实例必须绑定失败，不能和第一个抢请求。"""
 
     allow_reuse_address = False
-    controller: Controller
+
+    def __init__(self, state: _State, controller: Controller) -> None:
+        """绑定端口并保存页面快照和控制器。
+
+        Args:
+            state: 页面快照和当前增长参数。
+            controller: 后台监视使用的控制器。
+        """
+        super().__init__((HOST, PORT), _Handler)
+        self.state = state
+        self.controller = controller
 
     def watch(self, stop: threading.Event) -> None:
         """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
         try:
             while not stop.is_set():
-                _state.publish(self.controller.tick())
+                self.state.publish(self.controller.tick())
                 stop.wait(POLL_INTERVAL_MS / 1000)
         except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
-            _state.log(f"watch error: {error}")
+            self.state.log(f"watch error: {error}")
             stop.set()
             self.shutdown()
 
 
-class _QuietHandler(BaseHTTPRequestHandler):
-    """关闭默认的每请求访问日志，避免轮询刷屏。"""
+class _Handler(BaseHTTPRequestHandler):
+    """处理页面、快照和配置更新，并关闭默认的每请求访问日志。"""
 
     def log_message(self, format: str, *args: object) -> None:
         """忽略请求日志。"""
         del format, args
 
-
-class _Handler(_QuietHandler):
-    """处理页面、快照和配置更新。"""
-
     def do_GET(self) -> None:
         """返回页面或当前快照。"""
+        state = self.server.state
         if self.path == "/":
-            self._send(200, "text/html; charset=utf-8", _state.render())
+            self._send(200, "text/html; charset=utf-8", state.render())
         elif self.path == "/api/state":
-            body = json.dumps(_state.snapshot, ensure_ascii=False)
+            body = json.dumps(state.snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body)
         else:
             self._send(404, "text/plain; charset=utf-8", "not found")
@@ -135,23 +138,14 @@ class _Handler(_QuietHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            data = json.loads(self.rfile.read(length))
-            config = Config(
-                delta=int(data["delta"]),
-                ages=AbilityAges(
-                    growth_age=int(data["growth_age"]),
-                    ninety_age=int(data["ninety_age"]),
-                    eighty_age=int(data["eighty_age"]),
-                    seventy_age=int(data["seventy_age"]),
-                ),
-            )
+            config = Config.from_dict(json.loads(self.rfile.read(length)))
         except (KeyError, TypeError, ValueError) as error:
             body = json.dumps({"error": str(error)}, ensure_ascii=False)
             self._send(400, "application/json; charset=utf-8", body)
             return
 
         config.save()
-        _state.config = config
+        self.server.state.config = config
         self.server.controller.update(config.delta, config.ages)
         self._send(200, "application/json; charset=utf-8", '{"ok": true}')
 
@@ -172,16 +166,17 @@ def main() -> int:
         进程退出码；正常停止时是 `0`。
     """
     stop = threading.Event()
-    server = _Server((HOST, PORT), _Handler)
-    config = _state.config
+    state = _State(Config.load())
+    config = state.config
     path = config_path()
     if not path.exists():
         try:
             config.save(path)
         except OSError as error:
-            _state.log(f"cannot save config: {error}")
-    _state.log(f"config: {path}")
-    server.controller = Controller(_state.log, config.delta, config.ages)
+            state.log(f"cannot save config: {error}")
+    state.log(f"config: {path}")
+    controller = Controller(state.log, config.delta, config.ages)
+    server = _Server(state, controller)
     thread = threading.Thread(target=server.watch, args=(stop,), daemon=True)
     thread.start()
 

@@ -2,6 +2,8 @@ import threading
 import unittest
 
 from fm27 import web
+from fm27.boost import DEFAULT_AGES
+from fm27.config import Config
 from fm27.model import Status
 
 
@@ -11,43 +13,47 @@ class FakeController:
 
 
 class FakeServer:
-    def __init__(self) -> None:
-        self.shutdown_called = False
+    def __init__(self, state: web._State) -> None:
+        self.state = state
         self.controller = FakeController()
+        self.shutdown_called = False
 
     def shutdown(self) -> None:
         self.shutdown_called = True
 
 
 class WebStateTests(unittest.TestCase):
-    def test_publish_exposes_status(self) -> None:
-        web._state.publish(Status("2026-07-13", 1))
+    def setUp(self) -> None:
+        self.state = web._State(Config(1, DEFAULT_AGES))
 
-        snapshot = web._state.snapshot
+    def test_publish_exposes_status(self) -> None:
+        self.state.publish(Status("2026-07-13", 1))
+
+        snapshot = self.state.snapshot
 
         self.assertEqual(
             snapshot["status"], {"game_date": "2026-07-13", "loads": 1}
         )
 
     def test_logs_keep_the_most_recent_lines(self) -> None:
-        web._state.log("first")
-        web._state.log("second")
+        self.state.log("first")
+        self.state.log("second")
 
-        logs = web._state.snapshot["logs"]
+        logs = self.state.snapshot["logs"]
 
         self.assertTrue(logs[-2].endswith("  first"))
         self.assertTrue(logs[-1].endswith("  second"))
 
     def test_watch_stops_the_server_on_error(self) -> None:
         stop = threading.Event()
-        server = FakeServer()
+        server = FakeServer(self.state)
 
         web._Server.watch(server, stop)
 
         self.assertTrue(stop.is_set())
         self.assertTrue(server.shutdown_called)
         self.assertTrue(
-            web._state.snapshot["logs"][-1].endswith("  watch error: gone")
+            self.state.snapshot["logs"][-1].endswith("  watch error: gone")
         )
 
 
