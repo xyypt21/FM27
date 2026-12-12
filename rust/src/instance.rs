@@ -28,12 +28,11 @@ pub(crate) fn acquire() -> Result<File, String> {
         .map_err(|error| format!("could not open {}: {error}", path.display()))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err(
-            "another fm27 process is already using the bridge; stop it first".to_owned(),
-        ),
-        Err(TryLockError::Error(error)) => Err(format!(
-            "could not lock {}: {error}",
-            path.display()
-        )),
+        Err(TryLockError::WouldBlock) => {
+            Err("another fm27 process is already using the bridge; stop it first".to_owned())
+        }
+        Err(TryLockError::Error(error)) => {
+            Err(format!("could not lock {}: {error}", path.display()))
+        }
     }
 }
