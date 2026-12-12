@@ -163,9 +163,7 @@ class Controller:
 
     def _grow(self, bridge: Bridge, now: Status) -> None:
         """月份前进：生成计划并写入。"""
-        players = bridge.players()
-        delta, ages = self._growth
-        changes = boost.plan(players, delta, ages)
+        changes = self.preview(now)
         if not changes:
             self._log(f"{now.game_date}: no CA changes")
             return
