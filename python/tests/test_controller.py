@@ -66,7 +66,7 @@ class ControllerTests(unittest.TestCase):
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
-        controller, _ = controller_with(bridge)
+        controller, logs = controller_with(bridge)
         with patch("fm27.controller.Bridge.start", return_value=bridge):
             controller.tick()
         bridge.status_value = Status("2026-08-13", 1)
@@ -74,6 +74,8 @@ class ControllerTests(unittest.TestCase):
             controller.tick()
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
+        self.assertEqual(logs[-1], "2026-08: wrote CA for 1 players")
+        self.assertFalse(any("would gain" in line for line in logs))
 
     def test_uses_constructor_settings(self) -> None:
         bridge = FakeBridge()

@@ -114,10 +114,10 @@ def main() -> int:
         进程退出码；正常停止时是 `0`。
     """
     stop = threading.Event()
+    server = ThreadingHTTPServer((HOST, PORT), _Handler)
     thread = threading.Thread(target=_watch, args=(stop,), daemon=True)
     thread.start()
 
-    server = ThreadingHTTPServer((HOST, PORT), _Handler)
     print(f"fm27 web: http://{HOST}:{PORT}")
     try:
         server.serve_forever()

@@ -38,6 +38,8 @@ python -m fm27.web
 
 `python/main.py` 是网页端的启动文件，Windows 上可以直接双击；它会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`。
 
+同一时间只能有一个 fm27 进程使用桥，`watch`、网页端和一次性命令会互相排斥。第二个进程会提示 `another fm27 process is already using the bridge`，先停掉前一个即可。
+
 各命令的作用：
 
 - `status`：只读一次游戏日期和存档计数，打印后退出；
@@ -113,7 +115,7 @@ Growth age  24
 python/
   main.py          双击启动网页端
   fm27/
-    bridge.py      启动桥、发送 JSON、解析响应
+    bridge.py      启动桥、单实例锁、JSON 收发和解析
     model.py       Status、Player、CaChange、Observation、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较

@@ -129,10 +129,6 @@ class Controller:
         """月份前进：生成计划并写入。"""
         players = bridge.players()
         changes = boost.plan(players, self._delta, self._ages)
-        self._log(
-            f"{now.label()}: month advanced; "
-            f"{len(changes)} players would gain CA"
-        )
         if not changes:
             self._log(f"{now.label()}: no CA changes")
             return
@@ -145,8 +141,7 @@ class Controller:
             )
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 
-        self._log(f"wrote CA for {len(result.written)} players")
-        self._log(f"{now.label()}: wrote CA automatically")
+        self._log(f"{now.label()}: wrote CA for {len(result.written)} players")
 
     def close(self) -> None:
         """关闭桥进程并丢弃引用；可重复调用。"""
