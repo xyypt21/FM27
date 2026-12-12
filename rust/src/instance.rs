@@ -7,7 +7,6 @@
 //! 锁的范围是当前用户的临时目录，所以同一台机器上的不同用户各自可以运行一个桥。
 
 use std::fs::{File, TryLockError};
-use std::path::PathBuf;
 
 /// 锁文件名；实际路径由系统临时目录决定。
 const LOCK_FILE: &str = "fm27-bridge.lock";
@@ -20,7 +19,7 @@ const LOCK_FILE: &str = "fm27-bridge.lock";
 ///
 /// 锁文件打不开、文件锁不可用，或已经有桥持有锁时返回错误。
 pub(crate) fn acquire() -> Result<File, String> {
-    let path = lock_path();
+    let path = std::env::temp_dir().join(LOCK_FILE);
     let file = File::options()
         .read(true)
         .write(true)
@@ -37,9 +36,4 @@ pub(crate) fn acquire() -> Result<File, String> {
             path.display()
         )),
     }
-}
-
-/// 返回锁文件在系统临时目录里的完整路径。
-fn lock_path() -> PathBuf {
-    std::env::temp_dir().join(LOCK_FILE)
 }

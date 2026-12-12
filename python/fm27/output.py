@@ -11,11 +11,6 @@ from .model import Player, Status
 from .table import format_table
 
 
-def _player_order(player: Player) -> tuple[int, str, int]:
-    """按年龄、姓名和 UID 排序。"""
-    return player.age, player.name.casefold(), player.uid
-
-
 def status_text(status: Status) -> str:
     """把游戏日期和存档计数拼成两行。"""
     date = status.game_date or "waiting for the in-game date"
@@ -25,7 +20,10 @@ def status_text(status: Status) -> str:
 
 def players_text(players: Sequence[Player]) -> str:
     """把球员排成 UID、姓名、年龄、CA、PA 表格。"""
-    ordered = sorted(players, key=_player_order)
+    ordered = sorted(
+        players,
+        key=lambda player: (player.age, player.name.casefold(), player.uid),
+    )
     return format_table(
         ("UID", "Name", "Age", "CA", "PA"),
         (
