@@ -41,7 +41,7 @@ _logs: deque[str] = deque(maxlen=LOG_LIMIT)
 _snapshot: dict[str, object] = {"status": None, "logs": ()}
 
 
-def _read() -> str:
+def _render() -> str:
     """把当前快照渲染成页面。"""
     status = _snapshot["status"] or {}
     date = status.get("game_date") or "unknown"
@@ -60,7 +60,7 @@ def _log(message: str) -> None:
     _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}
 
 
-def _write(status: Status) -> None:
+def _publish(status: Status) -> None:
     """用本轮状态替换快照。"""
     global _snapshot
     _snapshot = {
@@ -74,7 +74,7 @@ def _watch(stop: threading.Event, server: _Server) -> None:
     controller = Controller(_log)
     try:
         while not stop.is_set():
-            _write(controller.tick())
+            _publish(controller.tick())
             stop.wait(POLL_INTERVAL_MS / 1000)
     except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
         _log(f"watch error: {error}")
@@ -102,7 +102,7 @@ class _Handler(_QuietHandler):
     def do_GET(self) -> None:
         """返回页面或当前快照。"""
         if self.path == "/":
-            self._send(200, "text/html; charset=utf-8", _read())
+            self._send(200, "text/html; charset=utf-8", _render())
         elif self.path == "/api/state":
             body = json.dumps(_snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body)

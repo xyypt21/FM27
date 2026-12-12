@@ -15,8 +15,8 @@ class FakeServer:
 
 
 class WebStateTests(unittest.TestCase):
-    def test_write_exposes_status(self) -> None:
-        web._write(Status("2026-07-13", 1))
+    def test_publish_exposes_status(self) -> None:
+        web._publish(Status("2026-07-13", 1))
 
         snapshot = web._snapshot
 
