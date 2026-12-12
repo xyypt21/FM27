@@ -31,7 +31,7 @@ async function poll() {
     document.querySelector("#loads").textContent =
       status.loads === null || status.loads === undefined ? "unknown" : status.loads;
     const log = document.querySelector("#log");
-    log.textContent = state.logs.join("\\n");
+    log.textContent = state.logs.join("\n");
     log.scrollTop = log.scrollHeight;
   } catch (error) {
     document.querySelector("#date").textContent = "disconnected";
