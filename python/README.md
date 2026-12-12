@@ -59,12 +59,12 @@ python -m fm27.web
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-脚本先执行 `cargo build --release`，再用 PyInstaller 把 `main.py` 和 `fm27-bridge.exe` 打成一个文件，输出 `python/dist/fm27.exe`。双击即可运行，目标机器不需要安装 Python 或 Rust。
+脚本先执行 `cargo build --release`，再用 PyInstaller 把 `main.py` 和 `fm27-bridge.exe` 打成一个文件，输出 `python/dist/fm27.exe`；最后用 pdoc 把 API 文档重新生成到 `python/docs/`。双击即可运行，目标机器不需要安装 Python 或 Rust。
 
-exe 保留控制台窗口：日志同时显示在终端和网页里，关闭窗口或按 `Ctrl+C` 停止。构建时需要 PyInstaller：
+exe 保留控制台窗口：日志同时显示在终端和网页里，关闭窗口或按 `Ctrl+C` 停止。构建时需要 PyInstaller 和 pdoc：
 
 ```text
-pip install pyinstaller
+pip install pyinstaller pdoc
 ```
 
 ## 增长参数
@@ -187,11 +187,12 @@ main.py
 
 ## 查看 API 文档
 
-文档直接写在源码里：模块顶部说明职责、流程和边界；类和函数用 Google 风格列出参数、返回值和异常。生成并在浏览器里打开：
+文档直接写在源码里：模块顶部说明职责、流程和边界；类和函数用 Google 风格列出参数、返回值和异常。`build.ps1` 会把静态文档生成到 `python/docs/`，打开 `python/docs/index.html` 即可阅读。也可以手动生成或启动本地预览：
 
 ```text
 pip install pdoc
-pdoc --docformat google fm27
+python -m pdoc --docformat google --output-directory docs fm27
+python -m pdoc --docformat google fm27
 ```
 
 也可以用标准库的 `python -m pydoc fm27` 快速查看纯文本版本。`pdoc` 只是开发时的文档工具，运行时仍然只使用标准库。
