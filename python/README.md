@@ -29,11 +29,14 @@ cargo build
 在 `python/` 目录下运行：
 
 ```text
+python main.py
 python -m fm27 status
 python -m fm27 players
 python -m fm27 watch
 python -m fm27.web
 ```
+
+`python/main.py` 是网页端的启动文件，Windows 上可以直接双击；它会先启动服务，再用默认浏览器打开 `http://127.0.0.1:8765`。
 
 各命令的作用：
 
@@ -108,6 +111,7 @@ Growth age  24
 
 ```text
 python/
+  main.py          双击启动网页端
   fm27/
     bridge.py      启动桥、发送 JSON、解析响应
     model.py       Status、Player、CaChange、Observation、WriteResult
@@ -143,7 +147,7 @@ __main__.py
        ├─ bridge.py ──► model.py
        └─ boost.py ───► model.py
 
-python -m fm27.web
+main.py
   └─ web.py
        ├─ controller.py
        └─ model.py
@@ -164,7 +168,8 @@ python -m fm27.web
 9. `watch.py`：`watch` 的定时循环和日志格式；
 10. `web.py`：本地页面、快照和后台监视；
 11. `cli.py`：参数解析、命令分发和一次性命令；
-12. `__main__.py`：`python -m fm27` 的入口。
+12. `__main__.py`：`python -m fm27` 的入口；
+13. `main.py`：双击启动网页端的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 
