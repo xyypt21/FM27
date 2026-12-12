@@ -89,13 +89,19 @@ def _unlock_bridge() -> None:
 def default_bridge_path() -> Path:
     """返回桥可执行文件的默认路径。
 
-    优先使用启动脚本同目录的 `fm27-bridge.exe`，没有时回退到仓库的
+    优先使用启动程序同目录的 `fm27-bridge.exe`，方便单独替换；然后是
+    PyInstaller 打包时解压出的同目录，最后回退到仓库的
     `rust/target/debug/fm27-bridge.exe`。仓库位置按本文件向上两级计算，所以从
     任意工作目录启动都能找到构建产物。
     """
     local = Path(sys.argv[0]).resolve().parent / "fm27-bridge.exe"
     if local.is_file():
         return local
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle is not None:
+        bundled = Path(bundle) / "fm27-bridge.exe"
+        if bundled.is_file():
+            return bundled
     return (
         Path(__file__).resolve().parents[2]
         / "rust"

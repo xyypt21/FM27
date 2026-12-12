@@ -51,6 +51,22 @@ python -m fm27.web
 
 需要 Python 3.10 以上；只使用标准库，不需要安装第三方包。
 
+## 打包 exe
+
+在 `python/` 目录运行：
+
+```text
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+脚本先执行 `cargo build --release`，再用 PyInstaller 把 `main.py` 和 `fm27-bridge.exe` 打成一个文件，输出 `python/dist/fm27.exe`。双击即可运行，目标机器不需要安装 Python 或 Rust。
+
+exe 保留控制台窗口：日志同时显示在终端和网页里，关闭窗口或按 `Ctrl+C` 停止。构建时需要 PyInstaller：
+
+```text
+pip install pyinstaller
+```
+
 ## 增长参数
 
 `watch` 接受以下参数：
@@ -114,6 +130,7 @@ Growth age  24
 ```text
 python/
   main.py          双击启动网页端
+  build.ps1        打包单文件 exe
   fm27/
     bridge.py      启动桥、单实例锁、JSON 收发和解析
     model.py       Status、Player、CaChange、Observation、WriteResult
