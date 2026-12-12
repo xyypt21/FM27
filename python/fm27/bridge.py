@@ -5,8 +5,8 @@
 桥进程启动时会自己以只读方式连接游戏，`write_ca` 时临时切换成读写，写完再切回
 只读，所以 Python 侧没有单独的连接命令。
 
-`Bridge` 的所有请求串行发送；调用方仍应单线程使用，不要在上一条响应返回前从另
-一个线程发第二条。
+调用方必须让 `Bridge` 的请求串行发送：单线程使用，或自己加锁，不要在上一条响应
+返回前从另一个线程发第二条。
 
 同一时间只允许一个桥进程，限制在 Rust 端：第二个桥不会连接游戏，而是用一条协议
 错误回应第一条请求。`watch`、网页端和一次性命令都受这个限制。
@@ -17,7 +17,6 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import threading
 from collections.abc import Iterable
 from contextlib import suppress
 from pathlib import Path
@@ -53,10 +52,11 @@ def default_bridge_path() -> Path:
 
 
 class Bridge:
-    """一个桥进程；所有请求串行发送。
+    """一个桥进程；请求必须串行发送。
 
-    构造时只接管已经启动的进程；正常使用通过 `Bridge.start()`。内部锁保证同一
-    时间只有一条请求，已经关闭后调用 `call` 会报错。
+    构造时只接管已经启动的进程；正常使用通过 `Bridge.start()`。没有内部锁，
+    调用方必须单线程使用，不能在上一条响应返回前再发一条；已经关闭后调用
+    `call` 会报错。
     """
 
     def __init__(self, process: subprocess.Popen[str]) -> None:
@@ -66,7 +66,6 @@ class Bridge:
             process: 标准输入输出已经接成文本管道的桥进程。
         """
         self._process = process
-        self._lock = threading.Lock()
         self._closed = False
 
     @classmethod
@@ -118,37 +117,36 @@ class Bridge:
                 响应不是合法 JSON，或 `ok`/`data` 的形状不对；桥返回
                 `ok:false` 时抛出其中的错误文本。
         """
-        with self._lock:
-            if self._closed:
-                raise BridgeError("the bridge is closed")
+        if self._closed:
+            raise BridgeError("the bridge is closed")
 
-            request = json.dumps({"cmd": cmd, **fields}, ensure_ascii=False)
-            try:
-                self._process.stdin.write(request + "\n")
-                self._process.stdin.flush()
-                line = self._process.stdout.readline()
-            except OSError as error:
-                raise BridgeError(f"the bridge is not available: {error}") from error
-            if not line:
-                raise BridgeError("the bridge is not available")
+        request = json.dumps({"cmd": cmd, **fields}, ensure_ascii=False)
+        try:
+            self._process.stdin.write(request + "\n")
+            self._process.stdin.flush()
+            line = self._process.stdout.readline()
+        except OSError as error:
+            raise BridgeError(f"the bridge is not available: {error}") from error
+        if not line:
+            raise BridgeError("the bridge is not available")
 
-            try:
-                answer = json.loads(line)
-            except json.JSONDecodeError:
-                answer = None
-            if not isinstance(answer, dict):
-                raise BridgeError(
-                    f"the bridge sent an unexpected response: {line.rstrip()}"
-                )
+        try:
+            answer = json.loads(line)
+        except json.JSONDecodeError:
+            answer = None
+        if not isinstance(answer, dict):
+            raise BridgeError(
+                f"the bridge sent an unexpected response: {line.rstrip()}"
+            )
 
-            if answer.get("ok") is False:
-                raise BridgeError(str(answer.get("error", "unknown bridge error")))
-            data = answer.get("data") if answer.get("ok") is True else None
-            if not isinstance(data, dict):
-                raise BridgeError(
-                    f"the bridge sent an unexpected response: {line.rstrip()}"
-                )
-            return data
+        if answer.get("ok") is False:
+            raise BridgeError(str(answer.get("error", "unknown bridge error")))
+        data = answer.get("data") if answer.get("ok") is True else None
+        if not isinstance(data, dict):
+            raise BridgeError(
+                f"the bridge sent an unexpected response: {line.rstrip()}"
+            )
+        return data
 
     def status(self) -> Status:
         """查询当前游戏日期和存档数。
@@ -232,21 +230,20 @@ class Bridge:
         最多等 2 秒；超时就 `kill()` 再等 2 秒，最后关闭标准输入输出。可以重复
         调用，第二次直接返回。
         """
-        with self._lock:
-            if self._closed:
-                return
-            self._closed = True
-            process = self._process
-            if process.poll() is None:
-                if process.stdin is not None:
-                    with suppress(OSError):
-                        process.stdin.close()
-                try:
-                    process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=2)
-            for stream in (process.stdin, process.stdout):
-                if stream is not None:
-                    with suppress(OSError):
-                        stream.close()
+        if self._closed:
+            return
+        self._closed = True
+        process = self._process
+        if process.poll() is None:
+            if process.stdin is not None:
+                with suppress(OSError):
+                    process.stdin.close()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=2)
+        for stream in (process.stdin, process.stdout):
+            if stream is not None:
+                with suppress(OSError):
+                    stream.close()
