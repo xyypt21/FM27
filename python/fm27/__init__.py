@@ -9,7 +9,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `records.py`：不可变数据类，桥返回值和增长计划共用；
 - `protocol.py`：一行 JSON 的请求编码和响应解码；
 - `client.py`：桥进程的生命周期和 JSON 收发；
-- `growth.py`：年龄档、PA 上限和增长计划；
+- `growth.py`：年龄档、EPA 上限和增长计划；
 - `monitor.py`：比较两次日期，判断月份前进或读档；
 - `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 - `controller.py`：月份状态机：等待、重读和写入时机；

@@ -17,6 +17,18 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 `age` 由 Rust 在读取球员时按出生日期和游戏日期算好，单位是十分之一年，截断
 到一位小数。Python 直接和四个整岁上限比较：默认档下 18.0 岁仍是 70%，18.1
 岁进入 80%；22.4 岁进入 PA 档，24.1 岁直接跳过。
+
+年龄档比例之后再用预期 PA（EPA）封顶：
+
+| 量 | 计算 |
+| --- | --- |
+| 剩余月数 | 到 `growth_age` 的月数，最多看 36 个月 |
+| EPA | `min(PA, CA + delta * 剩余月数)` |
+| 最终上限 | `min(年龄档比例 * PA, EPA)` |
+
+剩余月数超过 3 年时只按 3 年算：再远的 PA 在短时间内兑现不了，按远期目标
+放行没有意义。剩余时间不足 3 年时 EPA 就是按当前速度能走到的终点，老将因此
+不会一直被加到 PA。
 """
 
 from __future__ import annotations
@@ -32,6 +44,9 @@ AGE_MIN = 1
 AGE_MAX = 100
 
 DEFAULT_DELTA = 1
+
+# EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
+HORIZON_MONTHS = 36
 
 
 @dataclass(frozen=True)
@@ -72,6 +87,32 @@ class AbilityAges:
         else:
             return None
         return potential * percent // 100
+
+    def months_left(self, age: int) -> int:
+        """返回到 `growth_age` 的剩余月数，最多 `HORIZON_MONTHS`。
+
+        Args:
+            age: 年龄，单位十分之一年。
+
+        Returns:
+            至少 1 个月，最多 36 个月。0.1 年按 1.2 个月折算。
+        """
+        months = (self.growth_age * 10 - age) * 12 // 10
+        return max(1, min(months, HORIZON_MONTHS))
+
+    def expected_pa(self, age: int, current: int, potential: int, delta: int) -> int:
+        """返回预期 PA：按当前速度和剩余时间能走到的 CA。
+
+        Args:
+            age: 年龄，单位十分之一年。
+            current: 当前 CA。
+            potential: 球员的 PA。
+            delta: 每月增加的 CA。
+
+        Returns:
+            `min(potential, current + delta * months_left(age))`。
+        """
+        return min(potential, current + delta * self.months_left(age))
 
 
 # 默认档：24 岁及以下可以增长，之后按 22/20/18 岁逐级降低比例。
@@ -123,8 +164,8 @@ def plan(
     """计算会改哪些球员、改到多少，不写入。
 
     顺序是：校验参数、遍历球员、超过 `growth_age` 的跳过、按年龄取 PA 的固定
-    比例作为上限、把 CA 增加 `delta` 且不超过上限、只保留 `new_ca` 大于当前
-    CA 的条目。
+    比例，再用 EPA 封顶、把 CA 增加 `delta` 且不超过上限、只保留 `new_ca`
+    大于当前 CA 的条目。
 
     Args:
         players: 桥读出的球员。
@@ -144,6 +185,13 @@ def plan(
         ceiling = ages.ceiling(player.age, player.potential_ability)
         if ceiling is None:
             continue
+        expected_pa = ages.expected_pa(
+            player.age,
+            player.current_ability,
+            player.potential_ability,
+            delta,
+        )
+        ceiling = min(ceiling, expected_pa)
         new_ca = min(player.current_ability + delta, ceiling)
         if new_ca > player.current_ability:
             changes.append(
@@ -157,6 +205,7 @@ def plan(
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
                     ceiling=ceiling,
+                    expected_pa=expected_pa,
                 )
             )
     return tuple(changes)

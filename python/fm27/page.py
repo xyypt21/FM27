@@ -64,6 +64,7 @@ class State:
                     "current_ability": change.current_ability,
                     "new_ca": change.new_ca,
                     "ceiling": change.ceiling,
+                    "expected_pa": change.expected_pa,
                     "potential_ability": change.potential_ability,
                 }
                 for change in sorted(changes, key=lambda change: change.age)

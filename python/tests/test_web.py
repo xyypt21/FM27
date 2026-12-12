@@ -36,6 +36,7 @@ class WebStateTests(unittest.TestCase):
             potential_ability=120,
             new_ca=101,
             ceiling=120,
+            expected_pa=120,
         )
         younger = CaChange(
             uid=2,
@@ -47,6 +48,7 @@ class WebStateTests(unittest.TestCase):
             potential_ability=120,
             new_ca=101,
             ceiling=120,
+            expected_pa=120,
         )
 
         self.state.publish(Status("2026-07-13", 1), (older, younger))
@@ -61,6 +63,7 @@ class WebStateTests(unittest.TestCase):
                 "current_ability": 100,
                 "new_ca": 101,
                 "ceiling": 120,
+                "expected_pa": 120,
                 "potential_ability": 120,
             },
         )

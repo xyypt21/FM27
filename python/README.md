@@ -4,7 +4,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 
 ```text
 Python 网页端
-  ├─ growth.py       年龄档、PA 比例、计划
+  ├─ growth.py       年龄档、EPA、计划
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
@@ -64,6 +64,16 @@ pip install pyinstaller pdoc
 ## 增长规则
 
 规则在 `python/fm27/growth.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员和写入后的 CA。
+
+每个球员的 CA 上限先按年龄档取 PA 的比例，再和预期 PA（EPA）取小：
+
+```text
+剩余月数 = min(到 growth_age 的月数, 36)
+EPA      = min(PA, CA + Delta * 剩余月数)
+上限      = min(年龄档比例 * PA, EPA)
+```
+
+剩余时间超过 3 年时只按 3 年算，因为更远的 PA 在短时间内兑现不了。预览里的 `Ceiling` 是实际生效的上限，`EPA` 是按当前速度能走到的终点。
 
 默认参数：
 
@@ -166,7 +176,7 @@ __main__.py
 2. `records.py`：`Status`、`Player`、`CaChange` 和写入结果；
 3. `protocol.py`：一行 JSON 的请求编码和响应解码；
 4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
-5. `growth.py`：年龄档、PA 上限和增长计划；
+5. `growth.py`：年龄档、EPA 上限和增长计划；
 6. `monitor.py`：比较两次状态，判断月份前进或读档；
 7. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 8. `controller.py`：月份状态机：等待、重读和写入时机；
