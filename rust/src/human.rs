@@ -11,7 +11,7 @@
 
 use fmlibre_core::Session;
 
-use crate::club::{keeper_club, linked_teams, team_addresses};
+use crate::club::{affiliated_teams, managed_club, read_team_list};
 use crate::players::{Player, read_player};
 use crate::upstream::PointerList;
 
@@ -24,9 +24,9 @@ use crate::upstream::PointerList;
 ///
 /// 定位俱乐部或球队失败、球队列表不合法，或同一支球队出现两次时返回错误。
 pub(crate) fn managed_teams(session: &Session) -> Result<Vec<u64>, String> {
-    let club = keeper_club(session)?;
-    let mut addresses = team_addresses(session, club, session.layout.club.teams)?;
-    addresses.extend(linked_teams(session, club)?);
+    let club = managed_club(session)?;
+    let mut addresses = read_team_list(session, club, session.layout.club.teams)?;
+    addresses.extend(affiliated_teams(session, club)?);
     duplicate(&addresses)?;
     Ok(addresses)
 }

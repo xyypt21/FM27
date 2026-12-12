@@ -1,6 +1,6 @@
 //! 俱乐部和球队对象的定位。
 //!
-//! 从训练经理的 keeper 列表找到主控俱乐部，再按 layout 里的偏移读取俱乐部自己的
+//! 从训练经理的 keeper 记录找到主控俱乐部，再按 layout 里的偏移读取俱乐部自己的
 //! 球队列表和关联球队列表（例如 B 队）。每个结果都用 RTTI 类名确认类型，类名不对
 //! 时报错，不静默跳过。
 //!
@@ -21,7 +21,7 @@ const CLUB_CLASS: &str = "db::CLUB";
 /// 球队对象的类名，按游戏 C++ 代码的写法；和 layout 一样绑定当前 build。
 const TEAM_CLASS: &str = "db::TEAM";
 
-/// 训练经理 keeper 列表里第一个 keeper 记录的俱乐部地址。
+/// 训练经理 keeper 列表里第一个 keeper 记录对应的主控俱乐部地址。
 ///
 /// 读取顺序是 `plugin.base + place.rva` → keeper 列表 → 第一个 keeper → 俱乐部。
 /// 正常存档只有一个 human manager，所以只读第一个 keeper，不遍历列表。
@@ -30,7 +30,7 @@ const TEAM_CLASS: &str = "db::TEAM";
 ///
 /// 当前 build 没有放置训练经理、训练经理找不到、任一步内存读取失败，或读到的对象
 /// 不是 `db::CLUB` 时返回错误。
-pub(crate) fn keeper_club(session: &Session) -> Result<u64, String> {
+pub(crate) fn managed_club(session: &Session) -> Result<u64, String> {
     let familiarity = session
         .layout
         .familiarity
@@ -60,11 +60,11 @@ pub(crate) fn keeper_club(session: &Session) -> Result<u64, String> {
 /// # Errors
 ///
 /// 列表不是合法的指针列表，或其中某项不是 `db::TEAM` 时返回错误。
-pub(crate) fn linked_teams(session: &Session, club: u64) -> Result<Vec<u64>, String> {
+pub(crate) fn affiliated_teams(session: &Session, club: u64) -> Result<Vec<u64>, String> {
     let Some(offset) = session.layout.club.linked_teams else {
         return Ok(Vec::new());
     };
-    team_addresses(session, club, offset)
+    read_team_list(session, club, offset)
 }
 
 /// 读 `club` 在 `offset` 处的球队指针列表，并确认每一项都是 `db::TEAM`。
@@ -75,7 +75,7 @@ pub(crate) fn linked_teams(session: &Session, club: u64) -> Result<Vec<u64>, Str
 /// # Errors
 ///
 /// 列表本身不是合法指针列表、某项类名不对，或读取列表失败时返回错误。
-pub(crate) fn team_addresses(
+pub(crate) fn read_team_list(
     session: &Session,
     club: u64,
     offset: u64,

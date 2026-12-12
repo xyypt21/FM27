@@ -24,7 +24,7 @@ cargo clippy --all-targets -- -D warnings
 | `memory.rs` | 定宽内存读写。不依赖本 crate 的其他模块。 |
 | `ability.rs` | CA/PA/年龄校验和年龄计算。不访问内存。 |
 | `upstream.rs` | 上游 `fmlibre-core` 私有代码的逐字副本，只把 `pub(crate)` 改成 `pub`。 |
-| `club.rs` | 俱乐部和球队定位：keeper → 俱乐部 → 球队列表。 |
+| `club.rs` | 俱乐部和球队定位：训练经理 → 主控俱乐部 → 球队列表和关联球队。 |
 | `players.rs` | 单个球员读取和 CA 写入。 |
 | `human.rs` | 人类经理层聚合：合并球队、展开名单、重复检测。 |
 | `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个桥。 |
