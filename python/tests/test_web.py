@@ -35,32 +35,43 @@ class WebStateTests(unittest.TestCase):
             snapshot["status"], {"game_date": "2026-07-13", "loads": 1}
         )
 
-    def test_publish_exposes_preview(self) -> None:
-        change = CaChange(
+    def test_publish_sorts_preview_by_age(self) -> None:
+        older = CaChange(
             uid=1,
-            name="A B",
+            name="Older",
             address=4096,
             kind=0,
-            age=230,
+            age=240,
+            current_ability=100,
+            potential_ability=120,
+            new_ca=101,
+            ceiling=120,
+        )
+        younger = CaChange(
+            uid=2,
+            name="Younger",
+            address=4097,
+            kind=0,
+            age=180,
             current_ability=100,
             potential_ability=120,
             new_ca=101,
             ceiling=120,
         )
 
-        self.state.publish(Status("2026-07-13", 1), (change,))
+        self.state.publish(Status("2026-07-13", 1), (older, younger))
 
+        preview = self.state.snapshot["preview"]
+        self.assertEqual([row["age"] for row in preview], ["18.0", "24.0"])
         self.assertEqual(
-            self.state.snapshot["preview"],
-            [
-                {
-                    "name": "A B",
-                    "age": "23.0",
-                    "current_ability": 100,
-                    "new_ca": 101,
-                    "potential_ability": 120,
-                }
-            ],
+            preview[0],
+            {
+                "name": "Younger",
+                "age": "18.0",
+                "current_ability": 100,
+                "new_ca": 101,
+                "potential_ability": 120,
+            },
         )
 
     def test_logs_keep_the_most_recent_lines(self) -> None:

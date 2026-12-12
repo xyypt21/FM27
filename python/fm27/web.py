@@ -64,7 +64,7 @@ class _State:
         }
 
     def publish(self, status: Status, changes: tuple[CaChange, ...]) -> None:
-        """用本轮状态和增长预览替换快照。"""
+        """用本轮状态和增长预览替换快照；预览按年龄从小到大排列。"""
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
             "preview": [
@@ -75,7 +75,7 @@ class _State:
                     "new_ca": change.new_ca,
                     "potential_ability": change.potential_ability,
                 }
-                for change in changes
+                for change in sorted(changes, key=lambda change: change.age)
             ],
             "logs": self.snapshot["logs"],
         }

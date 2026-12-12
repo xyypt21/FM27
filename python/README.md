@@ -63,7 +63,7 @@ pip install pyinstaller pdoc
 
 ## 增长规则
 
-规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存；`Preview` 区域每 10 秒刷新一次，列出按当前参数会增长的球员和写入后的 CA。
+规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员和写入后的 CA。
 
 默认参数：
 
