@@ -115,6 +115,17 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual([change.new_ca for change in bridge.written], [102])
         self.assertIn("growth settings", logs[0])
 
+    def test_update_changes_the_next_plan(self) -> None:
+        bridge = FakeBridge()
+        controller, logs = controller_with(bridge)
+        controller.update(2, DEFAULT_AGES)
+        with patch("fm27.controller.Bridge.start", return_value=bridge):
+            bridge.status_value = Status("2026-08-13", 1)
+            controller.tick()
+
+        self.assertEqual([change.new_ca for change in bridge.written], [102])
+        self.assertTrue(any("growth settings updated" in line for line in logs))
+
 
 if __name__ == "__main__":
     unittest.main()

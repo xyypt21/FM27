@@ -5,3 +5,5 @@ __pycache__/
 python/build/
 python/dist/
 python/docs/
+# 源码运行时生成的用户配置。
+python/fm27.json

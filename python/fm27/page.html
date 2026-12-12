@@ -10,12 +10,26 @@
   section { margin-bottom: 24px; }
   #log { background: #f6f6f6; padding: 8px; height: 180px; overflow: auto; margin: 0; }
   .value { font-variant-numeric: tabular-nums; }
+  label { display: inline-block; margin: 0 16px 8px 0; }
+  input { width: 64px; margin-left: 4px; }
+  #config-msg { color: #666; }
 </style>
 <h1>FM27</h1>
 <section>
   <h2>Status</h2>
   <div>Game date <strong id="date" class="value">$date</strong></div>
   <div>Loads <strong id="loads" class="value">$loads</strong></div>
+</section>
+<section>
+  <h2>Growth</h2>
+  <form id="config">
+    <label>Delta <input type="number" name="delta" min="1" max="200" value="$delta"></label>
+    <label>70% age <input type="number" name="seventy_age" min="1" max="100" value="$seventy_age"></label>
+    <label>80% age <input type="number" name="eighty_age" min="1" max="100" value="$eighty_age"></label>
+    <label>90% age <input type="number" name="ninety_age" min="1" max="100" value="$ninety_age"></label>
+    <label>Growth age <input type="number" name="growth_age" min="1" max="100" value="$growth_age"></label>
+    <span id="config-msg"></span>
+  </form>
 </section>
 <section>
   <h2>Log</h2>
@@ -38,6 +52,29 @@ async function poll() {
   }
   setTimeout(poll, 2000);
 }
+
+const config = document.querySelector("#config");
+const configMessage = document.querySelector("#config-msg");
+
+async function saveConfig() {
+  const data = {};
+  for (const input of config.querySelectorAll("input")) {
+    data[input.name] = Number(input.value);
+  }
+  try {
+    const response = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    const result = await response.json();
+    configMessage.textContent = response.ok ? "Saved" : result.error;
+  } catch (error) {
+    configMessage.textContent = "Save failed";
+  }
+}
+
+config.addEventListener("change", saveConfig);
 
 poll();
 </script>

@@ -27,6 +27,7 @@ class Controller:
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
         _baseline: 上一次月份状态，用于和下一轮比较。
+        _growth: 当前的 `delta` 和四个年龄档，整块替换。
     """
 
     def __init__(
@@ -46,10 +47,23 @@ class Controller:
         self._bridge: Bridge | None = None
         self._baseline: Status | None = None
         self._waiting_for_save = False
-        self._delta = delta
-        self._ages = ages
+        self._growth: tuple[int, AbilityAges] = (delta, ages)
         self._log(
             "growth settings: "
+            f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
+            f"{ages.ninety_age}/{ages.growth_age}"
+        )
+
+    def update(self, delta: int, ages: AbilityAges) -> None:
+        """更新增长参数，下一轮 `tick` 生效。
+
+        Args:
+            delta: 每月增加的 CA。
+            ages: 四个年龄档。
+        """
+        self._growth = (delta, ages)
+        self._log(
+            "growth settings updated: "
             f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
             f"{ages.ninety_age}/{ages.growth_age}"
         )
@@ -118,7 +132,8 @@ class Controller:
     def _grow(self, bridge: Bridge, now: Status) -> None:
         """月份前进：生成计划并写入。"""
         players = bridge.players()
-        changes = boost.plan(players, self._delta, self._ages)
+        delta, ages = self._growth
+        changes = boost.plan(players, delta, ages)
         if not changes:
             self._log(f"{now.game_date}: no CA changes")
             return

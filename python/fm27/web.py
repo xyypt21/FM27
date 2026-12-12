@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from string import Template
 
+from .boost import AbilityAges
+from .config import Config
 from .controller import POLL_INTERVAL_MS, Controller
 from .model import Status
 
@@ -37,14 +39,19 @@ _PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8
 
 
 class _State:
-    """页面读到的快照。
+    """页面读到的快照和当前增长参数。
 
-    只有后台线程更新：每次都整块替换 `snapshot`，HTTP 线程只读引用，
+    快照只有后台线程更新：每次都整块替换 `snapshot`，HTTP 线程只读引用，
     所以不需要锁。日志也只保存在快照里，不再单独维护一份。
     """
 
-    def __init__(self) -> None:
+    def __init__(self, config: Config) -> None:
+        self.config = config
         self.snapshot: dict[str, object] = {"status": None, "logs": ()}
+
+    def set_config(self, config: Config) -> None:
+        """更新页面显示的配置。"""
+        self.config = config
 
     def log(self, message: str) -> None:
         """打印带时间前缀的一行，并放进快照。"""
@@ -64,29 +71,39 @@ class _State:
         }
 
     def render(self) -> str:
-        """把当前快照渲染成页面。"""
+        """把当前快照和配置渲染成页面。"""
         snapshot = self.snapshot
         status = snapshot["status"] or {}
         date = status.get("game_date") or "unknown"
         loads = status.get("loads")
+        config = self.config
+        ages = config.ages
         return _PAGE.substitute(
             date=escape(str(date)),
             loads=escape("unknown" if loads is None else str(loads)),
             logs=escape("\n".join(snapshot["logs"])),
+            delta=config.delta,
+            seventy_age=ages.seventy_age,
+            eighty_age=ages.eighty_age,
+            ninety_age=ages.ninety_age,
+            growth_age=ages.growth_age,
         )
 
 
-_state = _State()
+_state = _State(Config.load())
 
 
 class _Server(ThreadingHTTPServer):
     """禁止端口复用，第二个实例必须绑定失败，不能和第一个抢请求。"""
 
     allow_reuse_address = False
+    controller: Controller | None = None
 
     def watch(self, stop: threading.Event) -> None:
         """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
-        controller = Controller(_state.log)
+        config = _state.config
+        controller = Controller(_state.log, config.delta, config.ages)
+        self.controller = controller
         try:
             while not stop.is_set():
                 _state.publish(controller.tick())
@@ -106,7 +123,7 @@ class _QuietHandler(BaseHTTPRequestHandler):
 
 
 class _Handler(_QuietHandler):
-    """只处理页面和快照两个 GET 路径。"""
+    """处理页面、快照和配置更新。"""
 
     def do_GET(self) -> None:
         """返回页面或当前快照。"""
@@ -117,6 +134,35 @@ class _Handler(_QuietHandler):
             self._send(200, "application/json; charset=utf-8", body)
         else:
             self._send(404, "text/plain; charset=utf-8", "not found")
+
+    def do_POST(self) -> None:
+        """校验并保存新的增长参数。"""
+        if self.path != "/api/config":
+            self._send(404, "text/plain; charset=utf-8", "not found")
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            data = json.loads(self.rfile.read(length))
+            config = Config(
+                delta=int(data["delta"]),
+                ages=AbilityAges(
+                    growth_age=int(data["growth_age"]),
+                    ninety_age=int(data["ninety_age"]),
+                    eighty_age=int(data["eighty_age"]),
+                    seventy_age=int(data["seventy_age"]),
+                ),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            body = json.dumps({"error": str(error)}, ensure_ascii=False)
+            self._send(400, "application/json; charset=utf-8", body)
+            return
+
+        config.save()
+        _state.set_config(config)
+        controller = getattr(self.server, "controller", None)
+        if controller is not None:
+            controller.update(config.delta, config.ages)
+        self._send(200, "application/json; charset=utf-8", '{"ok": true}')
 
     def _send(self, code: int, content_type: str, body: str) -> None:
         """发送一个带 `Content-Length` 的完整响应。"""

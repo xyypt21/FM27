@@ -63,7 +63,9 @@ pip install pyinstaller pdoc
 
 ## 增长规则
 
-规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。网页端使用固定默认参数，暂不提供修改入口：
+规则在 `python/fm27/boost.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存。
+
+默认参数：
 
 ```text
 Delta       1
@@ -74,6 +76,22 @@ Growth age  24
 ```
 
 年龄显示为一位小数，例如 `24.5`；桥返回的原始值是十分之一年。`delta` 必须在 `1..=200`，四个年龄必须在 `1..=100`，并满足 `seventy <= eighty <= ninety <= growth`。
+
+## 配置文件
+
+配置保存在 JSON 文件里：打包后是 exe 同目录的 `fm27.json`，源码运行是 `python/fm27.json`。
+
+```json
+{
+  "delta": 1,
+  "growth_age": 24,
+  "ninety_age": 22,
+  "eighty_age": 20,
+  "seventy_age": 18
+}
+```
+
+网页端的 `Growth` 输入框在失去焦点或按回车时自动保存；保存成功后写入文件，下一轮月份检查就会使用新参数，不需要重启。文件不存在或内容不合法时使用默认值。
 
 ## 月份监视
 
@@ -107,6 +125,7 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
+    config.py      增长参数的读取、校验和保存
     web.py         本地网页端：快照和后台监视
     page.html      页面模板：把快照渲染成 HTML
     main.py        启动网页端并打开浏览器
@@ -127,6 +146,7 @@ main.py
        │    ├─ bridge.py ──► model.py
        │    ├─ boost.py ───► model.py
        │    └─ monitor.py ─► model.py
+       ├─ config.py ──► boost.py ──► model.py
        ├─ bridge.py ──► model.py
        └─ model.py
 
@@ -134,7 +154,7 @@ __main__.py
   └─ web.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`config.py` 读写 `fm27.json` 并复用 `boost.py` 的校验。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
 
 ## 推荐阅读顺序
 
@@ -144,10 +164,11 @@ __main__.py
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次状态，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `web.py`：快照、后台监视和 HTTP 路由；
-8. `page.html`：页面模板：把快照渲染成 HTML；
-9. `__main__.py`：`python -m fm27` 的入口；
-10. `main.py`：启动网页端并打开浏览器。
+7. `config.py`：增长参数的读取、校验和保存；
+8. `web.py`：快照、后台监视、HTTP 路由和配置表单；
+9. `page.html`：页面模板：把快照渲染成 HTML；
+10. `__main__.py`：`python -m fm27` 的入口；
+11. `main.py`：启动网页端并打开浏览器。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 
@@ -171,7 +192,7 @@ python -m pdoc --docformat google fm27
 python -m unittest discover -s python/tests -t python
 ```
 
-这些测试只验证增长规则、月份比较、协议封装、字段转换、网页快照和控制器状态机，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
+这些测试只验证增长规则、月份比较、协议封装、字段转换、配置读写、网页快照和控制器状态机，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
 
 ## 常见错误
 
