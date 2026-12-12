@@ -128,14 +128,15 @@ python/
     bridge_session.py  桥会话：懒启动、读取、预览和写入
     controller.py  月份状态机：等待、重读和写入时机
     config.py      增长参数的读取、校验和保存
-    web.py         本地网页端：快照和后台监视
+    page.py        页面快照、日志和渲染
     page.html      页面模板：把快照渲染成 HTML
+    web.py         本地网页端：HTTP、后台监视和组装
     main.py        启动网页端并打开浏览器
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
 
-`client.py` 不包含 FM 读取逻辑；它只是 `rust/src/server.rs` 的客户端。`bridge_session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `growth.py` 里实现一份。`web.py` 只监听 `127.0.0.1`。
+`client.py` 不包含 FM 读取逻辑；它只是 `rust/src/server.rs` 的客户端。`bridge_session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `growth.py` 里实现一份。`page.py` 只保存快照和渲染页面，`web.py` 只监听 `127.0.0.1` 并驱动轮询。
 
 ## 依赖顺序
 
@@ -149,14 +150,14 @@ main.py
        │    │    ├─ client.py ──► protocol.py
        │    │    └─ growth.py ──► records.py
        │    └─ monitor.py ─► records.py
-       ├─ config.py ──► growth.py ──► records.py
+       ├─ page.py ──► config.py ──► growth.py ──► records.py
        └─ records.py
 
 __main__.py
   └─ web.py
 ```
 
-`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py` 和 `growth.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `growth.py` 的校验。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py` 和 `growth.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `growth.py` 的校验。`page.py` 读取 `page.html`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
 
 ## 推荐阅读顺序
 
@@ -169,10 +170,11 @@ __main__.py
 7. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 8. `controller.py`：月份状态机：等待、重读和写入时机；
 9. `config.py`：增长参数的读取、校验和保存；
-10. `web.py`：快照、后台监视、HTTP 路由和配置表单；
+10. `page.py`：页面快照、日志和渲染；
 11. `page.html`：页面模板：把快照渲染成 HTML；
-12. `__main__.py`：`python -m fm27` 的入口；
-13. `main.py`：启动网页端并打开浏览器。
+12. `web.py`：HTTP 路由、后台监视和组装；
+13. `__main__.py`：`python -m fm27` 的入口；
+14. `main.py`：启动网页端并打开浏览器。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 

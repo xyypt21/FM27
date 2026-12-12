@@ -1,7 +1,7 @@
 import threading
 import unittest
 
-from fm27 import web
+from fm27 import page, web
 from fm27.config import Config
 from fm27.growth import DEFAULT_AGES
 from fm27.records import CaChange, Status
@@ -12,19 +12,9 @@ class FakeController:
         raise RuntimeError("gone")
 
 
-class FakeServer:
-    def __init__(self, state: web._State) -> None:
-        self.state = state
-        self.controller = FakeController()
-        self.shutdown_called = False
-
-    def shutdown(self) -> None:
-        self.shutdown_called = True
-
-
 class WebStateTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.state = web._State(Config(1, DEFAULT_AGES))
+        self.state = page.State(Config(1, DEFAULT_AGES))
 
     def test_publish_exposes_status(self) -> None:
         self.state.publish(Status("2026-07-13", 1), ())
@@ -85,12 +75,14 @@ class WebStateTests(unittest.TestCase):
 
     def test_watch_stops_the_server_on_error(self) -> None:
         stop = threading.Event()
-        server = FakeServer(self.state)
+        shutdown_called = []
 
-        web._Server.watch(server, stop)
+        web.watch(
+            FakeController(), self.state, stop, lambda: shutdown_called.append(True)
+        )
 
         self.assertTrue(stop.is_set())
-        self.assertTrue(server.shutdown_called)
+        self.assertEqual(shutdown_called, [True])
         self.assertTrue(
             self.state.snapshot["logs"][-1].endswith("  watch error: gone")
         )

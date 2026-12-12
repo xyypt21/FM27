@@ -2,7 +2,7 @@
 
 一个进程同时做两件事：后台线程按 `Controller` 的轮询间隔检查月份并写入，
 HTTP 服务把 `page.html` 和当前快照发给浏览器。页面每 2 秒轮询一次，不做
-SSE 或 WebSocket。
+SSE 或 WebSocket。快照和渲染在 `page.py`，这里只负责 HTTP、轮询和组装。
 
 启动：
 
@@ -18,86 +18,15 @@ from __future__ import annotations
 
 import json
 import threading
-import time
-from html import escape
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from string import Template
 
 from .config import Config, config_path
 from .controller import POLL_INTERVAL_MS, Controller
-from .records import CaChange, Status
+from .page import State
 
 HOST = "127.0.0.1"
 PORT = 8765
-
-# 页面只展示最近这些行日志。
-LOG_LIMIT = 200
-
-_PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8"))
-
-
-class _State:
-    """页面读到的快照和当前增长参数。
-
-    快照包含本轮状态、增长预览和最近日志。只有后台线程更新：每次都整块替换
-    `snapshot`，HTTP 线程只读引用，所以不需要锁。日志也只保存在快照里，不再
-    单独维护一份。
-    """
-
-    def __init__(self, config: Config) -> None:
-        self.config = config
-        self.snapshot: dict[str, object] = {
-            "status": None,
-            "preview": [],
-            "logs": (),
-        }
-
-    def log(self, message: str) -> None:
-        """打印带时间前缀的一行，并放进快照。"""
-        line = f"{time.strftime('%H:%M:%S')}  {message}"
-        print(line, flush=True)
-        logs = self.snapshot["logs"]
-        self.snapshot = {
-            **self.snapshot,
-            "logs": (*logs, line)[-LOG_LIMIT:],
-        }
-
-    def publish(self, status: Status, changes: tuple[CaChange, ...]) -> None:
-        """用本轮状态和增长预览替换快照；预览按年龄从小到大排列。"""
-        self.snapshot = {
-            "status": {"game_date": status.game_date, "loads": status.loads},
-            "preview": [
-                {
-                    "name": change.name,
-                    "age": change.age_text,
-                    "current_ability": change.current_ability,
-                    "new_ca": change.new_ca,
-                    "potential_ability": change.potential_ability,
-                }
-                for change in sorted(changes, key=lambda change: change.age)
-            ],
-            "logs": self.snapshot["logs"],
-        }
-
-    def render(self) -> str:
-        """把当前快照和配置渲染成页面。"""
-        snapshot = self.snapshot
-        status = snapshot["status"] or {}
-        date = status.get("game_date") or "unknown"
-        loads = status.get("loads")
-        config = self.config
-        ages = config.ages
-        return _PAGE.substitute(
-            date=escape(str(date)),
-            loads=escape("unknown" if loads is None else str(loads)),
-            logs=escape("\n".join(snapshot["logs"])),
-            delta=config.delta,
-            seventy_age=ages.seventy_age,
-            eighty_age=ages.eighty_age,
-            ninety_age=ages.ninety_age,
-            growth_age=ages.growth_age,
-        )
 
 
 class _Server(ThreadingHTTPServer):
@@ -105,7 +34,7 @@ class _Server(ThreadingHTTPServer):
 
     allow_reuse_address = False
 
-    def __init__(self, state: _State, controller: Controller) -> None:
+    def __init__(self, state: State, controller: Controller) -> None:
         """绑定端口并保存页面快照和控制器。
 
         Args:
@@ -116,17 +45,30 @@ class _Server(ThreadingHTTPServer):
         self.state = state
         self.controller = controller
 
-    def watch(self, stop: threading.Event) -> None:
-        """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
-        try:
-            while not stop.is_set():
-                status = self.controller.tick()
-                self.state.publish(status, self.controller.preview(status))
-                stop.wait(POLL_INTERVAL_MS / 1000)
-        except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
-            self.state.log(f"watch error: {error}")
-            stop.set()
-            self.shutdown()
+
+def watch(
+    controller: Controller,
+    state: State,
+    stop: threading.Event,
+    shutdown: Callable[[], None],
+) -> None:
+    """后台监视循环；出错时记录日志并停止 HTTP 服务。
+
+    Args:
+        controller: 每轮检查月份并写入的控制器。
+        state: 接收状态、预览和日志的页面快照。
+        stop: 停止轮询的事件。
+        shutdown: 出错时关闭 HTTP 服务的回调。
+    """
+    try:
+        while not stop.is_set():
+            status = controller.tick()
+            state.publish(status, controller.preview(status))
+            stop.wait(POLL_INTERVAL_MS / 1000)
+    except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
+        state.log(f"watch error: {error}")
+        stop.set()
+        shutdown()
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -182,7 +124,7 @@ def main() -> int:
         进程退出码；正常停止时是 `0`。
     """
     stop = threading.Event()
-    state = _State(Config.load())
+    state = State(Config.load())
     config = state.config
     path = config_path()
     if not path.exists():
@@ -193,7 +135,11 @@ def main() -> int:
     state.log(f"config: {path}")
     controller = Controller(state.log, config.delta, config.ages)
     server = _Server(state, controller)
-    thread = threading.Thread(target=server.watch, args=(stop,), daemon=True)
+    thread = threading.Thread(
+        target=watch,
+        args=(controller, state, stop, server.shutdown),
+        daemon=True,
+    )
     thread.start()
 
     print(f"fm27 web: http://{HOST}:{PORT}")

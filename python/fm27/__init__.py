@@ -14,7 +14,8 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 - `controller.py`：月份状态机：等待、重读和写入时机；
 - `config.py`：读取、校验和保存增长参数；
-- `web.py`：本地网页端，快照和后台监视；
+- `page.py`：页面快照、日志和渲染；
+- `web.py`：本地网页端，HTTP、后台监视和组装；
 - `main.py`：启动网页端并打开浏览器；
 - `__main__.py`：`python -m fm27` 的入口。
 
