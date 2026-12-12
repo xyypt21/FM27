@@ -39,27 +39,34 @@ _PAGE = Template(Path(__file__).with_name("page.html").read_text(encoding="utf-8
 class _State:
     """页面读到的快照。
 
-    只有后台线程更新：每次都整块替换 `snapshot`，HTTP 线程只读引用，
-    所以不需要锁。日志也只保存在快照里，不再单独维护一份。
+    只有后台线程更新：`publish` 每次整块替换 `snapshot`，HTTP 线程只读
+    引用，所以不需要锁。日志和状态都只保存在快照里。
     """
 
     def __init__(self) -> None:
         self.snapshot: dict[str, object] = {"status": None, "logs": ()}
 
-    def log(self, message: str) -> None:
-        """用 `controller.log` 打印，并把这一行放进快照。"""
-        logs = self.snapshot["logs"]
-        self.snapshot = {
-            **self.snapshot,
-            "logs": (*logs, log_line(message))[-LOG_LIMIT:],
-        }
+    def publish(
+        self,
+        message: str | None = None,
+        *,
+        status: Status | None = None,
+    ) -> None:
+        """追加一条日志，并/或用本轮状态替换快照。
 
-    def publish(self, status: Status) -> None:
-        """用本轮状态替换快照。"""
-        self.snapshot = {
-            "status": {"game_date": status.game_date, "loads": status.loads},
-            "logs": self.snapshot["logs"],
-        }
+        Args:
+            message: 要打印并放进快照的日志行。
+            status: 本轮读到的状态；省略时保留快照里的原状态。
+        """
+        current = self.snapshot
+        logs = current["logs"]
+        if message is not None:
+            logs = (*logs, log_line(message))[-LOG_LIMIT:]
+        if status is None:
+            state = current["status"]
+        else:
+            state = {"game_date": status.game_date, "loads": status.loads}
+        self.snapshot = {"status": state, "logs": logs}
 
 
 _state = _State()
@@ -80,13 +87,13 @@ def _render() -> str:
 
 def _watch(stop: threading.Event, server: _Server) -> None:
     """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
-    controller = Controller(_state.log)
+    controller = Controller(_state.publish)
     try:
         while not stop.is_set():
-            _state.publish(controller.tick())
+            _state.publish(status=controller.tick())
             stop.wait(POLL_INTERVAL_MS / 1000)
     except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
-        _state.log(f"watch error: {error}")
+        _state.publish(f"watch error: {error}")
         stop.set()
         server.shutdown()
 

@@ -16,7 +16,7 @@ class FakeServer:
 
 class WebStateTests(unittest.TestCase):
     def test_publish_exposes_status(self) -> None:
-        web._state.publish(Status("2026-07-13", 1))
+        web._state.publish(status=Status("2026-07-13", 1))
 
         snapshot = web._state.snapshot
 
@@ -25,8 +25,8 @@ class WebStateTests(unittest.TestCase):
         )
 
     def test_logs_keep_the_most_recent_lines(self) -> None:
-        web._state.log("first")
-        web._state.log("second")
+        web._state.publish("first")
+        web._state.publish("second")
 
         logs = web._state.snapshot["logs"]
 
