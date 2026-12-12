@@ -1,7 +1,14 @@
 import unittest
 
 from fm27.model import Status
-from fm27.monitor import MonthAction, MonthError, compare, month_label
+from fm27.monitor import (
+    MonthAction,
+    MonthError,
+    compare,
+    load_changed,
+    month_label,
+    months_since,
+)
 
 
 def status(year: int, month: int, loads: int | None) -> Status:
@@ -16,21 +23,21 @@ class StatusMonthTests(unittest.TestCase):
 
     def test_measures_the_month_gap(self) -> None:
         previous = status(2026, 7, 3)
-        self.assertEqual(status(2026, 8, 3).months_since(previous), 1)
+        self.assertEqual(months_since(previous, status(2026, 8, 3)), 1)
         self.assertEqual(
-            status(2027, 1, 3).months_since(status(2026, 12, None)),
+            months_since(status(2026, 12, None), status(2027, 1, 3)),
             1,
         )
-        self.assertEqual(status(2026, 9, 3).months_since(previous), 2)
-        self.assertEqual(status(2026, 6, 3).months_since(previous), -1)
+        self.assertEqual(months_since(previous, status(2026, 9, 3)), 2)
+        self.assertEqual(months_since(previous, status(2026, 6, 3)), -1)
 
     def test_detects_a_changed_save_counter(self) -> None:
         previous = status(2026, 7, 7)
-        self.assertTrue(status(2026, 7, 8).load_changed(previous))
-        self.assertTrue(status(2026, 7, 1).load_changed(previous))
-        self.assertFalse(status(2026, 7, 7).load_changed(previous))
-        self.assertFalse(status(2026, 7, None).load_changed(previous))
-        self.assertFalse(status(2026, 7, 7).load_changed(status(2026, 7, None)))
+        self.assertTrue(load_changed(previous, status(2026, 7, 8)))
+        self.assertTrue(load_changed(previous, status(2026, 7, 1)))
+        self.assertFalse(load_changed(previous, status(2026, 7, 7)))
+        self.assertFalse(load_changed(previous, status(2026, 7, None)))
+        self.assertFalse(load_changed(status(2026, 7, None), status(2026, 7, 7)))
 
 
 class CompareTests(unittest.TestCase):

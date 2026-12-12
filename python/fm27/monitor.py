@@ -46,6 +46,47 @@ def month_label(status: Status) -> str:
     return f"{status.year:04}-{status.month:02}"
 
 
+def months_since(previous: Status, current: Status) -> int:
+    """计算两轮状态之间的月份差。
+
+    Args:
+        previous: 上一次状态。
+        current: 这一次状态。
+
+    Returns:
+        月份差；负数表示日期倒退。
+
+    Raises:
+        ValueError: 任一次状态没有可用的年月。
+    """
+    if (
+        previous.year is None
+        or previous.month is None
+        or current.year is None
+        or current.month is None
+    ):
+        raise ValueError("the game date is not available")
+    return (current.year - previous.year) * 12 + current.month - previous.month
+
+
+def load_changed(previous: Status, current: Status) -> bool:
+    """判断两轮状态之间是否读过存档。
+
+    Args:
+        previous: 上一次状态。
+        current: 这一次状态。
+
+    Returns:
+        两次 `loads` 都有值且不相等时返回 `True`；任一次读不到存档数时
+        无法判断，返回 `False`。
+    """
+    return (
+        previous.loads is not None
+        and current.loads is not None
+        and previous.loads != current.loads
+    )
+
+
 def compare(previous: Status, current: Status) -> MonthAction:
     """比较两轮状态。
 
@@ -62,10 +103,10 @@ def compare(previous: Status, current: Status) -> MonthAction:
     Raises:
         MonthError: 月份差大于 1（跳月）或小于 0（日期倒退）。
     """
-    if current.load_changed(previous):
+    if load_changed(previous, current):
         return MonthAction.LOADED
 
-    gap = current.months_since(previous)
+    gap = months_since(previous, current)
     if gap == 0:
         return MonthAction.UNCHANGED
     if gap == 1:

@@ -68,43 +68,6 @@ class Status:
             loads=raw.get("loads"),
         )
 
-    def months_since(self, previous: Status) -> int:
-        """计算距离 `previous` 的月份差。
-
-        Args:
-            previous: 上一次状态。
-
-        Returns:
-            月份差；负数表示日期倒退。
-
-        Raises:
-            ValueError: 任一次状态没有可用的年月。
-        """
-        if (
-            self.year is None
-            or self.month is None
-            or previous.year is None
-            or previous.month is None
-        ):
-            raise ValueError("the game date is not available")
-        return (self.year - previous.year) * 12 + self.month - previous.month
-
-    def load_changed(self, previous: Status) -> bool:
-        """判断两次状态之间是否读过存档。
-
-        Args:
-            previous: 上一次状态。
-
-        Returns:
-            两次 `loads` 都有值且不相等时返回 `True`；任一次读不到存档数时
-            无法判断，返回 `False`。
-        """
-        return (
-            previous.loads is not None
-            and self.loads is not None
-            and previous.loads != self.loads
-        )
-
 
 @dataclass(frozen=True)
 class Player:
