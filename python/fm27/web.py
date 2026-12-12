@@ -32,41 +32,34 @@ PORT = 8765
 # 页面只展示最近这些行日志。
 LOG_LIMIT = 200
 
-# 后台线程写、HTTP 线程读；所有读写都持这把锁。
-_lock = threading.Lock()
-_state: dict[str, object] = {
-    "status": None,
-    "logs": deque(maxlen=LOG_LIMIT),
-}
+# 只有后台线程写日志。快照是不可变的，整块替换；HTTP 线程只读引用，
+# 所以不需要锁。
+_logs: deque[str] = deque(maxlen=LOG_LIMIT)
+_snapshot: dict[str, object] = {"status": None, "logs": ()}
 
 
 def _log(message: str) -> None:
-    """带 `HH:MM:SS` 前缀把一条日志放进快照。"""
-    line = f"{time.strftime('%H:%M:%S')}  {message}"
-    with _lock:
-        logs = _state["logs"]
-        assert isinstance(logs, deque)
-        logs.append(line)
+    """带 `HH:MM:SS` 前缀记录一行，并刷新快照。"""
+    global _snapshot
+    _logs.append(f"{time.strftime('%H:%M:%S')}  {message}")
+    _snapshot = {"status": _snapshot["status"], "logs": tuple(_logs)}
 
 
 def _publish(status: Status) -> None:
     """用本轮状态替换快照。"""
-    with _lock:
-        _state["status"] = {
+    global _snapshot
+    _snapshot = {
+        "status": {
             "game_date": status.game_date,
             "loads": status.loads,
-        }
+        },
+        "logs": tuple(_logs),
+    }
 
 
 def state() -> dict[str, object]:
     """返回当前快照，供 HTTP 响应序列化。"""
-    with _lock:
-        logs = _state["logs"]
-        assert isinstance(logs, deque)
-        return {
-            "status": _state["status"],
-            "logs": list(logs),
-        }
+    return _snapshot
 
 
 def _watch(stop: threading.Event, server: _Server) -> None:
