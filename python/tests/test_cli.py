@@ -97,16 +97,6 @@ class CommandTests(unittest.TestCase):
         self.assertIn("2026-07-13", out)
         self.assertIn("Loads      1", out)
 
-    def test_players_prints_the_table(self) -> None:
-        bridge = FakeBridge()
-
-        code, out, _ = self.run_main(["players"], bridge)
-
-        self.assertEqual(code, 0)
-        self.assertIn("UID", out)
-        self.assertIn("A B", out)
-        self.assertIn("23.0", out)
-
     def test_reports_a_bridge_error(self) -> None:
         out = io.StringIO()
         err = io.StringIO()

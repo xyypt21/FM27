@@ -11,8 +11,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `boost.py`：年龄档、PA 上限和增长计划；
 - `monitor.py`：比较两次日期，判断月份前进或读档；
 - `controller.py`：桥会话、增长计划、自动写入和月份监视；
-- `table.py`：等宽文本表格；
-- `output.py`：`Status` 和 `Player` 的终端文字；
+- `output.py`：`Status` 的终端文字；
 - `watch.py`：`watch` 的定时循环和日志格式；
 - `web.py`：本地网页端，页面、快照和后台监视；
 - `cli.py`：参数解析、命令分发和一次性命令；
@@ -35,7 +34,6 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 
 ```text
 python -m fm27 status
-python -m fm27 players
 python -m fm27 watch
 python -m fm27.web
 ```

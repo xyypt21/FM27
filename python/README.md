@@ -31,7 +31,6 @@ cargo build
 ```text
 python main.py
 python -m fm27 status
-python -m fm27 players
 python -m fm27 watch
 python -m fm27.web
 ```
@@ -45,7 +44,6 @@ python -m fm27.web
 各命令的作用：
 
 - `status`：只读一次游戏日期和存档计数，打印后退出；
-- `players`：读取主控球队球员，按年龄排序打印 UID、姓名、年龄、CA 和 PA；
 - `watch`：每 10 秒检查一次日期，月份前进时自动写入，按 `Ctrl+C` 停止；
 - `web`：常驻网页端，后台自动监视月份，浏览器打开 `http://127.0.0.1:8765`，按 `Ctrl+C` 停止。
 
@@ -139,8 +137,7 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
-    table.py       等宽文本表格
-    output.py      Status 和 Player 的终端文字
+    output.py      Status 的终端文字
     watch.py       watch 的定时循环和日志格式
     web.py         本地网页端：页面、快照和后台监视
     cli.py         参数解析、命令分发和一次性命令
@@ -163,7 +160,6 @@ __main__.py
        │         ├─ boost.py ───► model.py
        │         └─ monitor.py ─► model.py
        ├─ output.py
-       │    ├─ table.py
        │    └─ model.py
        ├─ bridge.py ──► model.py
        └─ boost.py ───► model.py
@@ -174,7 +170,7 @@ main.py
        └─ model.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`table.py` 只拼表格，`output.py` 再组合 `table.py` 和 `model.py`。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`watch.py` 只做定时循环，`cli.py` 只做参数解析和命令分发。`web.py` 复用同一个控制器，只再加 HTTP 和快照。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`output.py` 只组合 `model.py` 的 `Status`。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`watch.py` 只做定时循环，`cli.py` 只做参数解析和命令分发。`web.py` 复用同一个控制器，只再加 HTTP 和快照。
 
 ## 推荐阅读顺序
 
@@ -184,13 +180,12 @@ main.py
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次观察，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `table.py`：等宽表格宽度和补齐；
-8. `output.py`：`Status` 和 `Player` 的终端文字；
-9. `watch.py`：`watch` 的定时循环和日志格式；
-10. `web.py`：本地页面、快照和后台监视；
-11. `cli.py`：参数解析、命令分发和一次性命令；
-12. `__main__.py`：`python -m fm27` 的入口；
-13. `main.py`：双击启动网页端的入口。
+7. `output.py`：`Status` 的终端文字；
+8. `watch.py`：`watch` 的定时循环和日志格式；
+9. `web.py`：本地页面、快照和后台监视；
+10. `cli.py`：参数解析、命令分发和一次性命令；
+11. `__main__.py`：`python -m fm27` 的入口；
+12. `main.py`：双击启动网页端的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 

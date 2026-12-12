@@ -1,13 +1,12 @@
-"""命令行：读取状态、打印名单和持续监视。
+"""命令行：读取状态和持续监视。
 
-`cli.py` 只负责参数解析、命令分发和一次性命令。表格在 `table.py`，状态和名单
-文字在 `output.py`，月份监视循环在 `watch.py`，增长规则在 `boost.py`。
+`cli.py` 只负责参数解析、命令分发和一次性命令。状态文字在 `output.py`，
+月份监视循环在 `watch.py`，增长规则在 `boost.py`。
 
 命令：
 
 ```text
 python -m fm27 status
-python -m fm27 players
 python -m fm27 watch [增长参数]
 ```
 
@@ -23,7 +22,7 @@ from collections.abc import Sequence
 from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
 from .bridge import Bridge, BridgeError
-from .output import players_text, status_text
+from .output import status_text
 from .watch import run_watch
 
 
@@ -39,23 +38,6 @@ def run_status() -> int:
     bridge = Bridge.start()
     status = bridge.status()
     print(status_text(status))
-    return 0
-
-
-def run_players() -> int:
-    """启动桥、打印一次球员名单后退出。
-
-    Returns:
-        进程退出码，正常时是 `0`。
-
-    Raises:
-        BridgeError: 桥启动或读取失败。
-    """
-    bridge = Bridge.start()
-    status, players = bridge.status(), bridge.players()
-    print(status_text(status))
-    print()
-    print(players_text(players))
     return 0
 
 
@@ -128,16 +110,15 @@ def build_parser() -> argparse.ArgumentParser:
     """构造 `fm27` 的 argparse 解析器。
 
     Returns:
-        带有 `status`、`players` 和 `watch` 子命令的解析器。
+        带有 `status` 和 `watch` 子命令的解析器。
     """
     parser = argparse.ArgumentParser(
         prog="fm27",
-        description="Read FM27 status and players, or watch months for CA growth.",
+        description="Read FM27 status or watch months for CA growth.",
     )
     commands = parser.add_subparsers(dest="command", metavar="command")
 
     commands.add_parser("status", help="print the game date and save counter")
-    commands.add_parser("players", help="print the human team players")
 
     watch = commands.add_parser("watch", help="write CA when the month advances")
     add_growth_options(watch)
@@ -164,8 +145,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "status":
             return run_status()
-        if args.command == "players":
-            return run_players()
 
         delta, ages = settings_from(args)
         return run_watch(delta, ages)
