@@ -56,11 +56,6 @@ def _publish(status: Status) -> None:
     }
 
 
-def state() -> dict[str, object]:
-    """返回当前快照，供 HTTP 响应序列化。"""
-    return _snapshot
-
-
 def _watch(stop: threading.Event, server: _Server) -> None:
     """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
     controller = Controller(_log)
@@ -95,7 +90,7 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self._send(200, "text/html; charset=utf-8", _PAGE.encode("utf-8"))
         elif self.path == "/api/state":
-            body = json.dumps(state(), ensure_ascii=False)
+            body = json.dumps(_snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body.encode("utf-8"))
         else:
             self._send(404, "text/plain; charset=utf-8", b"not found")

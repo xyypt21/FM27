@@ -18,7 +18,7 @@ class WebStateTests(unittest.TestCase):
     def test_publish_exposes_status(self) -> None:
         web._publish(Status("2026-07-13", 1))
 
-        snapshot = web.state()
+        snapshot = web._snapshot
 
         self.assertEqual(
             snapshot["status"], {"game_date": "2026-07-13", "loads": 1}
@@ -28,7 +28,7 @@ class WebStateTests(unittest.TestCase):
         web._log("first")
         web._log("second")
 
-        logs = web.state()["logs"]
+        logs = web._snapshot["logs"]
 
         self.assertTrue(logs[-2].endswith("  first"))
         self.assertTrue(logs[-1].endswith("  second"))
@@ -42,7 +42,7 @@ class WebStateTests(unittest.TestCase):
 
         self.assertTrue(stop.is_set())
         self.assertTrue(server.shutdown_called)
-        self.assertTrue(web.state()["logs"][-1].endswith("  watch error: gone"))
+        self.assertTrue(web._snapshot["logs"][-1].endswith("  watch error: gone"))
 
 
 if __name__ == "__main__":
