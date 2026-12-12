@@ -5,8 +5,8 @@ from fm27.monitor import (
     MonthAction,
     MonthError,
     compare,
+    is_loaded,
     load_changed,
-    month_label,
     months_since,
 )
 
@@ -16,10 +16,11 @@ def status(year: int, month: int, loads: int | None) -> Status:
 
 
 class StatusMonthTests(unittest.TestCase):
-    def test_labels_the_month(self) -> None:
-        self.assertEqual(month_label(status(2026, 7, None)), "2026-07")
-        self.assertEqual(month_label(status(2027, 1, None)), "2027-01")
-        self.assertEqual(month_label(Status(None, None)), "unknown")
+    def test_requires_a_date_and_a_load_count(self) -> None:
+        self.assertTrue(is_loaded(status(2026, 7, 3)))
+        self.assertFalse(is_loaded(Status(None, 3)))
+        self.assertFalse(is_loaded(Status("2026-07-13", None)))
+        self.assertFalse(is_loaded(Status("not a date", 3)))
 
     def test_measures_the_month_gap(self) -> None:
         previous = status(2026, 7, 3)

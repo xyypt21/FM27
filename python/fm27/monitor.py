@@ -32,18 +32,20 @@ class MonthAction(Enum):
     ADVANCED = "advanced"
 
 
-def month_label(status: Status) -> str:
-    """返回 `YYYY-MM` 形式的月份标签。
+def is_loaded(status: Status) -> bool:
+    """判断游戏是否已经读档。
 
     Args:
         status: 一轮游戏状态。
 
     Returns:
-        月份标签；没有可用年月时返回 `"unknown"`。
+        年、月、存档计数都可用时返回 `True`。
     """
-    if status.year is None or status.month is None:
-        return "unknown"
-    return f"{status.year:04}-{status.month:02}"
+    return (
+        status.year is not None
+        and status.month is not None
+        and status.loads is not None
+    )
 
 
 def months_since(previous: Status, current: Status) -> int:
@@ -113,9 +115,9 @@ def compare(previous: Status, current: Status) -> MonthAction:
         return MonthAction.ADVANCED
     if gap > 1:
         raise MonthError(
-            f"month jumped from {month_label(previous)} to {month_label(current)}; "
+            f"month jumped from {previous.game_date} to {current.game_date}; "
             "expected one month at a time"
         )
     raise MonthError(
-        f"date moved back from {month_label(previous)} to {month_label(current)}"
+        f"date moved back from {previous.game_date} to {current.game_date}"
     )

@@ -74,7 +74,7 @@ class ControllerTests(unittest.TestCase):
             controller.tick()
 
         self.assertEqual([change.new_ca for change in bridge.written], [101])
-        self.assertEqual(logs[-1], "2026-08: wrote CA for 1 players")
+        self.assertEqual(logs[-1], "2026-08-13: wrote CA for 1 players")
         self.assertFalse(any("would gain" in line for line in logs))
 
     def test_tick_propagates_bridge_errors_without_reconnecting(self) -> None:
