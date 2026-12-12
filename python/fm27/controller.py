@@ -1,33 +1,32 @@
-"""桥会话、增长计划、自动写入和月份监视。
+"""月份状态机：比较日期，决定等待、重读还是写入。
 
-`Controller` 不直接输出：日志通过构造时传入的回调交给调用方，所以状态机可以
-单独测试。网页端把 `state.log` 作为回调传入，终端和网页因此拿到相同的日志。
+桥会话和增长计算在 `session.py`。`Controller` 只保存基线和等待状态，所有
+日志通过构造时传入的回调发出。
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import boost
 from .boost import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
-from .bridge import Bridge
 from .model import CaChange, Status
 from .monitor import MonthError, is_loaded, load_changed, month_step
+from .session import Session
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000
 
 
 class Controller:
-    """管理桥的启动、增长计划、自动写入和每月轮询。
+    """按月份驱动桥会话。
 
-    保存当前桥、基线状态和增长参数。所有运行日志都通过构造时传入的回调发出。
-    桥出错时异常向上抛出，由调用方退出程序，不再自动重连。
+    保存基线状态和增长参数。桥出错时异常向上抛出，由调用方退出程序，不再
+    自动重连。
 
     Attributes:
-        _bridge: 当前桥进程；未启动时为 `None`。
+        _session: 桥会话和增长参数。
         _baseline: 上一次月份状态，用于和下一轮比较。
-        _growth: 当前的 `delta` 和四个年龄档，整块替换。
+        _waiting_for_save: 是否已经记录过“等待读档”，避免每轮刷日志。
     """
 
     def __init__(
@@ -44,15 +43,9 @@ class Controller:
             ages: 四个年龄档。
         """
         self._log = log
-        self._bridge: Bridge | None = None
+        self._session = Session(log, delta, ages)
         self._baseline: Status | None = None
         self._waiting_for_save = False
-        self._growth: tuple[int, AbilityAges] = (delta, ages)
-        self._log(
-            "growth settings: "
-            f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
-            f"{ages.ninety_age}/{ages.growth_age}"
-        )
 
     def update(self, delta: int, ages: AbilityAges) -> None:
         """更新增长参数，下一轮 `tick` 生效。
@@ -61,26 +54,7 @@ class Controller:
             delta: 每月增加的 CA。
             ages: 四个年龄档。
         """
-        self._growth = (delta, ages)
-        self._log(
-            "growth settings updated: "
-            f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
-            f"{ages.ninety_age}/{ages.growth_age}"
-        )
-
-    def _ensure_bridge(self) -> Bridge:
-        """返回当前桥；未启动时先启动并记一行日志。
-
-        Returns:
-            已启动的桥。
-
-        Raises:
-            BridgeError: 桥可执行文件不存在。
-        """
-        if self._bridge is None:
-            self._bridge = Bridge.start()
-            self._log("started the bridge; connecting read-only")
-        return self._bridge
+        self._session.update(delta, ages)
 
     def tick(self) -> Status:
         """执行一次月份检查；桥错误向上抛出。
@@ -93,14 +67,13 @@ class Controller:
             本轮读到的 `Status`。
 
         Raises:
-            BridgeError: 桥启动、读取或写入失败。
+            BridgeError: 桥启动或读取失败。
             OSError: 桥进程的管道读写失败。
             RuntimeError: 有 CA 写入失败。
         """
-        bridge = self._ensure_bridge()
-        status = bridge.status()
+        status = self._session.status()
         try:
-            self._check_month(bridge, status)
+            self._check_month(status)
         except MonthError as error:
             self._baseline = None
             self._log(f"month check failed: {error}; baseline reset")
@@ -123,11 +96,9 @@ class Controller:
         """
         if not is_loaded(status):
             return ()
-        players = self._ensure_bridge().players()
-        delta, ages = self._growth
-        return boost.plan(players, delta, ages)
+        return self._session.preview()
 
-    def _check_month(self, bridge: Bridge, status: Status) -> None:
+    def _check_month(self, status: Status) -> None:
         """根据日期和基线选择这一轮的动作。"""
         if not is_loaded(status):
             if not self._waiting_for_save:
@@ -137,38 +108,40 @@ class Controller:
         self._waiting_for_save = False
 
         if self._baseline is None:
-            self._start_watching(bridge, status)
+            self._start_watching(status)
             return
 
         previous = self._baseline
         self._baseline = status
         if load_changed(previous, status):
-            self._reload(bridge, status)
+            self._reload(status)
         elif month_step(previous, status) == 1:
-            self._grow(bridge, status)
+            self._grow(status)
 
-    def _start_watching(self, bridge: Bridge, now: Status) -> None:
+    def _start_watching(self, status: Status) -> None:
         """首次读到日期：读取球员、记录基线并记一行开始日志。"""
-        players = bridge.players()
-        self._baseline = now
-        self._log(f"watching from {now.game_date}; loaded {len(players)} players")
-
-    def _reload(self, bridge: Bridge, now: Status) -> None:
-        """读档后重新读取球员并重置基线。"""
-        players = bridge.players()
+        players = self._session.players()
+        self._baseline = status
         self._log(
-            f"save loaded; reloaded {len(players)} players, "
-            f"baseline reset to {now.game_date}"
+            f"watching from {status.game_date}; loaded {len(players)} players"
         )
 
-    def _grow(self, bridge: Bridge, now: Status) -> None:
+    def _reload(self, status: Status) -> None:
+        """读档后重新读取球员并重置基线。"""
+        players = self._session.players()
+        self._log(
+            f"save loaded; reloaded {len(players)} players, "
+            f"baseline reset to {status.game_date}"
+        )
+
+    def _grow(self, status: Status) -> None:
         """月份前进：生成计划并写入。"""
-        changes = self.preview(now)
+        changes = self.preview(status)
         if not changes:
-            self._log(f"{now.game_date}: no CA changes")
+            self._log(f"{status.game_date}: no CA changes")
             return
 
-        result = bridge.write_ca(changes)
+        result = self._session.write(changes)
         if result.failed:
             reasons = "; ".join(
                 f"{uid}: {reason}"
@@ -176,4 +149,6 @@ class Controller:
             )
             raise RuntimeError(f"{len(result.failed)} writes failed: {reasons}")
 
-        self._log(f"{now.game_date}: wrote CA for {len(result.written)} players")
+        self._log(
+            f"{status.game_date}: wrote CA for {len(result.written)} players"
+        )

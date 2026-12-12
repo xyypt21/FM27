@@ -124,7 +124,8 @@ python/
     model.py       Status、Player、CaChange、WriteResult
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
-    controller.py  桥会话、增长计划、自动写入和月份监视
+    session.py     桥会话：懒启动、读取、预览和写入
+    controller.py  月份状态机：等待、重读和写入时机
     config.py      增长参数的读取、校验和保存
     web.py         本地网页端：快照和后台监视
     page.html      页面模板：把快照渲染成 HTML
@@ -133,7 +134,7 @@ python/
   tests/          不需要游戏的单元测试
 ```
 
-`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`web.py` 使用 `controller.py` 的月份状态机，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`。
+`bridge.py` 不包含 FM 读取逻辑；它只是 `rust/src/protocol.rs` 的客户端。`session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `boost.py` 里实现一份。`web.py` 只监听 `127.0.0.1`。
 
 ## 依赖顺序
 
@@ -143,8 +144,9 @@ python/
 main.py
   └─ web.py
        ├─ controller.py
-       │    ├─ bridge.py ──► model.py
-       │    ├─ boost.py ───► model.py
+       │    ├─ session.py
+       │    │    ├─ bridge.py ──► model.py
+       │    │    └─ boost.py ───► model.py
        │    └─ monitor.py ─► model.py
        ├─ config.py ──► boost.py ──► model.py
        ├─ bridge.py ──► model.py
@@ -154,7 +156,7 @@ __main__.py
   └─ web.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`config.py` 读写 `fm27.json` 并复用 `boost.py` 的校验。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`session.py` 组合 `bridge.py` 和 `boost.py`；`controller.py` 组合 `session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `boost.py` 的校验。`web.py` 在控制器外面加 HTTP 和快照，并读取 `page.html` 填入当前状态。
 
 ## 推荐阅读顺序
 
@@ -163,12 +165,13 @@ __main__.py
 3. `bridge.py`：桥进程的生命周期、JSON 收发和协议错误；
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次状态，判断月份前进或读档；
-6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `config.py`：增长参数的读取、校验和保存；
-8. `web.py`：快照、后台监视、HTTP 路由和配置表单；
-9. `page.html`：页面模板：把快照渲染成 HTML；
-10. `__main__.py`：`python -m fm27` 的入口；
-11. `main.py`：启动网页端并打开浏览器。
+6. `session.py`：桥会话：懒启动、读取、预览和写入；
+7. `controller.py`：月份状态机：等待、重读和写入时机；
+8. `config.py`：增长参数的读取、校验和保存；
+9. `web.py`：快照、后台监视、HTTP 路由和配置表单；
+10. `page.html`：页面模板：把快照渲染成 HTML；
+11. `__main__.py`：`python -m fm27` 的入口；
+12. `main.py`：启动网页端并打开浏览器。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 
