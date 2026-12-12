@@ -60,6 +60,7 @@ class WebStateTests(unittest.TestCase):
                 "age": "18.0",
                 "current_ability": 100,
                 "new_ca": 101,
+                "ceiling": 120,
                 "potential_ability": 120,
             },
         )
