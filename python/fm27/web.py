@@ -19,11 +19,12 @@ from __future__ import annotations
 import json
 import threading
 from collections import deque
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 
 from .bridge import BridgeError
 from .controller import POLL_INTERVAL_MS, Controller, log
 from .model import Status
+from .page import PAGE, QuietHandler
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -82,21 +83,13 @@ class _Server(ThreadingHTTPServer):
     allow_reuse_address = False
 
 
-class _QuietHandler(BaseHTTPRequestHandler):
-    """关闭默认的每请求访问日志，避免轮询刷屏。"""
-
-    def log_message(self, format: str, *args: object) -> None:
-        """忽略请求日志。"""
-        del format, args
-
-
-class _Handler(_QuietHandler):
+class _Handler(QuietHandler):
     """只处理页面和快照两个 GET 路径。"""
 
     def do_GET(self) -> None:
         """返回内嵌页面或当前快照。"""
         if self.path == "/":
-            self._send(200, "text/html; charset=utf-8", _PAGE.encode("utf-8"))
+            self._send(200, "text/html; charset=utf-8", PAGE.encode("utf-8"))
         elif self.path == "/api/state":
             body = json.dumps(_snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body.encode("utf-8"))
@@ -133,53 +126,6 @@ def main() -> int:
         server.server_close()
         thread.join(timeout=5)
     return 0
-
-
-_PAGE = """<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FM27</title>
-<style>
-  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; color: #222; }
-  h1 { font-size: 20px; margin: 0 0 16px; }
-  h2 { font-size: 15px; margin: 0 0 8px; }
-  section { margin-bottom: 24px; }
-  #log { background: #f6f6f6; padding: 8px; height: 180px; overflow: auto; margin: 0; }
-  .value { font-variant-numeric: tabular-nums; }
-</style>
-<h1>FM27</h1>
-<section>
-  <h2>Status</h2>
-  <div>Game date <strong id="date" class="value">unknown</strong></div>
-  <div>Loads <strong id="loads" class="value">unknown</strong></div>
-</section>
-<section>
-  <h2>Log</h2>
-  <pre id="log"></pre>
-</section>
-<script>
-async function poll() {
-  try {
-    const response = await fetch("/api/state");
-    const state = await response.json();
-    const status = state.status || {};
-    document.querySelector("#date").textContent = status.game_date || "unknown";
-    document.querySelector("#loads").textContent =
-      status.loads === null || status.loads === undefined ? "unknown" : status.loads;
-    const log = document.querySelector("#log");
-    log.textContent = state.logs.join("\\n");
-    log.scrollTop = log.scrollHeight;
-  } catch (error) {
-    document.querySelector("#date").textContent = "disconnected";
-  }
-  setTimeout(poll, 2000);
-}
-
-poll();
-</script>
-</html>
-"""
 
 
 if __name__ == "__main__":

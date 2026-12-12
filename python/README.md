@@ -108,7 +108,8 @@ python/
     boost.py       年龄档、校验和计划
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
-    web.py         本地网页端：页面、快照和后台监视
+    web.py         本地网页端：快照和后台监视
+    page.py        内嵌页面和静默 HTTP 基类
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
@@ -126,6 +127,7 @@ main.py
        │    ├─ bridge.py ──► model.py
        │    ├─ boost.py ───► model.py
        │    └─ monitor.py ─► model.py
+       ├─ page.py
        ├─ bridge.py ──► model.py
        └─ model.py
 
@@ -133,7 +135,7 @@ __main__.py
   └─ web.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`web.py` 在控制器外面加 HTTP 和快照。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`web.py` 在控制器外面加 HTTP 和快照，`page.py` 只放页面和静默 HTTP 基类。
 
 ## 推荐阅读顺序
 
@@ -143,9 +145,10 @@ __main__.py
 4. `boost.py`：年龄档、PA 上限和增长计划；
 5. `monitor.py`：比较两次状态，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
-7. `web.py`：本地页面、快照和后台监视；
-8. `__main__.py`：`python -m fm27` 的入口；
-9. `main.py`：双击启动网页端的入口。
+7. `web.py`：快照、后台监视和 HTTP 路由；
+8. `page.py`：内嵌页面和静默 HTTP 基类；
+9. `__main__.py`：`python -m fm27` 的入口；
+10. `main.py`：双击启动网页端的入口。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 
