@@ -9,8 +9,8 @@
 use fmlibre_core::Session;
 use serde_json::{Value, json};
 
-use crate::human::human_team_players;
-use crate::players::write_player_ability;
+use crate::human::read_players;
+use crate::players::write_player_ca;
 use crate::protocol::CaChange;
 
 /// 读取游戏日期和存档计数；读不到的字段是 null。
@@ -30,19 +30,19 @@ pub(crate) fn status(session: &Session) -> Value {
 ///
 /// 读取俱乐部、球队或球员失败，或检测到重复时返回错误。
 pub(crate) fn players(session: &Session) -> Result<Value, String> {
-    let players = human_team_players(session)?;
+    let players = read_players(session)?;
     Ok(json!({ "players": players }))
 }
 
 /// 逐条写入 CA，单条失败写在独立的 `failed` 里，不影响其他条目。
 ///
-/// 每条都调用 [`write_player_ability`]；单条失败只进入 `failed`，所以整批写入不会
+/// 每条都调用 [`write_player_ca`]；单条失败只进入 `failed`，所以整批写入不会
 /// 因为某一条失败而中止。
 pub(crate) fn write_ca(session: &Session, changes: Vec<CaChange>) -> Value {
     let mut written = Vec::new();
     let mut failed = Vec::new();
     for CaChange { player, new_ca } in changes {
-        match write_player_ability(session, &player, new_ca) {
+        match write_player_ca(session, &player, new_ca) {
             Ok(()) => written.push(json!({ "uid": player.uid, "new_ca": new_ca })),
             Err(error) => failed.push(json!({ "uid": player.uid, "reason": error })),
         }

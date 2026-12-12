@@ -30,7 +30,7 @@ const TEAM_CLASS: &str = "db::TEAM";
 ///
 /// 当前 build 没有放置训练经理、训练经理找不到、任一步内存读取失败，或读到的对象
 /// 不是 `db::CLUB` 时返回错误。
-pub(crate) fn managed_club(session: &Session) -> Result<u64, String> {
+pub(crate) fn read_managed_club(session: &Session) -> Result<u64, String> {
     let familiarity = session
         .layout
         .familiarity
@@ -60,7 +60,7 @@ pub(crate) fn managed_club(session: &Session) -> Result<u64, String> {
 /// # Errors
 ///
 /// 列表不是合法的指针列表，或其中某项不是 `db::TEAM` 时返回错误。
-pub(crate) fn affiliated_teams(session: &Session, club: u64) -> Result<Vec<u64>, String> {
+pub(crate) fn read_affiliated_teams(session: &Session, club: u64) -> Result<Vec<u64>, String> {
     let Some(offset) = session.layout.club.linked_teams else {
         return Ok(Vec::new());
     };

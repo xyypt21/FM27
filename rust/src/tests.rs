@@ -7,7 +7,7 @@ use fmlibre_core::FmDate;
 use serde_json::json;
 
 use crate::ability::{age_in_tenths, validate_abilities};
-use crate::human::duplicate;
+use crate::human::validate_unique;
 use crate::players::Player;
 use crate::protocol::{CaChange, Command, failure};
 
@@ -81,20 +81,20 @@ fn encodes_an_error_response() {
 
 #[test]
 fn rejects_an_empty_list() {
-    assert_eq!(duplicate(&[]), Err("the list is empty".to_owned()));
+    assert_eq!(validate_unique(&[]), Err("the list is empty".to_owned()));
 }
 
 #[test]
 fn describes_a_repeated_value_in_hexadecimal() {
     assert_eq!(
-        duplicate(&[0x10, 0x20, 0x10]),
+        validate_unique(&[0x10, 0x20, 0x10]),
         Err("0x10 appears more than once".to_owned())
     );
 }
 
 #[test]
 fn accepts_unique_values() {
-    assert_eq!(duplicate(&[1, 2, 3]), Ok(()));
+    assert_eq!(validate_unique(&[1, 2, 3]), Ok(()));
 }
 
 #[test]

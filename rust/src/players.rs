@@ -2,7 +2,7 @@
 //!
 //! 先用 RTTI 类名确认对象类型，再按类选择人员区块偏移：普通球员用 0，球员兼教练用
 //! `0xF8`。关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
-//! [`player_shift`] 归类后由调用方跳过。
+//! [`read_player_shift`] 归类后由调用方跳过。
 //!
 //! 读取字段的顺序是 UID、姓名、出生日期、CA、PA；出生日期只用来算年龄，不进入
 //! [`Player`]。类名不对、字段读不出或能力值超出范围都返回错误，不返回半个球员。
@@ -55,7 +55,7 @@ pub(crate) struct Player {
 /// # Errors
 ///
 /// 读不出类名，或类名不是已知的球员类时返回错误。
-pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>, String> {
+pub(crate) fn read_player_shift(session: &Session, object: u64) -> Result<Option<u64>, String> {
     let class = class_of(&session.process, &session.plugin, object)
         .ok_or_else(|| format!("player object {object:#x}: could not read the class"))?;
     if class == mangled(PLAYER_CLASS) {
@@ -83,7 +83,7 @@ pub(crate) fn player_shift(session: &Session, object: u64) -> Result<Option<u64>
 /// 校验失败时返回错误。不会返回缺字段的球员。
 pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player_shift(session, object)? else {
+    let Some(shift) = read_player_shift(session, object)? else {
         return Ok(None);
     };
     let at = |offset: u64| object + p.at(offset, shift);
@@ -129,7 +129,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
 ///
 /// 会话只读、新 CA 不在 `1..=200`、球员是灰人、UID 或旧 CA 与计划不一致、PA 读不出、
 /// 新 CA 高于 PA，或写入后回读不一致时返回错误。任一步失败都不会重试。
-pub(crate) fn write_player_ability(
+pub(crate) fn write_player_ca(
     session: &Session,
     player: &Player,
     new_ca: u16,
