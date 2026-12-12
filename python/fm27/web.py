@@ -61,40 +61,38 @@ class _State:
             "logs": self.snapshot["logs"],
         }
 
+    def render(self) -> str:
+        """把当前快照渲染成页面。"""
+        snapshot = self.snapshot
+        status = snapshot["status"] or {}
+        date = status.get("game_date") or "unknown"
+        loads = status.get("loads")
+        return _PAGE.substitute(
+            date=escape(str(date)),
+            loads=escape("unknown" if loads is None else str(loads)),
+            logs=escape("\n".join(snapshot["logs"])),
+        )
+
 
 _state = _State()
-
-
-def _render() -> str:
-    """把当前快照渲染成页面。"""
-    snapshot = _state.snapshot
-    status = snapshot["status"] or {}
-    date = status.get("game_date") or "unknown"
-    loads = status.get("loads")
-    return _PAGE.substitute(
-        date=escape(str(date)),
-        loads=escape("unknown" if loads is None else str(loads)),
-        logs=escape("\n".join(snapshot["logs"])),
-    )
-
-
-def _watch(stop: threading.Event, server: _Server) -> None:
-    """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
-    controller = Controller(_state.log)
-    try:
-        while not stop.is_set():
-            _state.publish(controller.tick())
-            stop.wait(POLL_INTERVAL_MS / 1000)
-    except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
-        _state.log(f"watch error: {error}")
-        stop.set()
-        server.shutdown()
 
 
 class _Server(ThreadingHTTPServer):
     """禁止端口复用，第二个实例必须绑定失败，不能和第一个抢请求。"""
 
     allow_reuse_address = False
+
+    def watch(self, stop: threading.Event) -> None:
+        """后台监视循环；出错时记录日志并停止 HTTP 服务。"""
+        controller = Controller(_state.log)
+        try:
+            while not stop.is_set():
+                _state.publish(controller.tick())
+                stop.wait(POLL_INTERVAL_MS / 1000)
+        except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
+            _state.log(f"watch error: {error}")
+            stop.set()
+            self.shutdown()
 
 
 class _QuietHandler(BaseHTTPRequestHandler):
@@ -111,7 +109,7 @@ class _Handler(_QuietHandler):
     def do_GET(self) -> None:
         """返回页面或当前快照。"""
         if self.path == "/":
-            self._send(200, "text/html; charset=utf-8", _render())
+            self._send(200, "text/html; charset=utf-8", _state.render())
         elif self.path == "/api/state":
             body = json.dumps(_state.snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body)
@@ -136,7 +134,7 @@ def main() -> int:
     """
     stop = threading.Event()
     server = _Server((HOST, PORT), _Handler)
-    thread = threading.Thread(target=_watch, args=(stop, server), daemon=True)
+    thread = threading.Thread(target=server.watch, args=(stop,), daemon=True)
     thread.start()
 
     print(f"fm27 web: http://{HOST}:{PORT}")

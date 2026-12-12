@@ -38,7 +38,7 @@ class WebStateTests(unittest.TestCase):
         server = FakeServer()
         with patch("fm27.web.Controller") as controller:
             controller.return_value.tick.side_effect = RuntimeError("gone")
-            web._watch(stop, server)
+            web._Server.watch(server, stop)
 
         self.assertTrue(stop.is_set())
         self.assertTrue(server.shutdown_called)
