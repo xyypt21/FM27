@@ -10,8 +10,8 @@ SSE 或 WebSocket。
 python -m fm27.web
 ```
 
-默认只监听 `127.0.0.1:8765`，不对外网开放。写入规则、月份状态机仍由
-`controller.py` 负责，这里只发布快照。
+默认只监听 `127.0.0.1:8765`，不对外网开放。端口不允许复用，第二个实例会直接
+绑定失败。写入规则、月份状态机仍由 `controller.py` 负责，这里只发布快照。
 """
 
 from __future__ import annotations
@@ -81,6 +81,12 @@ def _watch(stop: threading.Event) -> None:
         controller.close()
 
 
+class _Server(ThreadingHTTPServer):
+    """禁止端口复用，第二个实例必须绑定失败，不能和第一个抢请求。"""
+
+    allow_reuse_address = False
+
+
 class _Handler(BaseHTTPRequestHandler):
     """只处理页面和快照两个 GET 路径。"""
 
@@ -114,7 +120,7 @@ def main() -> int:
         进程退出码；正常停止时是 `0`。
     """
     stop = threading.Event()
-    server = ThreadingHTTPServer((HOST, PORT), _Handler)
+    server = _Server((HOST, PORT), _Handler)
     thread = threading.Thread(target=_watch, args=(stop,), daemon=True)
     thread.start()
 
