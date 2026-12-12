@@ -24,10 +24,16 @@ class StatusMonthTests(unittest.TestCase):
         previous = status(2026, 7, 3)
         self.assertEqual(month_step(previous, status(2026, 8, 3)), 1)
         self.assertEqual(
-            month_step(status(2026, 12, None), status(2027, 1, 3)),
+            month_step(status(2026, 12, 3), status(2027, 1, 3)),
             1,
         )
         self.assertEqual(month_step(previous, status(2026, 7, 3)), 0)
+
+    def test_rejects_a_status_that_is_not_loaded(self) -> None:
+        with self.assertRaises(ValueError):
+            month_step(Status(None, 3), status(2026, 8, 3))
+        with self.assertRaises(ValueError):
+            month_step(status(2026, 7, 3), Status("2026-08-13", None))
 
     def test_detects_a_changed_save_counter(self) -> None:
         previous = status(2026, 7, 7)
