@@ -1,23 +1,15 @@
-"""网页端的页面和 HTTP 基类。
+"""网页端的 HTML 模板。
 
-`PAGE` 是内嵌页面，`QuietHandler` 显式关掉标准库默认的每请求访问日志，避免
-页面每 2 秒轮询时刷屏。
+`render` 把当前快照写进页面，打开页面就能看到最新状态；页面里的脚本仍会每
+2 秒轮询 `/api/state` 继续更新。
 """
 
 from __future__ import annotations
 
-from http.server import BaseHTTPRequestHandler
+from html import escape
+from string import Template
 
-
-class QuietHandler(BaseHTTPRequestHandler):
-    """关闭默认的每请求访问日志，避免轮询刷屏。"""
-
-    def log_message(self, format: str, *args: object) -> None:
-        """忽略请求日志。"""
-        del format, args
-
-
-PAGE = """<!doctype html>
+_TEMPLATE = Template("""<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,12 +25,12 @@ PAGE = """<!doctype html>
 <h1>FM27</h1>
 <section>
   <h2>Status</h2>
-  <div>Game date <strong id="date" class="value">unknown</strong></div>
-  <div>Loads <strong id="loads" class="value">unknown</strong></div>
+  <div>Game date <strong id="date" class="value">$date</strong></div>
+  <div>Loads <strong id="loads" class="value">$loads</strong></div>
 </section>
 <section>
   <h2>Log</h2>
-  <pre id="log"></pre>
+  <pre id="log">$logs</pre>
 </section>
 <script>
 async function poll() {
@@ -61,4 +53,28 @@ async function poll() {
 poll();
 </script>
 </html>
-"""
+""")
+
+
+def render(status: dict[str, object] | None, logs: tuple[str, ...]) -> str:
+    """把当前快照渲染成页面。
+
+    Args:
+        status: 当前状态快照；还没发布时为 `None`。
+        logs: 最近的日志行。
+
+    Returns:
+        完整的 HTML 页面。
+    """
+    date = "unknown"
+    loads = "unknown"
+    if status is not None:
+        if status.get("game_date"):
+            date = escape(str(status["game_date"]))
+        if status.get("loads") is not None:
+            loads = escape(str(status["loads"]))
+    return _TEMPLATE.substitute(
+        date=date,
+        loads=loads,
+        logs=escape("\n".join(logs)),
+    )

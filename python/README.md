@@ -109,7 +109,7 @@ python/
     monitor.py     月份和读档比较
     controller.py  桥会话、增长计划、自动写入和月份监视
     web.py         本地网页端：快照和后台监视
-    page.py        内嵌页面和静默 HTTP 基类
+    page.py        页面模板：把快照渲染成 HTML
     __main__.py    python -m fm27 入口
   tests/          不需要游戏的单元测试
 ```
@@ -135,7 +135,7 @@ __main__.py
   └─ web.py
 ```
 
-`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`web.py` 在控制器外面加 HTTP 和快照，`page.py` 只放页面和静默 HTTP 基类。
+`model.py` 不依赖本包的其他模块，是最底层的数据类。`bridge.py`、`boost.py` 和 `monitor.py` 都只依赖 `model.py`。`controller.py` 组合这三个模块，负责状态机。`web.py` 在控制器外面加 HTTP 和快照，`page.py` 只把快照渲染成页面。
 
 ## 推荐阅读顺序
 
@@ -146,7 +146,7 @@ __main__.py
 5. `monitor.py`：比较两次状态，判断月份前进或读档；
 6. `controller.py`：桥会话、增长计划、自动写入和月份状态机；
 7. `web.py`：快照、后台监视和 HTTP 路由；
-8. `page.py`：内嵌页面和静默 HTTP 基类；
+8. `page.py`：页面模板：把快照渲染成 HTML；
 9. `__main__.py`：`python -m fm27` 的入口；
 10. `main.py`：双击启动网页端的入口。
 

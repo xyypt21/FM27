@@ -19,12 +19,12 @@ from __future__ import annotations
 import json
 import threading
 from collections import deque
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .bridge import BridgeError
 from .controller import POLL_INTERVAL_MS, Controller, log
 from .model import Status
-from .page import PAGE, QuietHandler
+from .page import render
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -83,13 +83,22 @@ class _Server(ThreadingHTTPServer):
     allow_reuse_address = False
 
 
-class _Handler(QuietHandler):
+class _QuietHandler(BaseHTTPRequestHandler):
+    """关闭默认的每请求访问日志，避免轮询刷屏。"""
+
+    def log_message(self, format: str, *args: object) -> None:
+        """忽略请求日志。"""
+        del format, args
+
+
+class _Handler(_QuietHandler):
     """只处理页面和快照两个 GET 路径。"""
 
     def do_GET(self) -> None:
         """返回内嵌页面或当前快照。"""
         if self.path == "/":
-            self._send(200, "text/html; charset=utf-8", PAGE.encode("utf-8"))
+            page = render(_snapshot["status"], _snapshot["logs"])
+            self._send(200, "text/html; charset=utf-8", page.encode("utf-8"))
         elif self.path == "/api/state":
             body = json.dumps(_snapshot, ensure_ascii=False)
             self._send(200, "application/json; charset=utf-8", body.encode("utf-8"))
