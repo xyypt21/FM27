@@ -49,10 +49,6 @@ class _State:
         self.config = config
         self.snapshot: dict[str, object] = {"status": None, "logs": ()}
 
-    def set_config(self, config: Config) -> None:
-        """更新页面显示的配置。"""
-        self.config = config
-
     def log(self, message: str) -> None:
         """打印带时间前缀的一行，并放进快照。"""
         line = f"{time.strftime('%H:%M:%S')}  {message}"
@@ -165,7 +161,7 @@ class _Handler(_QuietHandler):
             return
 
         config.save()
-        _state.set_config(config)
+        _state.config = config
         controller = getattr(self.server, "controller", None)
         if controller is not None:
             controller.update(config.delta, config.ages)
