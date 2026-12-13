@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .growth import Ages, expected_ca
+from .growth import Ages, forecast
 from .records import Player
 
 Formation = tuple[tuple[str, int], ...]
@@ -141,13 +141,14 @@ class PositionLine:
 
 def _eca(player: Player, delta: int, ages: Ages) -> int:
     """返回球员的 ECA；到达或超过 `growth_age` 时就是当前 CA。"""
-    return expected_ca(
+    result = forecast(
         player.age,
         player.current_ability,
         player.potential_ability,
         delta,
         ages,
     )
+    return player.current_ability if result is None else result[2]
 
 
 def build(

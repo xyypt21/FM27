@@ -18,7 +18,7 @@ CA 上限先按年龄分档，百分比固定，用整数除法 `potential * per
 `age` 由 Rust 在读取球员时按出生日期和游戏日期算好，单位是十分之一年，截断
 到一位小数。Python 直接和四个整岁上限比较：默认档下 17.9 岁仍是 70%，18.0
 岁进入 80%；21.9 岁仍是 90%，22.0 岁进入 PA 档；24.0 岁直接跳过。到达
-`growth_age` 时 `ceiling` 返回 `None`，和 `months_left` 的 0 个月一致。
+`growth_age` 时 `forecast` 返回 `None`，和 `months_left` 的 0 个月一致。
 
 年龄档上限之后再用预期 PA（EPA）封顶：
 
@@ -40,6 +40,9 @@ CA 上限先按年龄分档，百分比固定，用整数除法 `potential * per
 
 不足一年可练时按实际剩余月数增加，所以越接近 `growth_age` 加成越小；到达
 `growth_age` 时 ECA 等于 CA。
+
+年龄档上限、EPA 和 ECA 由 `forecast` 一次算出，`plan` 和阵容表共用同一份
+中间结果。
 """
 
 from __future__ import annotations
@@ -63,32 +66,6 @@ ECA_WINDOW_YEARS = 1
 Ages = tuple[int, int, int, int]
 
 
-def ceiling(age: int, potential: int, ages: Ages) -> int | None:
-    """返回年龄档对应的 CA 上限。
-
-    Args:
-        age: 年龄，单位十分之一年。
-        potential: 球员的 PA。
-        ages: 四个年龄档，顺序见模块说明。
-
-    Returns:
-        PA 按 70%、80%、90% 或 100% 截断后的年龄档上限；到达或超过
-        `growth_age` 时返回 `None`，表示不修改。
-    """
-    growth_age, ninety_age, eighty_age, seventy_age = ages
-    if age < seventy_age * 10:
-        percent = 70
-    elif age < eighty_age * 10:
-        percent = 80
-    elif age < ninety_age * 10:
-        percent = 90
-    elif age < growth_age * 10:
-        percent = 100
-    else:
-        return None
-    return potential * percent // 100
-
-
 def months_left(age: int, ages: Ages) -> int:
     """返回到 `growth_age` 的剩余月数，最多 `EPA_HORIZON_YEARS` 年。
 
@@ -108,14 +85,17 @@ def months_left(age: int, ages: Ages) -> int:
     return min(months, EPA_HORIZON_YEARS * 12)
 
 
-def expected_pa(
+def forecast(
     age: int,
     current: int,
     potential: int,
     delta: int,
     ages: Ages,
-) -> int:
-    """返回预期 PA：按当前速度和剩余时间能走到的 CA。
+) -> tuple[int, int, int] | None:
+    """一次算出最终上限、EPA 和 ECA。
+
+    年龄档上限、EPA 和 ECA 都要用到剩余月数，放在一起算可以避免重复调用
+    `months_left`，也保证三个值用的是同一份中间结果。
 
     Args:
         age: 年龄，单位十分之一年。
@@ -125,42 +105,29 @@ def expected_pa(
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        `min(potential, current + delta * months_left(age))`；到达或超过
-        `growth_age` 时没有剩余时间，直接返回当前 `current`。
+        `(ceiling, expected_pa, expected_ca)`；`ceiling` 已经和 EPA 取小。
+        到达或超过 `growth_age` 时返回 `None`，表示不修改。
     """
-    growth_age, _, _, _ = ages
-    if age >= growth_age * 10:
-        return current
-    return min(potential, current + delta * months_left(age, ages))
+    growth_age, ninety_age, eighty_age, seventy_age = ages
+    if age < seventy_age * 10:
+        percent = 70
+    elif age < eighty_age * 10:
+        percent = 80
+    elif age < ninety_age * 10:
+        percent = 90
+    elif age < growth_age * 10:
+        percent = 100
+    else:
+        return None
 
-
-def expected_ca(
-    age: int,
-    current: int,
-    potential: int,
-    delta: int,
-    ages: Ages,
-) -> int:
-    """返回一年后的预期 CA（ECA）。
-
-    Args:
-        age: 年龄，单位十分之一年。
-        current: 当前 CA。
-        potential: 球员的 PA。
-        delta: 每月增加的 CA。
-        ages: 四个年龄档，顺序见模块说明。
-
-    Returns:
-        `max(current, min(current + delta * min(months_left(age), ECA_WINDOW_YEARS * 12), 最终上限))`；
-        `最终上限` 是 `min(年龄档上限, EPA)`；到达或超过 `growth_age` 时没有
-        上限，直接返回 `current`。
-    """
-    cap = ceiling(age, potential, ages)
-    if cap is None:
-        return current
-    cap = min(cap, expected_pa(age, current, potential, delta, ages))
-    months = min(months_left(age, ages), ECA_WINDOW_YEARS * 12)
-    return max(current, min(current + delta * months, cap))
+    months = months_left(age, ages)
+    expected_pa = min(potential, current + delta * months)
+    ceiling = min(potential * percent // 100, expected_pa)
+    expected_ca = max(
+        current,
+        min(current + delta * min(months, ECA_WINDOW_YEARS * 12), ceiling),
+    )
+    return ceiling, expected_pa, expected_ca
 
 
 def validate_boost(delta: int, ages: Ages) -> None:
@@ -215,18 +182,17 @@ def plan(
 
     changes: list[CaChange] = []
     for player in players:
-        cap = ceiling(player.age, player.potential_ability, ages)
-        if cap is None:
-            continue
-        epa = expected_pa(
+        result = forecast(
             player.age,
             player.current_ability,
             player.potential_ability,
             delta,
             ages,
         )
-        cap = min(cap, epa)
-        new_ca = min(player.current_ability + delta, cap)
+        if result is None:
+            continue
+        ceiling, expected_pa, expected_ca = result
+        new_ca = min(player.current_ability + delta, ceiling)
         if new_ca > player.current_ability:
             changes.append(
                 CaChange(
@@ -239,15 +205,9 @@ def plan(
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
                     positions=player.positions,
-                    ceiling=cap,
-                    expected_pa=epa,
-                    expected_ca=expected_ca(
-                        player.age,
-                        player.current_ability,
-                        player.potential_ability,
-                        delta,
-                        ages,
-                    ),
+                    ceiling=ceiling,
+                    expected_pa=expected_pa,
+                    expected_ca=expected_ca,
                 )
             )
     return tuple(changes)
