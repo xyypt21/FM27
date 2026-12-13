@@ -127,9 +127,9 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     """按阵容表的 ECA 分布给出各位置的补强顺序。
 
     阈值取 ECA 最低的约 20%：把 ECA 从小到大排列，取第
-    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值，至少取一个。ECA 严格小于
-    阈值的行按 `阈值 - ECA + 1` 计入所在位置，再按分数从高到低排列；同分
-    保持阵容表里的位置顺序。
+    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值。ECA 严格小于阈值的行按
+    `阈值 - ECA + 1` 计入所在位置，再按分数从高到低排列；同分保持阵容表里
+    的位置顺序，分数为 0 的位置不返回。
 
     Args:
         rows: `build` 返回的阵容表行。
@@ -141,16 +141,16 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     if not rows:
         return None, ()
     ecas = sorted(row.expected_ca for row in rows)
-    bottom = len(ecas) * BUY_BOTTOM_PERCENT // 100
-    # 至少留一行低于阈值；只有一行时再用 min 收回合法下标。
-    index = min(len(ecas) - 1, max(1, bottom))
-    threshold = ecas[index]
+    threshold = ecas[len(ecas) * BUY_BOTTOM_PERCENT // 100]
     scores: dict[str, int] = {}
     for row in rows:
         scores.setdefault(row.position, 0)
         if row.expected_ca < threshold:
             scores[row.position] += threshold - row.expected_ca + 1
-    ranked = sorted(scores.items(), key=lambda item: -item[1])
+    ranked = sorted(
+        ((position, score) for position, score in scores.items() if score),
+        key=lambda item: -item[1],
+    )
     return threshold, tuple(
         BuyRow(position, score) for position, score in ranked
     )

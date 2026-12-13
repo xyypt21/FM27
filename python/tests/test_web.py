@@ -57,20 +57,41 @@ class WebStateTests(unittest.TestCase):
                 slot=1,
                 name="B",
                 age="20.0",
-                expected_ca=110,
-                expected_pa=110,
+                expected_ca=101,
+                expected_pa=101,
+            ),
+            LineupRow(
+                position="gk",
+                slot=1,
+                name="C",
+                age="20.0",
+                expected_ca=102,
+                expected_pa=102,
+            ),
+            LineupRow(
+                position="mc",
+                slot=1,
+                name="D",
+                age="20.0",
+                expected_ca=103,
+                expected_pa=103,
+            ),
+            LineupRow(
+                position="aml",
+                slot=1,
+                name="E",
+                age="20.0",
+                expected_ca=104,
+                expected_pa=104,
             ),
         )
 
         self.state.publish(Status("2026-07-13", 1), (), rows)
 
-        self.assertEqual(self.state.snapshot["buy_threshold"], 110)
+        self.assertEqual(self.state.snapshot["buy_threshold"], 101)
         self.assertEqual(
             self.state.snapshot["buy"],
-            [
-                {"position": "dc", "score": 11},
-                {"position": "st", "score": 0},
-            ],
+            [{"position": "dc", "score": 2}],
         )
 
     def test_publish_exposes_status(self) -> None:
