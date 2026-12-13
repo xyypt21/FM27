@@ -3,8 +3,8 @@
 阵型是一个位置到人数的映射，所有人数相加必须等于 11。每个位置展开
 `2 * 人数 + 2` 行，门将固定 2 行；人数为 0 的位置不出现在表里。
 
-候选来自全部球员，按一年后的预期 CA（ECA）从高到低排列，同 ECA 再按预期
-PA（EPA）从高到低。每个位置留最后一个空位给 EPA 外卡：先按 ECA 填满其余
+候选来自全部球员，租出的球员除外，按一年后的预期 CA（ECA）从高到低排列，
+同 ECA 再按预期 PA（EPA）从高到低。每个位置留最后一个空位给 EPA 外卡：先按 ECA 填满其余
 空位，再选该位置剩余球员里 EPA 最高的一个，已经选过的不重复。这样低 ECA、
 高 EPA 的球员也能出现在阵容表里。同一球员可以同时出现在多个位置，因为一个
 能踢多个位置的球员本来就会覆盖多处。候选不足时直接跳过，不补空行，也不向上
@@ -71,7 +71,7 @@ def build(
     """按阵型填入每个位置排好序的候选。
 
     Args:
-        players: 全部球员，已经过 `growth.rate`，带 ECA 和 EPA。
+        players: 全部球员，已经过 `growth.rate`，带 ECA 和 EPA；租出的球员不进入阵容表。
         formation: 位置和人数，人数为 0 的位置跳过。
 
     Returns:
@@ -83,7 +83,7 @@ def build(
     """
     validate_formation(formation)
     ranked = sorted(
-        players,
+        (player for player in players if player.loan != "out"),
         key=lambda player: (
             -player.expected_ca,
             -player.expected_pa,

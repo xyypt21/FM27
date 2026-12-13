@@ -20,6 +20,7 @@ def player(
     positions: tuple[str, ...],
     age: int = 200,
     pa: int = 200,
+    loan: str | None = None,
 ) -> Player:
     raw = Player(
         uid=uid,
@@ -30,6 +31,7 @@ def player(
         current_ability=ca,
         potential_ability=pa,
         positions=positions,
+        loan=loan,
     )
     return rate((raw,), 1, ages())[0]
 
@@ -157,6 +159,21 @@ class BuildTests(unittest.TestCase):
         self.assertIn("dm", positions)
         self.assertEqual(dc.name, dm.name)
         self.assertEqual(dc.expected_ca, dm.expected_ca)
+
+    def test_leaves_out_players_loaned_to_another_club(self) -> None:
+        players = (
+            player(1, 120, ("dc",)),
+            player(2, 130, ("dc",), loan="out"),
+            player(3, 140, ("dc",), loan="in"),
+        )
+
+        dc = [
+            line.name
+            for line in build(players, DEFAULT_FORMATION)
+            if line.position == "dc"
+        ]
+
+        self.assertEqual(dc, ["Player 3", "Player 1"])
 
     def test_old_players_keep_their_current_ability(self) -> None:
         players = (player(1, 140, ("st",), age=250),)
