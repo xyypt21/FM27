@@ -13,13 +13,32 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .growth import Ages, validate_boost
-from .lineup import DEFAULT_FORMATION, POSITIONS, Formation, validate_formation
+from .lineup import POSITIONS, Formation, validate_formation
 
 # 配置缺失或损坏时使用的默认值。
 DEFAULT_DELTA = 1
 
 # 默认年龄档，字段顺序同 `growth.Ages`。
 DEFAULT_AGES: Ages = (24, 22, 20, 18)
+
+# 默认阵型：3 DC、1 DL、1 DR、2 MC、1 AML、1 AMR、1 ST、1 GK，共 11 人。
+DEFAULT_FORMATION: Formation = (
+    ("gk", 1),
+    ("sw", 0),
+    ("dl", 1),
+    ("dc", 3),
+    ("dr", 1),
+    ("dm", 0),
+    ("ml", 0),
+    ("mc", 2),
+    ("mr", 0),
+    ("aml", 1),
+    ("amc", 0),
+    ("amr", 1),
+    ("st", 1),
+    ("wbl", 0),
+    ("wbr", 0),
+)
 
 
 def config_path() -> Path:

@@ -37,24 +37,7 @@ POSITIONS = (
     "wbr",
 )
 
-# 默认阵型：3 DC、1 DL、1 DR、2 MC、1 AML、1 AMR、1 ST、1 GK，共 11 人。
-DEFAULT_FORMATION: Formation = (
-    ("gk", 1),
-    ("sw", 0),
-    ("dl", 1),
-    ("dc", 3),
-    ("dr", 1),
-    ("dm", 0),
-    ("ml", 0),
-    ("mc", 2),
-    ("mr", 0),
-    ("aml", 1),
-    ("amc", 0),
-    ("amr", 1),
-    ("st", 1),
-    ("wbl", 0),
-    ("wbr", 0),
-)
+# 默认阵型见 `config.py`。
 
 FORMATION_TOTAL = 11
 GK_SLOTS = 2

@@ -1,8 +1,8 @@
 import unittest
 
+from fm27.config import DEFAULT_FORMATION
 from fm27.growth import Ages
 from fm27.lineup import (
-    DEFAULT_FORMATION,
     FORMATION_TOTAL,
     LineupPlayer,
     build,

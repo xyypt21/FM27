@@ -3,8 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fm27.config import DEFAULT_AGES, DEFAULT_DELTA, Config
-from fm27.lineup import DEFAULT_FORMATION
+from fm27.config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Config
 
 
 class ConfigTests(unittest.TestCase):
