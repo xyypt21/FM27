@@ -25,6 +25,7 @@ fn player() -> Player {
         current_ability: 100,
         potential_ability: 120,
         positions: Vec::new(),
+        loan: None,
     }
 }
 

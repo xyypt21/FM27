@@ -56,12 +56,17 @@ class ModelTests(unittest.TestCase):
                 "current_ability": 100,
                 "potential_ability": 120,
                 "positions": ["dc", "dm"],
+                "loan": "in",
             }
         )
 
         self.assertEqual(player.uid, 1)
         self.assertEqual(player.age_text, "24.5")
         self.assertEqual(player.positions, ("dc", "dm"))
+        self.assertEqual(player.loan, "in")
+
+    def test_player_without_loan_is_not_on_loan(self) -> None:
+        self.assertIsNone(player(245).loan)
 
 
 if __name__ == "__main__":

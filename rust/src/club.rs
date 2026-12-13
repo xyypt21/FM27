@@ -7,7 +7,7 @@
 //! 关联球队本身就是 `db::TEAM`，这里直接返回球队地址，不再转换成所属俱乐部，也不
 //! 再去对方的球队列表里展开。俱乐部和球队都只返回对象地址：地址只在本次进程内有效，
 //! 且由 `db::CLUB`、`db::TEAM` 的类名检查保证含义。名单展开和聚合在
-//! [`crate::human`]。
+//! [`crate::human`]，租借判断在 [`crate::players`]。
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{Manager, Session};
@@ -65,6 +65,13 @@ pub(crate) fn read_affiliated_teams(session: &Session, club: u64) -> Result<Vec<
         return Ok(Vec::new());
     };
     read_team_list(session, club, offset)
+}
+
+/// 判断 `club` 是否把 `team` 列为关联球队，例如 B 队。
+///
+/// 关联球队的球员不算租借：他们和主俱乐部同属一个组织，游戏也没有为他们记录租借。
+pub(crate) fn links_team(session: &Session, club: u64, team: u64) -> Result<bool, String> {
+    Ok(read_affiliated_teams(session, club)?.contains(&team))
 }
 
 /// 读 `club` 在 `offset` 处的球队指针列表，并确认每一项都是 `db::TEAM`。

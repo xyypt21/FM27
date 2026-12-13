@@ -87,6 +87,7 @@ class Player:
         current_ability: 当前能力 CA。
         potential_ability: 潜在能力 PA。
         positions: 能踢的位置，按评分从高到低，例如 `("dc", "dm")`。
+        loan: 租借方向：`"in"` 是租入，`"out"` 是租出，`None` 不是租借。
         ceiling: 最终上限，年龄档上限和 EPA 取小；由 `growth.rate` 在读取后
             填入，`0` 表示还没算。
         expected_pa: 预期 PA（EPA）；由 `growth.rate` 在读取后填入，`0` 表示
@@ -103,6 +104,7 @@ class Player:
     current_ability: int
     potential_ability: int
     positions: tuple[str, ...]
+    loan: str | None = field(default=None, kw_only=True)
     ceiling: int = field(default=0, kw_only=True)
     expected_pa: int = field(default=0, kw_only=True)
     expected_ca: int = field(default=0, kw_only=True)
@@ -129,6 +131,7 @@ class Player:
             current_ability=raw["current_ability"],
             potential_ability=raw["potential_ability"],
             positions=tuple(raw["positions"]),
+            loan=raw.get("loan"),
         )
 
     @property

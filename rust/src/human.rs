@@ -12,6 +12,7 @@
 use fmlibre_core::Session;
 
 use crate::club::{read_affiliated_teams, read_managed_club, read_team_list};
+use crate::memory::read_u64;
 use crate::players::{Player, read_player};
 use crate::upstream::PointerList;
 
@@ -42,6 +43,7 @@ pub(crate) fn read_managed_teams(session: &Session) -> Result<Vec<u64>, String> 
 pub(crate) fn read_players(session: &Session) -> Result<Vec<Player>, String> {
     let mut roster = Vec::new();
     for team in read_managed_teams(session)? {
+        let club = read_u64(&session.process, team + session.layout.team.club)?;
         let list = PointerList::read(&session.process, team + session.layout.team.players)
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("team {team:#x}: its players list is not a valid list"))?;
@@ -49,7 +51,7 @@ pub(crate) fn read_players(session: &Session) -> Result<Vec<Player>, String> {
             .elements(&session.process)
             .map_err(|error| error.to_string())?
         {
-            if let Some(player) = read_player(session, object)? {
+            if let Some(player) = read_player(session, object, club)? {
                 roster.push(player);
             }
         }
