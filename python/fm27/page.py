@@ -12,7 +12,15 @@ from html import escape
 from pathlib import Path
 from string import Template
 
-from .config import POSITIONS, Config
+from .config import (
+    ABILITY_MAX,
+    ABILITY_MIN,
+    AGE_MAX,
+    AGE_MIN,
+    FORMATION_TOTAL,
+    POSITIONS,
+    Config,
+)
 from .lineup import LineupRow
 from .records import CaChange, Status
 
@@ -103,29 +111,39 @@ class State:
         status = snapshot["status"] or {}
         date = status.get("game_date") or "unknown"
         loads = status.get("loads")
-        config = self.config
-        growth_age, ninety_age, eighty_age, seventy_age = config.ages
         return _PAGE.substitute(
             style=_STYLE,
             date=escape(str(date)),
             loads=escape("unknown" if loads is None else str(loads)),
-            formation_fields=_formation_fields(config),
+            config_fields=_config_fields(self.config),
             logs=escape("\n".join(snapshot["logs"])),
-            delta=config.delta,
-            seventy_age=seventy_age,
-            eighty_age=eighty_age,
-            ninety_age=ninety_age,
-            growth_age=growth_age,
         )
 
 
-def _formation_fields(config: Config) -> str:
-    """把阵型人数渲染成 Growth 表单里的一排输入框。"""
-    counts = dict(config.formation)
+def _config_fields(config: Config) -> str:
+    """把增长参数和阵型人数渲染成 Growth 表单的输入框。"""
+    growth_age, ninety_age, eighty_age, seventy_age = config.ages
     fields = "".join(
+        f'<label class="field">{label} '
+        f'<input type="number" name="{name}" min="{minimum}" max="{maximum}" '
+        f'value="{value}"></label>'
+        for label, name, value, minimum, maximum in (
+            ("Delta", "delta", config.delta, ABILITY_MIN, ABILITY_MAX),
+            ("70% age", "seventy_age", seventy_age, AGE_MIN, AGE_MAX),
+            ("80% age", "eighty_age", eighty_age, AGE_MIN, AGE_MAX),
+            ("90% age", "ninety_age", ninety_age, AGE_MIN, AGE_MAX),
+            ("Growth age", "growth_age", growth_age, AGE_MIN, AGE_MAX),
+        )
+    )
+    counts = dict(config.formation)
+    formation = "".join(
         f'<label class="field">{position.upper()} '
-        f'<input type="number" name="{position}" min="0" max="11" '
+        f'<input type="number" name="{position}" min="0" '
+        f'max="{FORMATION_TOTAL}" '
         f'value="{counts.get(position, 0)}" data-formation></label>'
         for position in POSITIONS
     )
-    return f'<div class="formation"><span class="badge">Formation</span>{fields}</div>'
+    return (
+        f'{fields}<div class="formation">'
+        f'<span class="badge">Formation</span>{formation}</div>'
+    )
