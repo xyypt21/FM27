@@ -1,14 +1,12 @@
 import unittest
 
-from fm27.config import DEFAULT_FORMATION
-from fm27.growth import Ages, rate
-from fm27.lineup import (
+from fm27.config import (
+    DEFAULT_FORMATION,
     FORMATION_TOTAL,
-    LineupRow,
-    build,
-    slots,
     validate_formation,
 )
+from fm27.growth import Ages, rate
+from fm27.lineup import LineupRow, build, slots
 from fm27.records import Player
 
 

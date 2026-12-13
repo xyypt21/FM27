@@ -14,60 +14,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from .config import Formation, validate_formation
 from .records import Player
 
-Formation = tuple[tuple[str, int], ...]
-
-# 位置键的固定顺序：页面表单和 `fm27.json` 都按这个顺序输出。顺序只影响显示
-# 和序列化；Rust 端按字节位置解析评分，两边的先后不必相同，键名必须一致。
-POSITIONS = (
-    "gk",
-    "sw",
-    "dl",
-    "dc",
-    "dr",
-    "dm",
-    "ml",
-    "mc",
-    "mr",
-    "aml",
-    "amc",
-    "amr",
-    "st",
-    "wbl",
-    "wbr",
-)
-
-# 默认阵型见 `config.py`。
-
-FORMATION_TOTAL = 11
 GK_SLOTS = 2
-
-
-def validate_formation(formation: Formation) -> None:
-    """校验阵型位置、人数和总和。
-
-    Args:
-        formation: 位置和人数，位置用 `POSITIONS` 里的小写键。
-
-    Raises:
-        ValueError: 位置不认识、重复、人数为负数，或总人数不是 11。
-    """
-    seen: set[str] = set()
-    total = 0
-    for position, count in formation:
-        if position not in POSITIONS:
-            raise ValueError(f"unknown formation position {position!r}")
-        if position in seen:
-            raise ValueError(f"duplicate formation position {position!r}")
-        seen.add(position)
-        if count < 0:
-            raise ValueError(f"formation count for {position} is negative")
-        total += count
-    if total != FORMATION_TOTAL:
-        raise ValueError(
-            f"formation must add up to {FORMATION_TOTAL}, got {total}"
-        )
 
 
 def slots(position: str, count: int) -> int:

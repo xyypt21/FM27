@@ -1,4 +1,4 @@
-"""增长参数和阵型的配置文件。
+"""增长参数和阵型的配置文件与校验。
 
 配置文件是一个 JSON 对象，包含 `delta`、四个年龄档和 `formation`。打包后文件
 在 exe 旁边，从源码运行时在 `python/fm27.json`。文件不存在或内容不合法时使用
@@ -13,7 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .growth import Ages, validate_boost
-from .lineup import POSITIONS, Formation, validate_formation
+
+Formation = tuple[tuple[str, int], ...]
+
+FORMATION_TOTAL = 11
 
 # 配置缺失或损坏时使用的默认值。
 DEFAULT_DELTA = 1
@@ -39,6 +42,35 @@ DEFAULT_FORMATION: Formation = (
     ("wbl", 0),
     ("wbr", 0),
 )
+
+# 位置键的顺序直接沿用默认阵型，页面表单和 `fm27.json` 都按它输出。
+POSITIONS = tuple(position for position, _ in DEFAULT_FORMATION)
+
+
+def validate_formation(formation: Formation) -> None:
+    """校验阵型位置、人数和总和。
+
+    Args:
+        formation: 位置和人数，位置用 `POSITIONS` 里的小写键。
+
+    Raises:
+        ValueError: 位置不认识、重复、人数为负数，或总人数不是 11。
+    """
+    seen: set[str] = set()
+    total = 0
+    for position, count in formation:
+        if position not in POSITIONS:
+            raise ValueError(f"unknown formation position {position!r}")
+        if position in seen:
+            raise ValueError(f"duplicate formation position {position!r}")
+        seen.add(position)
+        if count < 0:
+            raise ValueError(f"formation count for {position} is negative")
+        total += count
+    if total != FORMATION_TOTAL:
+        raise ValueError(
+            f"formation must add up to {FORMATION_TOTAL}, got {total}"
+        )
 
 
 def config_path() -> Path:

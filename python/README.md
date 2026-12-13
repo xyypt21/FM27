@@ -5,7 +5,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 ```text
 Python 网页端
   ├─ growth.py       年龄档、EPA/ECA、rate 和计划
-  ├─ lineup.py       阵型和按 ECA 排的阵容表
+  ├─ lineup.py       按 ECA 排的阵容表
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
@@ -81,7 +81,7 @@ EPA        = min(PA, CA + Delta * 剩余月数)
 
 ## 阵容表
 
-阵型是位置到人数的映射，所有人数相加必须等于 11；默认是 3 DC、1 DL、1 DR、2 MC、1 AML、1 AMR、1 ST、1 GK。每个位置最多列出 `2 * 人数 + 2` 个候选，门将固定 2 个；人数为 0 的位置不显示。
+阵型是位置到人数的映射，所有人数相加必须等于 11；默认是 3 DC、1 DL、1 DR、2 MC、1 AML、1 AMR、1 ST、1 GK。位置顺序直接沿用默认阵型，页面表单和 `fm27.json` 都按这个顺序排列。每个位置最多列出 `2 * 人数 + 2` 个候选，门将固定 2 个；人数为 0 的位置不显示。
 
 候选来自全部球员，包括不再增长的球员，按 ECA 从高到低排列，同 ECA 再按 EPA 从高到低。同一球员可以同时出现在多个位置，只要他能踢这个位置。候选不足时不补空行，不借用其他位置的球员。
 
@@ -154,7 +154,7 @@ python/
     client.py      启动桥、发送请求和解析响应
     records.py     Status、Player、CaChange、WriteResult
     growth.py      年龄档、校验和计划
-    lineup.py      阵型校验和按 ECA 排的阵容表
+    lineup.py      按 ECA 排的阵容表
     monitor.py     月份和读档比较
     bridge_session.py  桥会话：懒启动、读取、预览和写入
     controller.py  月份状态机：等待、重读和写入时机
@@ -183,16 +183,16 @@ main.py
        │    ├─ bridge_session.py
        │    │    ├─ client.py ──► protocol.py
        │    │    ├─ growth.py ──► records.py
-       │    │    └─ lineup.py ──► records.py
+       │    │    └─ lineup.py ──► config.py ──► growth.py ──► records.py
        │    └─ monitor.py ─► records.py
-       ├─ page.py ──► config.py ──► growth.py, lineup.py ──► records.py
+       ├─ page.py ──► config.py, lineup.py ──► records.py
        └─ records.py
 
 __main__.py
   └─ web.py
 ```
 
-`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py`、`lineup.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py`、`growth.py` 和 `lineup.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json`，复用 `growth.py` 和 `lineup.py` 的校验。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`；`config.py` 依赖 `growth.py`，保存增长参数、默认阵型和阵型校验；`lineup.py` 依赖 `config.py` 的阵型定义和 `records.py`。`bridge_session.py` 组合 `client.py`、`growth.py`、`lineup.py` 和 `config.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
 
 ## 推荐阅读顺序
 
@@ -201,7 +201,7 @@ __main__.py
 3. `protocol.py`：一行 JSON 的请求编码和响应解码；
 4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
 5. `growth.py`：年龄档、EPA/ECA、rate 和增长计划；
-6. `lineup.py`：阵型校验和按 ECA 排的阵容表；
+6. `lineup.py`：按 ECA 排的阵容表；
 7. `monitor.py`：比较两次状态，判断月份前进或读档；
 8. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 9. `controller.py`：月份状态机：等待、重读和写入时机；

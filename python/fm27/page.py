@@ -12,8 +12,8 @@ from html import escape
 from pathlib import Path
 from string import Template
 
-from .config import Config
-from .lineup import POSITIONS, LineupRow
+from .config import POSITIONS, Config
+from .lineup import LineupRow
 from .records import CaChange, Status
 
 # 页面只展示最近这些行日志。
