@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .bridge_session import Session
+from .bridge_session import Report, Session
 from .config import (
     DEFAULT_AGES,
     DEFAULT_DELTA,
@@ -16,9 +16,8 @@ from .config import (
     Formation,
 )
 from .growth import Ages
-from .lineup import LineupRow, SellRow
 from .monitor import MonthError, is_loaded, load_changed, month_step
-from .records import CaChange, Status
+from .records import Status
 
 # 和原来的 fm27-month-ca 保持一致，轮询间隔写死 10 秒。
 POLL_INTERVAL_MS = 10_000
@@ -71,15 +70,15 @@ class Controller:
         """
         self._session.update(delta, ages, formation)
 
-    def tick(self) -> Status:
-        """执行一次月份检查；桥错误向上抛出。
+    def tick(self) -> Report:
+        """执行一次轮询：读状态和球员，需要时写入，返回页面数据。
 
         第一次调用时启动桥。日期判断、基线和写入分别在 `_check_month()`、
         `_start_watching()`、`_reload()` 和 `_grow()` 里。`MonthError` 会重置
         基线后继续，其他异常交给调用方退出程序。
 
         Returns:
-            本轮读到的 `Status`。
+            本轮的状态、增长计划、阵容表、出售候选和球员数。
 
         Raises:
             BridgeError: 桥启动或读取失败。
@@ -87,40 +86,20 @@ class Controller:
             RuntimeError: 有 CA 写入失败。
         """
         status = self._session.status()
+        if is_loaded(status):
+            report = self._session.report(status)
+        else:
+            report = Report(status, (), (), (), 0)
         try:
-            self._check_month(status)
+            self._check_month(report)
         except MonthError as error:
             self._baseline = None
             self._log(f"month check failed: {error}; baseline reset")
-        return status
+        return report
 
-    def report(
-        self, status: Status
-    ) -> tuple[
-        tuple[CaChange, ...],
-        tuple[LineupRow, ...],
-        tuple[SellRow, ...],
-    ]:
-        """读取球员，返回增长计划、阵容表和出售候选，不写入。
-
-        未读档时三者都为空，可以每轮 `tick` 后调用。
-
-        Args:
-            status: 本轮 `tick` 返回的状态。
-
-        Returns:
-            增长计划、阵容位置行和出售候选。
-
-        Raises:
-            BridgeError: 读取失败或桥不可用。
-            OSError: 桥进程的管道读写失败。
-        """
-        if not is_loaded(status):
-            return (), (), ()
-        return self._session.report()
-
-    def _check_month(self, status: Status) -> None:
+    def _check_month(self, report: Report) -> None:
         """根据日期和基线选择这一轮的动作。"""
+        status = report.status
         if not is_loaded(status):
             if not self._waiting_for_save:
                 self._log("waiting for a loaded save")
@@ -129,35 +108,35 @@ class Controller:
         self._waiting_for_save = False
 
         if self._baseline is None:
-            self._start_watching(status)
+            self._start_watching(report)
             return
 
         previous = self._baseline
         self._baseline = status
         if load_changed(previous, status):
-            self._reload(status)
+            self._reload(report)
         elif month_step(previous, status) == 1:
-            self._grow(status)
+            self._grow(report)
 
-    def _start_watching(self, status: Status) -> None:
-        """首次读到日期：读取球员、记录基线并记一行开始日志。"""
-        players = self._session.players()
-        self._baseline = status
+    def _start_watching(self, report: Report) -> None:
+        """首次读到日期：记录基线并记一行开始日志。"""
+        self._baseline = report.status
         self._log(
-            f"watching from {status.game_date}; loaded {len(players)} players"
+            f"watching from {report.status.game_date}; "
+            f"loaded {report.players} players"
         )
 
-    def _reload(self, status: Status) -> None:
-        """读档后重新读取球员并重置基线。"""
-        players = self._session.players()
+    def _reload(self, report: Report) -> None:
+        """读档后重置基线。"""
         self._log(
-            f"save loaded; reloaded {len(players)} players, "
-            f"baseline reset to {status.game_date}"
+            f"save loaded; reloaded {report.players} players, "
+            f"baseline reset to {report.status.game_date}"
         )
 
-    def _grow(self, status: Status) -> None:
-        """月份前进：生成计划并写入。"""
-        changes = self.report(status)[0]
+    def _grow(self, report: Report) -> None:
+        """月份前进：用本轮已经算好的计划写入。"""
+        status = report.status
+        changes = report.changes
         if not changes:
             self._log(f"{status.game_date}: no CA changes")
             return

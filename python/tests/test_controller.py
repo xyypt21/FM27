@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+from fm27.bridge_session import Report
 from fm27.config import DEFAULT_AGES
 from fm27.controller import Controller
 from fm27.protocol import BridgeError
@@ -61,9 +62,9 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
         with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
-            status = controller.tick()
+            report = controller.tick()
 
-        self.assertEqual(status, bridge.status_value)
+        self.assertEqual(report.status, bridge.status_value)
 
     def test_tick_writes_after_a_month_advance(self) -> None:
         bridge = FakeBridge()
@@ -128,31 +129,38 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual([change.new_ca for change in bridge.written], [102])
         self.assertEqual(sum("growth settings" in line for line in logs), 2)
 
-    def test_report_plans_without_writing(self) -> None:
+    def test_tick_plans_without_writing(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
 
-        changes, _, _ = controller.report(bridge.status_value)
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
+            report = controller.tick()
 
-        self.assertEqual([change.new_ca for change in changes], [101])
+        self.assertEqual([change.new_ca for change in report.changes], [101])
         self.assertEqual(bridge.written, ())
 
-    def test_report_skips_before_a_save_is_loaded(self) -> None:
+    def test_tick_returns_nothing_before_a_save_is_loaded(self) -> None:
         bridge = FakeBridge()
-        controller, _ = controller_with(bridge)
+        bridge.status_value = Status(None, None)
+        logs: list[str] = []
 
-        self.assertEqual(controller.report(Status(None, None)), ((), (), ()))
+        with patch("fm27.bridge_session.Bridge.start", return_value=bridge):
+            controller = Controller(logs.append)
+            report = controller.tick()
 
-    def test_report_starts_the_bridge(self) -> None:
+        self.assertEqual(report, Report(Status(None, None), (), (), (), 0))
+        self.assertEqual(bridge.written, ())
+
+    def test_tick_starts_the_bridge(self) -> None:
         bridge = FakeBridge()
         logs: list[str] = []
 
         with patch("fm27.bridge_session.Bridge.start", return_value=bridge) as start:
             controller = Controller(logs.append)
-            changes, _, _ = controller.report(bridge.status_value)
+            report = controller.tick()
 
         start.assert_called_once()
-        self.assertEqual(len(changes), 1)
+        self.assertEqual(len(report.changes), 1)
         self.assertIn("started the bridge; connecting read-only", logs)
 
 

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from . import growth, lineup
 from .client import Bridge
@@ -13,6 +14,25 @@ from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation
 from .growth import Ages
 from .lineup import LineupRow, SellRow
 from .records import CaChange, Player, Status, WriteResult
+
+
+@dataclass(frozen=True)
+class Report:
+    """一次轮询读到的状态和页面数据。
+
+    Attributes:
+        status: 本轮读到的游戏状态。
+        changes: 本月的增长计划。
+        lines: 阵容表行。
+        sells: 出售候选。
+        players: 本轮读到的球员数。
+    """
+
+    status: Status
+    changes: tuple[CaChange, ...]
+    lines: tuple[LineupRow, ...]
+    sells: tuple[SellRow, ...]
+    players: int
 
 
 class Session:
@@ -98,26 +118,25 @@ class Session:
         """
         return growth.rate(self._connect().players(), self._delta, self._ages)
 
-    def report(
-        self,
-    ) -> tuple[
-        tuple[CaChange, ...],
-        tuple[LineupRow, ...],
-        tuple[SellRow, ...],
-    ]:
-        """读取一次球员，同时返回增长计划、阵容表和出售候选。
+    def report(self, status: Status) -> Report:
+        """读取一次球员，返回状态、增长计划、阵容表和出售候选。
 
         每名球员的 forecast 只在 `players` 里算一次，计划、阵容和出售候选共用。
 
+        Args:
+            status: 本轮读到的游戏状态，原样放进结果。
+
         Returns:
-            增长计划、按阵型排好的位置行和出售候选。
+            本轮的状态、增长计划、阵容位置行、出售候选和球员数。
         """
         players = self.players()
         rows = lineup.build(players, self._formation)
-        return (
-            growth.plan(players, self._delta),
-            rows,
-            lineup.sell(players, rows, self._ages),
+        return Report(
+            status=status,
+            changes=growth.plan(players, self._delta),
+            lines=rows,
+            sells=lineup.sell(players, rows, self._ages),
+            players=len(players),
         )
 
     def write(self, changes: tuple[CaChange, ...]) -> WriteResult:

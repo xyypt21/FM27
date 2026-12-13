@@ -62,9 +62,10 @@ def watch(
     """
     try:
         while not stop.is_set():
-            status = controller.tick()
-            changes, lines, sells = controller.report(status)
-            state.publish(status, changes, lines, sells)
+            report = controller.tick()
+            state.publish(
+                report.status, report.changes, report.lines, report.sells
+            )
             stop.wait(POLL_INTERVAL_MS / 1000)
     except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
         state.log(f"watch error: {error}")
