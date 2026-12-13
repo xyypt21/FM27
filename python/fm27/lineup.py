@@ -140,7 +140,7 @@ class PositionLine:
 
 
 def _eca(player: Player, delta: int, ages: Ages) -> int:
-    """返回球员的 ECA；超过 `growth_age` 时就是当前 CA。"""
+    """返回球员的 ECA；到达或超过 `growth_age` 时就是当前 CA。"""
     return expected_ca(
         player.age,
         player.current_ability,

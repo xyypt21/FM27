@@ -9,15 +9,16 @@ CA 上限先按年龄分档，百分比固定，用整数除法 `potential * per
 
 | 年龄（默认档） | 年龄档上限 |
 | --- | --- |
-| `age <= seventy_age`，默认 18.0 | PA 的 70% |
-| `seventy_age < age <= eighty_age`，默认到 20.0 | PA 的 80% |
-| `eighty_age < age <= ninety_age`，默认到 22.0 | PA 的 90% |
-| `ninety_age < age <= growth_age`，默认到 24.0 | PA |
-| `age > growth_age` | 不修改 |
+| `age < seventy_age`，默认 18.0 | PA 的 70% |
+| `seventy_age <= age < eighty_age`，默认到 20.0 | PA 的 80% |
+| `eighty_age <= age < ninety_age`，默认到 22.0 | PA 的 90% |
+| `ninety_age <= age < growth_age`，默认到 24.0 | PA |
+| `age >= growth_age` | 不修改 |
 
 `age` 由 Rust 在读取球员时按出生日期和游戏日期算好，单位是十分之一年，截断
-到一位小数。Python 直接和四个整岁上限比较：默认档下 18.0 岁仍是 70%，18.1
-岁进入 80%；22.4 岁进入 PA 档，24.1 岁直接跳过。
+到一位小数。Python 直接和四个整岁上限比较：默认档下 17.9 岁仍是 70%，18.0
+岁进入 80%；21.9 岁仍是 90%，22.0 岁进入 PA 档；24.0 岁直接跳过。到达
+`growth_age` 时 `ceiling` 返回 `None`，和 `months_left` 的 0 个月一致。
 
 年龄档上限之后再用预期 PA（EPA）封顶：
 
@@ -71,17 +72,17 @@ def ceiling(age: int, potential: int, ages: Ages) -> int | None:
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        PA 按 70%、80%、90% 或 100% 截断后的年龄档上限；超过 `growth_age`
-        时返回 `None`，表示不修改。
+        PA 按 70%、80%、90% 或 100% 截断后的年龄档上限；到达或超过
+        `growth_age` 时返回 `None`，表示不修改。
     """
     growth_age, ninety_age, eighty_age, seventy_age = ages
-    if age <= seventy_age * 10:
+    if age < seventy_age * 10:
         percent = 70
-    elif age <= eighty_age * 10:
+    elif age < eighty_age * 10:
         percent = 80
-    elif age <= ninety_age * 10:
+    elif age < ninety_age * 10:
         percent = 90
-    elif age <= growth_age * 10:
+    elif age < growth_age * 10:
         percent = 100
     else:
         return None
@@ -151,8 +152,8 @@ def expected_ca(
 
     Returns:
         `max(current, min(current + delta * min(months_left(age), ECA_WINDOW_YEARS * 12), 最终上限))`；
-        `最终上限` 是 `min(年龄档上限, EPA)`；超过 `growth_age` 时没有上限，
-        直接返回 `current`。
+        `最终上限` 是 `min(年龄档上限, EPA)`；到达或超过 `growth_age` 时没有
+        上限，直接返回 `current`。
     """
     cap = ceiling(age, potential, ages)
     if cap is None:
@@ -195,9 +196,9 @@ def plan(
 ) -> tuple[CaChange, ...]:
     """计算会改哪些球员、改到多少，不写入。
 
-    顺序是：校验参数、遍历球员、超过 `growth_age` 的跳过、按年龄取 PA 的固定
-    比例，再用 EPA 封顶、把 CA 增加 `delta` 且不超过上限、只保留 `new_ca`
-    大于当前 CA 的条目。ECA 只用于展示，不影响写入。
+    顺序是：校验参数、遍历球员、到达或超过 `growth_age` 的跳过、按年龄取 PA
+    的固定比例，再用 EPA 封顶、把 CA 增加 `delta` 且不超过上限、只保留
+    `new_ca` 大于当前 CA 的条目。ECA 只用于展示，不影响写入。
 
     Args:
         players: 桥读出的球员。

@@ -33,14 +33,14 @@ class GrowthTests(unittest.TestCase):
     def test_uses_age_tiers_on_the_decimal_age(self) -> None:
         ages = (23, 21, 19, 17)
 
-        self.assertEqual(ceiling(170, 100, ages), 70)
-        self.assertEqual(ceiling(171, 100, ages), 80)
-        self.assertEqual(ceiling(190, 100, ages), 80)
-        self.assertEqual(ceiling(191, 100, ages), 90)
-        self.assertEqual(ceiling(210, 100, ages), 90)
-        self.assertEqual(ceiling(211, 100, ages), 100)
-        self.assertEqual(ceiling(230, 100, ages), 100)
-        self.assertIsNone(ceiling(231, 100, ages))
+        self.assertEqual(ceiling(169, 100, ages), 70)
+        self.assertEqual(ceiling(170, 100, ages), 80)
+        self.assertEqual(ceiling(189, 100, ages), 80)
+        self.assertEqual(ceiling(190, 100, ages), 90)
+        self.assertEqual(ceiling(209, 100, ages), 90)
+        self.assertEqual(ceiling(210, 100, ages), 100)
+        self.assertEqual(ceiling(229, 100, ages), 100)
+        self.assertIsNone(ceiling(230, 100, ages))
 
     def test_expected_pa_caps_the_horizon_at_three_years(self) -> None:
         # 15 岁还剩 9 年，但只按 3 年算：60 + 36 = 96。
@@ -57,6 +57,8 @@ class GrowthTests(unittest.TestCase):
         ages = valid_ages()
 
         self.assertEqual(months_left(240, ages), 0)
+        self.assertIsNone(ceiling(240, 100, ages))
+        self.assertEqual(ceiling(239, 100, ages), 100)
         self.assertEqual(expected_pa(240, 120, 180, 1, ages), 120)
         self.assertEqual(expected_pa(240, 150, 120, 1, ages), 150)
         self.assertEqual(expected_pa(241, 120, 180, 1, ages), 120)
