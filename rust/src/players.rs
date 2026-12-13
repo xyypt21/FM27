@@ -5,9 +5,9 @@
 //! [`read_player_shift`] 归类后由调用方跳过。
 //!
 //! 读取字段的顺序是 UID、姓名、出生日期、CA、PA、位置、租借状态；出生日期只用来算
-//! 年龄，不进入 [`Player`]。租借状态比较球员效力的球队和合同所属球队的俱乐部：两者
-//! 不同时，按球员是否效力于主控俱乐部或其管理范围内的球队判断租入或租出。类名不对、
-//! 字段读不出或能力值超出范围都返回错误，不返回半个球员。
+//! 年龄，不进入 [`Player`]。租借状态读球员的租借合同，按租借球队是否在主控俱乐部管理
+//! 的球队里判断租入或租出。类名不对、字段读不出或能力值超出范围都返回错误，不返回
+//! 半个球员。
 //!
 //! 写回 CA 时沿用读取时记下的对象地址和人员区块偏移，先复查 UID 和旧 CA，再确认新 CA
 //! 不高于 PA，写完再读回确认。读取和写入在同一次命令行流程里，所以不校验对象类型。
@@ -109,42 +109,33 @@ pub(crate) fn playable_positions(ratings: &[u8]) -> Vec<String> {
 
 /// 判断球员是租入还是租出；不是租借时返回 `None`。
 ///
-/// 游戏把租借记成“效力的球队”和“合同所属球队”属于不同俱乐部。两者属于同一俱乐部
-/// 时不是租借。`club` 是主控俱乐部，`teams` 是它管理的全部球队：效力于主控俱乐部是
-/// 租入；合同属于主控俱乐部、效力于管理范围之外的球队是租出；效力于关联球队（例如
-/// B 队）不算租出。
+/// 游戏在球员的租借合同里记着租借球队；没有租借合同时不是租借。`teams` 是主控俱乐部
+/// 管理的球队，租借球队在其中时是租入，否则是租出。
 fn read_loan(
     session: &Session,
     object: u64,
     shift: u64,
-    club: u64,
     teams: &[u64],
 ) -> Result<Option<Loan>, String> {
-    let (process, p) = (&session.process, &session.layout.player);
-    let at = |offset: u64| object + p.at(offset, shift);
-    let plays_for = read_u64(process, at(p.team))?;
-    let contract = read_u64(process, at(p.contract))?;
-    let employer_team = read_u64(process, contract + session.layout.contract.team)?;
-    let club_of = |team: u64| read_u64(process, team + session.layout.team.club);
-    let playing = club_of(plays_for)?;
-    let employer = club_of(employer_team)?;
-    if playing == employer {
+    let Some(contract) = session
+        .loan_contract(object, shift)
+        .map_err(|error| error.to_string())?
+    else {
         return Ok(None);
-    }
-    if playing == club {
-        return Ok(Some(Loan::In));
-    }
-    if employer == club && teams.contains(&plays_for) {
-        return Ok(None);
-    }
-    Ok(Some(Loan::Out))
+    };
+    let team = read_u64(&session.process, contract + session.layout.contract.team)?;
+    Ok(Some(if teams.contains(&team) {
+        Loan::In
+    } else {
+        Loan::Out
+    }))
 }
 
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
 /// 读取顺序固定为 UID、姓名、出生日期、CA、PA、位置、租借状态；出生日期只用于计算
 /// 年龄，不进入 `Player`。灰人没有真实能力字段，直接返回 `Ok(None)`，由调用方跳过。
-/// `club` 和 `teams` 是主控俱乐部及它管理的全部球队，用来判断租入还是租出。
+/// `teams` 是主控俱乐部管理的球队，用来判断租入还是租出。
 ///
 /// # Errors
 ///
@@ -153,7 +144,6 @@ fn read_loan(
 pub(crate) fn read_player(
     session: &Session,
     object: u64,
-    club: u64,
     teams: &[u64],
 ) -> Result<Option<Player>, String> {
     let (process, p) = (&session.process, &session.layout.player);
@@ -180,7 +170,7 @@ pub(crate) fn read_player(
         .read_bytes(at(p.positions), POSITIONS.len())
         .map_err(|error| format!("could not read the positions: {error}"))?;
     let positions = playable_positions(&ratings);
-    let loan = read_loan(session, object, shift, club, teams)?;
+    let loan = read_loan(session, object, shift, teams)?;
     let age =
         age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
     validate_abilities(current_ability, potential_ability)

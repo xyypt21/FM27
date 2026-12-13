@@ -18,8 +18,8 @@ use crate::upstream::PointerList;
 /// 人类经理控制的所有球队里的所有球员。
 ///
 /// 球队包括主控俱乐部自己的球队和关联球队列表里的球队。球员只沿游戏自己的指针读取：
-/// 球队 → 球队名单 → 球员对象。灰人返回 `None`，不进入结果。主控俱乐部和球队列表
-/// 会传给 [`read_player`]，用来判断租入和租出。
+/// 球队 → 球队名单 → 球员对象。灰人返回 `None`，不进入结果。球队列表会传给
+/// [`read_player`]，用来判断租入和租出。
 ///
 /// # Errors
 ///
@@ -40,7 +40,7 @@ pub(crate) fn read_players(session: &Session) -> Result<Vec<Player>, String> {
             .elements(&session.process)
             .map_err(|error| error.to_string())?
         {
-            if let Some(player) = read_player(session, object, club, &teams)? {
+            if let Some(player) = read_player(session, object, &teams)? {
                 roster.push(player);
             }
         }
