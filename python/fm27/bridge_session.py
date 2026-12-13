@@ -23,7 +23,8 @@ class Session:
 
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
-        _growth: 当前的 `delta` 和四个年龄档，整块替换。
+        _delta: 每月增加的 CA。
+        _ages: 四个年龄档。
         _formation: 当前阵型。
     """
 
@@ -59,7 +60,8 @@ class Session:
             ages: 四个年龄档。
             formation: 位置和人数。
         """
-        self._growth: tuple[int, Ages] = (delta, ages)
+        self._delta = delta
+        self._ages = ages
         self._formation = formation
         growth_age, ninety_age, eighty_age, seventy_age = ages
         counts = ", ".join(
@@ -94,8 +96,7 @@ class Session:
             BridgeError: 桥启动或读取失败。
             OSError: 桥进程的管道读写失败。
         """
-        delta, ages = self._growth
-        return growth.rate(self._connect().players(), delta, ages)
+        return growth.rate(self._connect().players(), self._delta, self._ages)
 
     def preview(self) -> tuple[CaChange, ...]:
         """按当前参数计算会增长的计划，不写入。
@@ -103,8 +104,7 @@ class Session:
         Returns:
             会增长的球员；已达到上限的不出现。
         """
-        delta, _ = self._growth
-        return growth.plan(self.players(), delta)
+        return growth.plan(self.players(), self._delta)
 
     def report(self) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
         """读取一次球员，同时返回增长计划和阵容表。
@@ -114,10 +114,9 @@ class Session:
         Returns:
             增长计划和按阵型排好的位置行。
         """
-        delta, _ = self._growth
         players = self.players()
         return (
-            growth.plan(players, delta),
+            growth.plan(players, self._delta),
             lineup.build(players, self._formation),
         )
 
