@@ -47,6 +47,23 @@ class ConfigTests(unittest.TestCase):
                 }
             )
 
+    def test_accepts_a_partial_formation(self) -> None:
+        config = Config.from_dict(
+            {
+                "delta": 1,
+                "growth_age": 24,
+                "ninety_age": 22,
+                "eighty_age": 20,
+                "seventy_age": 18,
+                "formation": {"GK": 1, "DC": 3, "MC": 2, "ST": 5},
+            }
+        )
+
+        self.assertEqual(
+            config.formation,
+            (("gk", 1), ("dc", 3), ("mc", 2), ("st", 5)),
+        )
+
     def test_save_and_load_round_trip(self) -> None:
         config = Config(2, (23, 21, 19, 17))
         with tempfile.TemporaryDirectory() as directory:

@@ -148,7 +148,7 @@ class Config:
             data: 含 `delta`、四个年龄键和可选的 `formation` 对象。
 
         Returns:
-            合法的配置。`formation` 缺失时使用默认阵型。
+            合法的配置。`formation` 缺失时使用默认阵型；缺少的位置按 0 处理。
 
         Raises:
             KeyError: 缺少增长字段。
@@ -157,21 +157,16 @@ class Config:
         """
         if not isinstance(data, dict):
             raise TypeError("config must be an object")
-        counts = {position: 0 for position in POSITIONS}
         raw_formation = data.get("formation")
-        if raw_formation is not None:
-            if not isinstance(raw_formation, dict):
-                raise TypeError("formation must be an object")
-            for position, count in raw_formation.items():
-                key = str(position).lower()
-                if key not in counts:
-                    raise ValueError(f"unknown formation position {key!r}")
-                counts[key] = int(count)
-        formation = (
-            DEFAULT_FORMATION
-            if raw_formation is None
-            else tuple(counts.items())
-        )
+        if raw_formation is None:
+            formation = DEFAULT_FORMATION
+        elif isinstance(raw_formation, dict):
+            formation = tuple(
+                (str(position).lower(), int(count))
+                for position, count in raw_formation.items()
+            )
+        else:
+            raise TypeError("formation must be an object")
         return cls(
             delta=int(data["delta"]),
             ages=(
