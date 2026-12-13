@@ -13,7 +13,7 @@ from pathlib import Path
 from string import Template
 
 from .config import Config
-from .lineup import POSITIONS, LineupRow
+from .lineup import POSITIONS, LineupRow, slots
 from .records import CaChange, Status
 
 # 页面只展示最近这些行日志。
@@ -67,6 +67,38 @@ class State:
         lines: tuple[LineupRow, ...] = (),
     ) -> None:
         """用本轮状态、增长预览和阵容表替换快照；预览按年龄从小到大排列。"""
+        by_position: dict[str, list[LineupRow]] = {}
+        for line in lines:
+            by_position.setdefault(line.position, []).append(line)
+        lineup: list[dict[str, object]] = []
+        for position, count in self.config.formation:
+            if count == 0:
+                continue
+            candidates = by_position.get(position, [])
+            for slot in range(1, slots(position, count) + 1):
+                if slot <= len(candidates):
+                    line = candidates[slot - 1]
+                    lineup.append(
+                        {
+                            "position": line.position,
+                            "slot": line.slot,
+                            "name": line.name,
+                            "age": line.age,
+                            "expected_ca": line.expected_ca,
+                            "expected_pa": line.expected_pa,
+                        }
+                    )
+                else:
+                    lineup.append(
+                        {
+                            "position": position,
+                            "slot": slot,
+                            "name": None,
+                            "age": None,
+                            "expected_ca": None,
+                            "expected_pa": None,
+                        }
+                    )
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
             "preview": [
@@ -83,17 +115,7 @@ class State:
                 }
                 for change in sorted(changes, key=lambda change: change.age)
             ],
-            "lineup": [
-                {
-                    "position": line.position,
-                    "slot": line.slot,
-                    "name": line.name,
-                    "age": line.age,
-                    "expected_ca": line.expected_ca,
-                    "expected_pa": line.expected_pa,
-                }
-                for line in lines
-            ],
+            "lineup": lineup,
             "logs": self.snapshot["logs"],
         }
 

@@ -5,7 +5,7 @@
 
 候选来自全部球员，按一年后的预期 CA（ECA）从高到低排列，同 ECA 再按预期
 PA（EPA）从高到低。同一球员可以同时出现在多个位置，因为一个能踢多个位置的
-球员本来就会覆盖多处。候选不足时剩下的行留白，不向上取用其他位置的球员。
+球员本来就会覆盖多处。候选不足时由页面补白，不向上取用其他位置的球员。
 """
 
 from __future__ import annotations
@@ -86,23 +86,23 @@ def slots(position: str, count: int) -> int:
 
 @dataclass(frozen=True)
 class LineupRow:
-    """阵容表里的一行，对应一个位置空位。
+    """阵容表里的一行，对应一个有球员的位置空位。
 
     Attributes:
         position: 小写位置键。
         slot: 这个位置里的第几个空位，从 1 开始。
-        name: 球员姓名；空位为 `None`。
-        age: 一位小数的年龄；空位为 `None`。
-        expected_ca: 一年后的预期 CA（ECA）；空位为 `None`。
-        expected_pa: 预期 PA（EPA）；空位为 `None`。
+        name: 球员姓名。
+        age: 一位小数的年龄。
+        expected_ca: 一年后的预期 CA（ECA）。
+        expected_pa: 预期 PA（EPA）。
     """
 
     position: str
     slot: int
-    name: str | None
-    age: str | None
-    expected_ca: int | None
-    expected_pa: int | None
+    name: str
+    age: str
+    expected_ca: int
+    expected_pa: int
 
 
 def build(
@@ -120,7 +120,7 @@ def build(
         ages: 四个年龄档，用于计算 ECA 和 EPA。
 
     Returns:
-        按阵型顺序排列的空位行；候选不足时后面的行为空。
+        按阵型顺序排列的候选行；候选不足时不补空行，留白由页面处理。
 
     Raises:
         ValueError: 阵型不合法，规则同 `validate_formation`。
@@ -144,19 +144,17 @@ def build(
             continue
         capacity = slots(position, count)
         eligible = [item for item in ranked if position in item[2].positions]
-        for slot in range(capacity):
-            if slot < len(eligible):
-                expected_ca, expected_pa, player = eligible[slot]
-                rows.append(
-                    LineupRow(
-                        position=position,
-                        slot=slot + 1,
-                        name=player.name,
-                        age=player.age_text,
-                        expected_ca=expected_ca,
-                        expected_pa=expected_pa,
-                    )
+        for slot, (expected_ca, expected_pa, player) in enumerate(
+            eligible[:capacity], start=1
+        ):
+            rows.append(
+                LineupRow(
+                    position=position,
+                    slot=slot,
+                    name=player.name,
+                    age=player.age_text,
+                    expected_ca=expected_ca,
+                    expected_pa=expected_pa,
                 )
-            else:
-                rows.append(LineupRow(position, slot + 1, None, None, None, None))
+            )
     return tuple(rows)
