@@ -40,6 +40,22 @@ def formation(**counts: int) -> tuple[tuple[str, int], ...]:
     return tuple(base.items())
 
 
+def rated(uid: int, eca: int, epa: int, position: str = "mc") -> Player:
+    return Player(
+        uid=uid,
+        name=f"Player {uid}",
+        address=uid * 4096,
+        kind=0,
+        age=200,
+        current_ability=100,
+        potential_ability=200,
+        positions=(position,),
+        ceiling=epa,
+        expected_pa=epa,
+        expected_ca=eca,
+    )
+
+
 def lineup_row(
     position: str,
     slot: int,
@@ -150,6 +166,49 @@ class BuildTests(unittest.TestCase):
 
         self.assertEqual(st.expected_ca, 140)
         self.assertEqual(st.expected_pa, 140)
+
+    def test_reserves_the_last_slot_for_the_best_epa_wildcard(self) -> None:
+        players = (
+            rated(1, 130, 140),
+            rated(2, 125, 150),
+            rated(3, 120, 160),
+            rated(4, 115, 170),
+            rated(5, 110, 180),
+            rated(6, 105, 300),
+            rated(7, 100, 200),
+        )
+
+        lines = build(players, DEFAULT_FORMATION)
+        mc = [line for line in lines if line.position == "mc"]
+
+        self.assertEqual(
+            [line.name for line in mc],
+            [
+                "Player 1",
+                "Player 2",
+                "Player 3",
+                "Player 4",
+                "Player 5",
+                "Player 6",
+            ],
+        )
+        self.assertEqual([line.slot for line in mc], [1, 2, 3, 4, 5, 6])
+
+    def test_epa_wildcard_does_not_repeat_an_eca_pick(self) -> None:
+        players = (
+            rated(1, 130, 300),
+            rated(2, 125, 200),
+            rated(3, 120, 190),
+            rated(4, 115, 180),
+            rated(5, 110, 170),
+            rated(6, 100, 160),
+        )
+
+        lines = build(players, DEFAULT_FORMATION)
+        names = [line.name for line in lines if line.position == "mc"]
+
+        self.assertEqual(names, [f"Player {uid}" for uid in range(1, 7)])
+        self.assertEqual(len(names), len(set(names)))
 
     def test_returns_only_filled_slots(self) -> None:
         players = (player(1, 100, ("dc",)),)

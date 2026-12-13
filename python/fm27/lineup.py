@@ -4,9 +4,11 @@
 `2 * 人数 + 2` 行，门将固定 2 行；人数为 0 的位置不出现在表里。
 
 候选来自全部球员，按一年后的预期 CA（ECA）从高到低排列，同 ECA 再按预期
-PA（EPA）从高到低。同一球员可以同时出现在多个位置，因为一个能踢多个位置的
-球员本来就会覆盖多处。候选不足时直接跳过，不补空行，也不向上取用其他位置
-的球员。
+PA（EPA）从高到低。每个位置留最后一个空位给 EPA 外卡：先按 ECA 填满其余
+空位，再选该位置剩余球员里 EPA 最高的一个，已经选过的不重复。这样低 ECA、
+高 EPA 的球员也能出现在阵容表里。同一球员可以同时出现在多个位置，因为一个
+能踢多个位置的球员本来就会覆盖多处。候选不足时直接跳过，不补空行，也不向上
+取用其他位置的球员。
 
 `buy` 再从阵容表给出补强顺序：取所有行 EPA 最低的约 20% 作为阈值，不高于
 阈值的球员按 `阈值 - EPA + 1` 计入所在位置，分数越高越需要补强。
@@ -73,7 +75,8 @@ def build(
         formation: 位置和人数，人数为 0 的位置跳过。
 
     Returns:
-        按阵型顺序排列的候选行；候选不足时不补空行。
+        按阵型顺序排列的候选行。每个位置先用 ECA 填前面的空位，最后一个
+        空位填 EPA 外卡；候选不足时不补空行。
 
     Raises:
         ValueError: 阵型不合法，规则同 `validate_formation`。
@@ -94,19 +97,33 @@ def build(
             continue
         capacity = slots(position, count)
         eligible = [player for player in ranked if position in player.positions]
-        for slot in range(capacity):
-            if slot < len(eligible):
-                player = eligible[slot]
-                rows.append(
-                    LineupRow(
-                        position=position,
-                        slot=slot + 1,
-                        name=player.name,
-                        age=player.age_text,
-                        expected_ca=player.expected_ca,
-                        expected_pa=player.expected_pa,
-                    )
+        selected = eligible[: capacity - 1]
+        if len(eligible) > len(selected):
+            chosen = {player.uid for player in selected}
+            wildcard = next(
+                player
+                for player in sorted(
+                    eligible,
+                    key=lambda player: (
+                        -player.expected_pa,
+                        -player.expected_ca,
+                        player.name,
+                    ),
                 )
+                if player.uid not in chosen
+            )
+            selected.append(wildcard)
+        for slot, player in enumerate(selected, start=1):
+            rows.append(
+                LineupRow(
+                    position=position,
+                    slot=slot,
+                    name=player.name,
+                    age=player.age_text,
+                    expected_ca=player.expected_ca,
+                    expected_pa=player.expected_pa,
+                )
+            )
     return tuple(rows)
 
 
