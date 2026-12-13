@@ -56,6 +56,9 @@ AGE_MAX = 100
 # EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
 HORIZON_MONTHS = 36
 
+# 一年按 12 个月折算；ECA 的观察窗口也是一年。
+MONTHS_PER_YEAR = 12
+
 # (growth_age, ninety_age, eighty_age, seventy_age)
 Ages = tuple[int, int, int, int]
 
@@ -115,7 +118,7 @@ def months_left(age: int, ages: Ages) -> int:
     growth_age, _, _, _ = ages
     if age >= growth_age * 10:
         return 0
-    months = (growth_age * 10 - age) * 12 // 10
+    months = (growth_age * 10 - age) * MONTHS_PER_YEAR // 10
     return min(months, HORIZON_MONTHS)
 
 
@@ -162,14 +165,14 @@ def expected_ca(
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        `max(current, min(current + delta * min(months_left(age), 12), 最终上限))`；
+        `max(current, min(current + delta * min(months_left(age), MONTHS_PER_YEAR), 最终上限))`；
         超过 `growth_age` 时没有上限，直接返回 `current`。
     """
     cap = ceiling(age, potential, ages)
     if cap is None:
         return current
     cap = min(cap, expected_pa(age, current, potential, delta, ages))
-    months = min(months_left(age, ages), 12)
+    months = min(months_left(age, ages), MONTHS_PER_YEAR)
     return max(current, min(current + delta * months, cap))
 
 
