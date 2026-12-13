@@ -127,8 +127,7 @@ def build(
         ValueError: 阵型不合法，规则同 `validate_formation`。
     """
     validate_formation(formation)
-    forecasts: dict[int, tuple[int, int]] = {}
-    ranked: list[Player] = []
+    ranked = []
     for player in players:
         _, expected_pa, expected_ca = forecast(
             player.age,
@@ -137,31 +136,26 @@ def build(
             delta,
             ages,
         )
-        forecasts[player.uid] = (expected_ca, expected_pa)
-        ranked.append(player)
-
-    def rank(player: Player) -> tuple[int, int, str]:
-        expected_ca, expected_pa = forecasts[player.uid]
-        return -expected_ca, -expected_pa, player.name
-
-    ranked.sort(key=rank)
+        ranked.append((expected_ca, expected_pa, player))
+    ranked.sort(key=lambda item: (-item[0], -item[1], item[2].name))
 
     rows: list[LineupRow] = []
     for position, count in formation:
         if count == 0:
             continue
         capacity = slots(position, count)
-        eligible = [player for player in ranked if position in player.positions]
-        for slot, player in enumerate(eligible[:capacity], start=1):
-            expected_ca, expected_pa = forecasts[player.uid]
-            rows.append(
-                LineupRow(
-                    position=position,
-                    slot=slot,
-                    name=player.name,
-                    age=player.age_text,
-                    expected_ca=expected_ca,
-                    expected_pa=expected_pa,
+        eligible = [item for item in ranked if position in item[2].positions]
+        for slot in range(capacity):
+            if slot < len(eligible):
+                expected_ca, expected_pa, player = eligible[slot]
+                rows.append(
+                    LineupRow(
+                        position=position,
+                        slot=slot + 1,
+                        name=player.name,
+                        age=player.age_text,
+                        expected_ca=expected_ca,
+                        expected_pa=expected_pa,
+                    )
                 )
-            )
     return tuple(rows)
