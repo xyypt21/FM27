@@ -43,47 +43,22 @@ class WebStateTests(unittest.TestCase):
         )
 
     def test_publish_exposes_buy_ranking(self) -> None:
-        rows = (
+        rows = tuple(
             LineupRow(
-                position="dc",
+                position=position,
                 slot=1,
-                name="A",
+                name=position,
                 age="20.0",
-                expected_ca=100,
-                expected_pa=100,
-            ),
-            LineupRow(
-                position="st",
-                slot=1,
-                name="B",
-                age="20.0",
-                expected_ca=101,
-                expected_pa=101,
-            ),
-            LineupRow(
-                position="gk",
-                slot=1,
-                name="C",
-                age="20.0",
-                expected_ca=102,
-                expected_pa=102,
-            ),
-            LineupRow(
-                position="mc",
-                slot=1,
-                name="D",
-                age="20.0",
-                expected_ca=103,
-                expected_pa=103,
-            ),
-            LineupRow(
-                position="aml",
-                slot=1,
-                name="E",
-                age="20.0",
-                expected_ca=104,
-                expected_pa=104,
-            ),
+                expected_ca=200,
+                expected_pa=epa,
+            )
+            for position, epa in (
+                ("dc", 100),
+                ("st", 101),
+                ("gk", 102),
+                ("mc", 103),
+                ("aml", 104),
+            )
         )
 
         self.state.publish(Status("2026-07-13", 1), (), rows)

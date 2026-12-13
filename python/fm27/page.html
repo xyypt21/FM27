@@ -169,7 +169,7 @@ $style
   <div class="table-wrap">
     <table id="buy-table">
       <thead>
-        <tr><th>Pos</th><th title="Sum of threshold - ECA + 1 for players at or below the threshold">Need</th></tr>
+        <tr><th>Pos</th><th title="Sum of threshold - EPA + 1 for players at or below the threshold">Need</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -315,7 +315,7 @@ async function poll() {
     }
     buyBody.replaceChildren(...rowsBuy);
     buyCount.textContent = hasBuy
-      ? "ECA <= " + state.buy_threshold
+      ? "EPA <= " + state.buy_threshold
       : "no lineup";
 
     const preview = state.preview || [];

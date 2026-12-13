@@ -40,14 +40,19 @@ def formation(**counts: int) -> tuple[tuple[str, int], ...]:
     return tuple(base.items())
 
 
-def lineup_row(position: str, slot: int, eca: int) -> LineupRow:
+def lineup_row(
+    position: str,
+    slot: int,
+    eca: int,
+    epa: int | None = None,
+) -> LineupRow:
     return LineupRow(
         position=position,
         slot=slot,
         name=f"{position} {slot}",
         age="20.0",
         expected_ca=eca,
-        expected_pa=eca,
+        expected_pa=eca if epa is None else epa,
     )
 
 
@@ -183,16 +188,16 @@ class BuildTests(unittest.TestCase):
 class BuyTests(unittest.TestCase):
     def test_ranks_positions_by_their_deficit_below_the_threshold(self) -> None:
         rows = (
-            lineup_row("dc", 1, 100),
-            lineup_row("dc", 2, 105),
-            lineup_row("st", 1, 101),
-            lineup_row("st", 2, 106),
-            lineup_row("gk", 1, 102),
-            lineup_row("gk", 2, 107),
-            lineup_row("mc", 1, 103),
-            lineup_row("mc", 2, 108),
-            lineup_row("aml", 1, 104),
-            lineup_row("aml", 2, 109),
+            lineup_row("dc", 1, 200, epa=100),
+            lineup_row("dc", 2, 200, epa=105),
+            lineup_row("st", 1, 200, epa=101),
+            lineup_row("st", 2, 200, epa=106),
+            lineup_row("gk", 1, 200, epa=102),
+            lineup_row("gk", 2, 200, epa=107),
+            lineup_row("mc", 1, 200, epa=103),
+            lineup_row("mc", 2, 200, epa=108),
+            lineup_row("aml", 1, 200, epa=104),
+            lineup_row("aml", 2, 200, epa=109),
         )
 
         threshold, ranked = buy(rows)
