@@ -111,39 +111,23 @@ class State:
         status = snapshot["status"] or {}
         date = status.get("game_date") or "unknown"
         loads = status.get("loads")
+        config = self.config
+        growth_age, ninety_age, eighty_age, seventy_age = config.ages
+        counts = dict(config.formation)
         return _PAGE.substitute(
             style=_STYLE,
             date=escape(str(date)),
             loads=escape("unknown" if loads is None else str(loads)),
-            config_fields=_config_fields(self.config),
             logs=escape("\n".join(snapshot["logs"])),
+            ability_min=ABILITY_MIN,
+            ability_max=ABILITY_MAX,
+            age_min=AGE_MIN,
+            age_max=AGE_MAX,
+            formation_total=FORMATION_TOTAL,
+            delta=config.delta,
+            seventy_age=seventy_age,
+            eighty_age=eighty_age,
+            ninety_age=ninety_age,
+            growth_age=growth_age,
+            **{position: counts.get(position, 0) for position in POSITIONS},
         )
-
-
-def _config_fields(config: Config) -> str:
-    """把增长参数和阵型人数渲染成 Growth 表单的输入框。"""
-    growth_age, ninety_age, eighty_age, seventy_age = config.ages
-    fields = "".join(
-        f'<label class="field">{label} '
-        f'<input type="number" name="{name}" min="{minimum}" max="{maximum}" '
-        f'value="{value}"></label>'
-        for label, name, value, minimum, maximum in (
-            ("Delta", "delta", config.delta, ABILITY_MIN, ABILITY_MAX),
-            ("70% age", "seventy_age", seventy_age, AGE_MIN, AGE_MAX),
-            ("80% age", "eighty_age", eighty_age, AGE_MIN, AGE_MAX),
-            ("90% age", "ninety_age", ninety_age, AGE_MIN, AGE_MAX),
-            ("Growth age", "growth_age", growth_age, AGE_MIN, AGE_MAX),
-        )
-    )
-    counts = dict(config.formation)
-    formation = "".join(
-        f'<label class="field">{position.upper()} '
-        f'<input type="number" name="{position}" min="0" '
-        f'max="{FORMATION_TOTAL}" '
-        f'value="{counts.get(position, 0)}" data-formation></label>'
-        for position in POSITIONS
-    )
-    return (
-        f'{fields}<div class="formation">'
-        f'<span class="badge">Formation</span>{formation}</div>'
-    )

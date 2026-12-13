@@ -163,7 +163,29 @@ $style
 <section>
   <h2>Growth</h2>
   <form id="config" class="fields">
-    $config_fields
+    <label class="field">Delta <input type="number" name="delta" min="$ability_min" max="$ability_max" value="$delta"></label>
+    <label class="field">70% age <input type="number" name="seventy_age" min="$age_min" max="$age_max" value="$seventy_age"></label>
+    <label class="field">80% age <input type="number" name="eighty_age" min="$age_min" max="$age_max" value="$eighty_age"></label>
+    <label class="field">90% age <input type="number" name="ninety_age" min="$age_min" max="$age_max" value="$ninety_age"></label>
+    <label class="field">Growth age <input type="number" name="growth_age" min="$age_min" max="$age_max" value="$growth_age"></label>
+    <div class="formation">
+      <span class="badge">Formation</span>
+      <label class="field">GK <input type="number" name="gk" min="0" max="$formation_total" value="$gk" data-formation></label>
+      <label class="field">SW <input type="number" name="sw" min="0" max="$formation_total" value="$sw" data-formation></label>
+      <label class="field">DL <input type="number" name="dl" min="0" max="$formation_total" value="$dl" data-formation></label>
+      <label class="field">DC <input type="number" name="dc" min="0" max="$formation_total" value="$dc" data-formation></label>
+      <label class="field">DR <input type="number" name="dr" min="0" max="$formation_total" value="$dr" data-formation></label>
+      <label class="field">DM <input type="number" name="dm" min="0" max="$formation_total" value="$dm" data-formation></label>
+      <label class="field">ML <input type="number" name="ml" min="0" max="$formation_total" value="$ml" data-formation></label>
+      <label class="field">MC <input type="number" name="mc" min="0" max="$formation_total" value="$mc" data-formation></label>
+      <label class="field">MR <input type="number" name="mr" min="0" max="$formation_total" value="$mr" data-formation></label>
+      <label class="field">AML <input type="number" name="aml" min="0" max="$formation_total" value="$aml" data-formation></label>
+      <label class="field">AMC <input type="number" name="amc" min="0" max="$formation_total" value="$amc" data-formation></label>
+      <label class="field">AMR <input type="number" name="amr" min="0" max="$formation_total" value="$amr" data-formation></label>
+      <label class="field">ST <input type="number" name="st" min="0" max="$formation_total" value="$st" data-formation></label>
+      <label class="field">WBL <input type="number" name="wbl" min="0" max="$formation_total" value="$wbl" data-formation></label>
+      <label class="field">WBR <input type="number" name="wbr" min="0" max="$formation_total" value="$wbr" data-formation></label>
+    </div>
     <span id="config-msg" aria-live="polite"></span>
   </form>
 </section>

@@ -2,7 +2,7 @@ import threading
 import unittest
 
 from fm27 import page, web
-from fm27.config import DEFAULT_AGES, Config
+from fm27.config import DEFAULT_AGES, POSITIONS, Config
 from fm27.lineup import LineupRow
 from fm27.records import CaChange, Status
 
@@ -15,6 +15,12 @@ class FakeController:
 class WebStateTests(unittest.TestCase):
     def setUp(self) -> None:
         self.state = page.State(Config(1, DEFAULT_AGES))
+
+    def test_render_has_a_field_for_every_position(self) -> None:
+        html = self.state.render()
+
+        for position in POSITIONS:
+            self.assertIn(f'name="{position}"', html)
 
     def test_publish_exposes_status(self) -> None:
         self.state.publish(Status("2026-07-13", 1), ())
