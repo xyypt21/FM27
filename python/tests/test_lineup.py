@@ -1,6 +1,6 @@
 import unittest
 
-from fm27.growth import AbilityAges
+from fm27.growth import Ages
 from fm27.lineup import (
     DEFAULT_FORMATION,
     FORMATION_TOTAL,
@@ -12,13 +12,8 @@ from fm27.lineup import (
 from fm27.records import Player
 
 
-def ages() -> AbilityAges:
-    return AbilityAges(
-        growth_age=24,
-        ninety_age=22,
-        eighty_age=20,
-        seventy_age=18,
-    )
+def ages() -> Ages:
+    return (24, 22, 20, 18)
 
 
 def player(

@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
+from fm27.config import DEFAULT_AGES
 from fm27.controller import Controller
-from fm27.growth import DEFAULT_AGES
 from fm27.protocol import BridgeError
 from fm27.records import CaChange, Player, Status, WriteResult
 

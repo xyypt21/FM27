@@ -2,8 +2,7 @@ import threading
 import unittest
 
 from fm27 import page, web
-from fm27.config import Config
-from fm27.growth import DEFAULT_AGES
+from fm27.config import DEFAULT_AGES, Config
 from fm27.lineup import LineupPlayer, PositionLine
 from fm27.records import CaChange, Status
 

@@ -1,7 +1,8 @@
 """增长规则：按年龄档位和 PA 比例计算下一个月要加的 CA。
 
 规则只在 Python 里实现一份；桥只提供 `players` 和 `write_ca`，不计算年龄档，
-也不决定哪些球员要加 CA。
+也不决定哪些球员要加 CA。年龄档是一个四元组，顺序固定为
+`(growth_age, ninety_age, eighty_age, seventy_age)`。
 
 CA 上限只按年龄分档，百分比固定，用整数除法 `potential * percent // 100`
 截断：
@@ -57,6 +58,9 @@ DEFAULT_DELTA = 1
 # EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
 HORIZON_MONTHS = 36
 
+# (growth_age, ninety_age, eighty_age, seventy_age)
+Ages = tuple[int, int, int, int]
+
 
 @dataclass(frozen=True)
 class Forecast:
@@ -73,157 +77,164 @@ class Forecast:
     expected_ca: int
 
 
-@dataclass(frozen=True)
-class AbilityAges:
-    """四个年龄档位；百分比固定，超过 `growth_age` 的球员不改。
+def ceiling(age: int, potential: int, ages: Ages) -> int | None:
+    """返回这个年龄的 CA 上限。
 
-    Attributes:
-        growth_age: 最高可增长年龄，这一档允许 PA 的 100%。
-        ninety_age: 这一档及以下允许 PA 的 90%。
-        eighty_age: 这一档及以下允许 PA 的 80%。
-        seventy_age: 这一档及以下允许 PA 的 70%。
+    Args:
+        age: 年龄，单位十分之一年。
+        potential: 球员的 PA。
+        ages: 四个年龄档，顺序见模块说明。
+
+    Returns:
+        PA 按 70%、80%、90% 或 100% 截断后的上限；超过 `growth_age`
+        时返回 `None`，表示不修改。
     """
-
-    growth_age: int
-    ninety_age: int
-    eighty_age: int
-    seventy_age: int
-
-    def ceiling(self, age: int, potential: int) -> int | None:
-        """返回这个年龄的 CA 上限。
-
-        Args:
-            age: 年龄，单位十分之一年。
-            potential: 球员的 PA。
-
-        Returns:
-            PA 按 70%、80%、90% 或 100% 截断后的上限；超过 `growth_age`
-            时返回 `None`，表示不修改。
-        """
-        if age <= self.seventy_age * 10:
-            percent = 70
-        elif age <= self.eighty_age * 10:
-            percent = 80
-        elif age <= self.ninety_age * 10:
-            percent = 90
-        elif age <= self.growth_age * 10:
-            percent = 100
-        else:
-            return None
-        return potential * percent // 100
-
-    def months_left(self, age: int) -> int:
-        """返回到 `growth_age` 的剩余月数，最多 `HORIZON_MONTHS`。
-
-        Args:
-            age: 年龄，单位十分之一年。
-
-        Returns:
-            到达或超过 `growth_age` 时返回 0；其余为剩余月数，最多 36 个月。
-            `age` 的十分之一年按 1.2 个月折算后向下取整，所以最小也是 1。
-        """
-        if age >= self.growth_age * 10:
-            return 0
-        months = (self.growth_age * 10 - age) * 12 // 10
-        return min(months, HORIZON_MONTHS)
-
-    def expected_pa(self, age: int, current: int, potential: int, delta: int) -> int:
-        """返回预期 PA：按当前速度和剩余时间能走到的 CA。
-
-        Args:
-            age: 年龄，单位十分之一年。
-            current: 当前 CA。
-            potential: 球员的 PA。
-            delta: 每月增加的 CA。
-
-        Returns:
-            `min(potential, current + delta * months_left(age))`；到达或超过
-            `growth_age` 时没有剩余时间，直接返回当前 `current`。
-        """
-        if age >= self.growth_age * 10:
-            return current
-        return min(potential, current + delta * self.months_left(age))
-
-    def forecast(
-        self,
-        age: int,
-        current: int,
-        potential: int,
-        delta: int,
-    ) -> Forecast | None:
-        """返回一名球员的上限、EPA 和 ECA。
-
-        这是唯一计算最终上限的地方：先按年龄档取 PA 的比例，再用 EPA 封顶，
-        最后算一年内的增长。超过 `growth_age` 时没有上限，返回 `None`。
-
-        Args:
-            age: 年龄，单位十分之一年。
-            current: 当前 CA。
-            potential: 球员的 PA。
-            delta: 每月增加的 CA。
-
-        Returns:
-            `Forecast`；超过 `growth_age` 时返回 `None`。
-        """
-        ceiling = self.ceiling(age, potential)
-        if ceiling is None:
-            return None
-        expected_pa = self.expected_pa(age, current, potential, delta)
-        ceiling = min(ceiling, expected_pa)
-        months = min(self.months_left(age), 12)
-        expected_ca = max(current, min(current + delta * months, ceiling))
-        return Forecast(
-            ceiling=ceiling,
-            expected_pa=expected_pa,
-            expected_ca=expected_ca,
-        )
+    growth_age, ninety_age, eighty_age, seventy_age = ages
+    if age <= seventy_age * 10:
+        percent = 70
+    elif age <= eighty_age * 10:
+        percent = 80
+    elif age <= ninety_age * 10:
+        percent = 90
+    elif age <= growth_age * 10:
+        percent = 100
+    else:
+        return None
+    return potential * percent // 100
 
 
-# 默认档：24 岁及以下可以增长，之后按 22/20/18 岁逐级降低比例。
-DEFAULT_AGES = AbilityAges(
-    growth_age=24,
-    ninety_age=22,
-    eighty_age=20,
-    seventy_age=18,
-)
+def months_left(age: int, ages: Ages) -> int:
+    """返回到 `growth_age` 的剩余月数，最多 `HORIZON_MONTHS`。
+
+    Args:
+        age: 年龄，单位十分之一年。
+        ages: 四个年龄档，顺序见模块说明。
+
+    Returns:
+        到达或超过 `growth_age` 时返回 0；其余为剩余月数，最多 36 个月。
+        `age` 的十分之一年按 1.2 个月折算后向下取整，所以最小也是 1。
+    """
+    growth_age, _, _, _ = ages
+    if age >= growth_age * 10:
+        return 0
+    months = (growth_age * 10 - age) * 12 // 10
+    return min(months, HORIZON_MONTHS)
 
 
-def validate_boost(delta: int, ages: AbilityAges) -> None:
+def expected_pa(
+    age: int,
+    current: int,
+    potential: int,
+    delta: int,
+    ages: Ages,
+) -> int:
+    """返回预期 PA：按当前速度和剩余时间能走到的 CA。
+
+    Args:
+        age: 年龄，单位十分之一年。
+        current: 当前 CA。
+        potential: 球员的 PA。
+        delta: 每月增加的 CA。
+        ages: 四个年龄档，顺序见模块说明。
+
+    Returns:
+        `min(potential, current + delta * months_left(age))`；到达或超过
+        `growth_age` 时没有剩余时间，直接返回当前 `current`。
+    """
+    growth_age, _, _, _ = ages
+    if age >= growth_age * 10:
+        return current
+    return min(potential, current + delta * months_left(age, ages))
+
+
+def expected_ca(
+    age: int,
+    current: int,
+    potential: int,
+    delta: int,
+    ages: Ages,
+) -> int:
+    """返回一年后的预期 CA（ECA）。
+
+    Args:
+        age: 年龄，单位十分之一年。
+        current: 当前 CA。
+        potential: 球员的 PA。
+        delta: 每月增加的 CA。
+        ages: 四个年龄档，顺序见模块说明。
+
+    Returns:
+        `max(current, min(current + delta * min(months_left(age), 12), 最终上限))`；
+        超过 `growth_age` 时没有上限，直接返回 `current`。
+    """
+    cap = ceiling(age, potential, ages)
+    if cap is None:
+        return current
+    cap = min(cap, expected_pa(age, current, potential, delta, ages))
+    months = min(months_left(age, ages), 12)
+    return max(current, min(current + delta * months, cap))
+
+
+def forecast(
+    age: int,
+    current: int,
+    potential: int,
+    delta: int,
+    ages: Ages,
+) -> Forecast | None:
+    """返回一名球员的上限、EPA 和 ECA。
+
+    Args:
+        age: 年龄，单位十分之一年。
+        current: 当前 CA。
+        potential: 球员的 PA。
+        delta: 每月增加的 CA。
+        ages: 四个年龄档，顺序见模块说明。
+
+    Returns:
+        `Forecast`；超过 `growth_age` 时返回 `None`。
+    """
+    cap = ceiling(age, potential, ages)
+    if cap is None:
+        return None
+    epa = expected_pa(age, current, potential, delta, ages)
+    return Forecast(
+        ceiling=min(cap, epa),
+        expected_pa=epa,
+        expected_ca=expected_ca(age, current, potential, delta, ages),
+    )
+
+
+def validate_boost(delta: int, ages: Ages) -> None:
     """校验 `delta` 和四个年龄档。
 
     Args:
         delta: 每月增加的 CA。
-        ages: 四个年龄档。
+        ages: 四个年龄档，顺序见模块说明。
 
     Raises:
-        ValueError: `delta` 不在 `1..=200`、任一档不在 `1..=100`，或不满足
-            `seventy_age <= eighty_age <= ninety_age <= growth_age`。
+        ValueError: `delta` 不在 `1..=200`、年龄档不是四个值、任一档不在
+            `1..=100`，或不满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`。
     """
+    if len(ages) != 4:
+        raise ValueError(f"ages must have four values, got {len(ages)}")
+    growth_age, ninety_age, eighty_age, seventy_age = ages
     if not ABILITY_MIN <= delta <= ABILITY_MAX:
         raise ValueError(f"{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}")
-    for value in (
-        ages.growth_age,
-        ages.ninety_age,
-        ages.eighty_age,
-        ages.seventy_age,
-    ):
+    for value in (growth_age, ninety_age, eighty_age, seventy_age):
         if not AGE_MIN <= value <= AGE_MAX:
             raise ValueError(f"{value} is outside {AGE_MIN}..={AGE_MAX}")
-    if not (
-        ages.seventy_age <= ages.eighty_age
-        and ages.eighty_age <= ages.ninety_age
-        and ages.ninety_age <= ages.growth_age
-    ):
+    if not seventy_age <= eighty_age <= ninety_age <= growth_age:
         raise ValueError(
             "age limits must satisfy seventy <= eighty <= ninety <= growth, got "
-            f"{ages.seventy_age}/{ages.eighty_age}/{ages.ninety_age}/{ages.growth_age}"
+            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
         )
 
 
 def plan(
     players: Iterable[Player],
     delta: int,
-    ages: AbilityAges,
+    ages: Ages,
 ) -> tuple[CaChange, ...]:
     """计算会改哪些球员、改到多少，不写入。
 
@@ -234,7 +245,7 @@ def plan(
     Args:
         players: 桥读出的球员。
         delta: 每月增加的 CA。
-        ages: 四个年龄档。
+        ages: 四个年龄档，顺序见模块说明。
 
     Returns:
         按输入顺序排列的增长计划；达到上限的球员不会出现。
@@ -246,15 +257,16 @@ def plan(
 
     changes: list[CaChange] = []
     for player in players:
-        forecast = ages.forecast(
+        result = forecast(
             player.age,
             player.current_ability,
             player.potential_ability,
             delta,
+            ages,
         )
-        if forecast is None:
+        if result is None:
             continue
-        new_ca = min(player.current_ability + delta, forecast.ceiling)
+        new_ca = min(player.current_ability + delta, result.ceiling)
         if new_ca > player.current_ability:
             changes.append(
                 CaChange(
@@ -267,9 +279,9 @@ def plan(
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
                     positions=player.positions,
-                    ceiling=forecast.ceiling,
-                    expected_pa=forecast.expected_pa,
-                    expected_ca=forecast.expected_ca,
+                    ceiling=result.ceiling,
+                    expected_pa=result.expected_pa,
+                    expected_ca=result.expected_ca,
                 )
             )
     return tuple(changes)

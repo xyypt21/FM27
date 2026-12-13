@@ -9,7 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from .bridge_session import Session
-from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
+from .config import DEFAULT_AGES
+from .growth import DEFAULT_DELTA, Ages
 from .lineup import DEFAULT_FORMATION, Formation, PositionLine
 from .monitor import MonthError, is_loaded, load_changed, month_step
 from .records import CaChange, Status
@@ -34,7 +35,7 @@ class Controller:
         self,
         log: Callable[[str], None],
         delta: int = DEFAULT_DELTA,
-        ages: AbilityAges = DEFAULT_AGES,
+        ages: Ages = DEFAULT_AGES,
         formation: Formation = DEFAULT_FORMATION,
     ) -> None:
         """创建控制器，但不启动桥。
@@ -53,7 +54,7 @@ class Controller:
     def update(
         self,
         delta: int,
-        ages: AbilityAges,
+        ages: Ages,
         formation: Formation = DEFAULT_FORMATION,
     ) -> None:
         """更新增长参数和阵型，下一轮 `tick` 生效。

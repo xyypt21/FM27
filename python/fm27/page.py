@@ -106,7 +106,7 @@ class State:
         date = status.get("game_date") or "unknown"
         loads = status.get("loads")
         config = self.config
-        ages = config.ages
+        growth_age, ninety_age, eighty_age, seventy_age = config.ages
         return _PAGE.substitute(
             style=_STYLE,
             date=escape(str(date)),
@@ -114,10 +114,10 @@ class State:
             formation_fields=_formation_fields(config),
             logs=escape("\n".join(snapshot["logs"])),
             delta=config.delta,
-            seventy_age=ages.seventy_age,
-            eighty_age=ages.eighty_age,
-            ninety_age=ages.ninety_age,
-            growth_age=ages.growth_age,
+            seventy_age=seventy_age,
+            eighty_age=eighty_age,
+            ninety_age=ninety_age,
+            growth_age=growth_age,
         )
 
 

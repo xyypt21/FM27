@@ -9,9 +9,19 @@ from collections.abc import Callable
 
 from . import growth, lineup
 from .client import Bridge
-from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
+from .config import DEFAULT_AGES
+from .growth import DEFAULT_DELTA, Ages
 from .lineup import DEFAULT_FORMATION, Formation, PositionLine
 from .records import CaChange, Player, Status, WriteResult
+
+
+def _settings_text(delta: int, ages: Ages) -> str:
+    """把增长参数格式化成一行日志。"""
+    growth_age, ninety_age, eighty_age, seventy_age = ages
+    return (
+        f"delta {delta}, ages {seventy_age}/{eighty_age}/"
+        f"{ninety_age}/{growth_age}"
+    )
 
 
 class Session:
@@ -30,7 +40,7 @@ class Session:
         self,
         log: Callable[[str], None],
         delta: int = DEFAULT_DELTA,
-        ages: AbilityAges = DEFAULT_AGES,
+        ages: Ages = DEFAULT_AGES,
         formation: Formation = DEFAULT_FORMATION,
     ) -> None:
         """创建会话，但不启动桥。
@@ -43,18 +53,14 @@ class Session:
         """
         self._log = log
         self._bridge: Bridge | None = None
-        self._growth: tuple[int, AbilityAges] = (delta, ages)
+        self._growth: tuple[int, Ages] = (delta, ages)
         self._formation = formation
-        self._log(
-            "growth settings: "
-            f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
-            f"{ages.ninety_age}/{ages.growth_age}"
-        )
+        self._log(f"growth settings: {_settings_text(delta, ages)}")
 
     def update(
         self,
         delta: int,
-        ages: AbilityAges,
+        ages: Ages,
         formation: Formation = DEFAULT_FORMATION,
     ) -> None:
         """更新增长参数和阵型，下一次 `preview`、`report` 或 `write` 生效。
@@ -66,11 +72,7 @@ class Session:
         """
         self._growth = (delta, ages)
         self._formation = formation
-        self._log(
-            "growth settings updated: "
-            f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
-            f"{ages.ninety_age}/{ages.growth_age}"
-        )
+        self._log(f"growth settings updated: {_settings_text(delta, ages)}")
 
     def status(self) -> Status:
         """读取当前游戏日期和存档数。

@@ -12,8 +12,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges, validate_boost
+from .growth import DEFAULT_DELTA, Ages, validate_boost
 from .lineup import DEFAULT_FORMATION, POSITIONS, Formation, validate_formation
+
+# 默认年龄档：(growth_age, ninety_age, eighty_age, seventy_age)。
+DEFAULT_AGES: Ages = (24, 22, 20, 18)
 
 
 def config_path() -> Path:
@@ -38,7 +41,7 @@ class Config:
     """
 
     delta: int
-    ages: AbilityAges
+    ages: Ages
     formation: Formation = DEFAULT_FORMATION
 
     def __post_init__(self) -> None:
@@ -85,11 +88,11 @@ class Config:
         )
         return cls(
             delta=int(data["delta"]),
-            ages=AbilityAges(
-                growth_age=int(data["growth_age"]),
-                ninety_age=int(data["ninety_age"]),
-                eighty_age=int(data["eighty_age"]),
-                seventy_age=int(data["seventy_age"]),
+            ages=(
+                int(data["growth_age"]),
+                int(data["ninety_age"]),
+                int(data["eighty_age"]),
+                int(data["seventy_age"]),
             ),
             formation=formation,
         )
@@ -100,12 +103,13 @@ class Config:
         Returns:
             `delta`、四个年龄键和 `formation` 对象。
         """
+        growth_age, ninety_age, eighty_age, seventy_age = self.ages
         return {
             "delta": self.delta,
-            "growth_age": self.ages.growth_age,
-            "ninety_age": self.ages.ninety_age,
-            "eighty_age": self.ages.eighty_age,
-            "seventy_age": self.ages.seventy_age,
+            "growth_age": growth_age,
+            "ninety_age": ninety_age,
+            "eighty_age": eighty_age,
+            "seventy_age": seventy_age,
             "formation": dict(self.formation),
         }
 

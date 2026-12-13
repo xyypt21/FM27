@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fm27.config import Config
-from fm27.growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
+from fm27.config import DEFAULT_AGES, Config
+from fm27.growth import DEFAULT_DELTA
 from fm27.lineup import DEFAULT_FORMATION
 
 
@@ -44,7 +44,7 @@ class ConfigTests(unittest.TestCase):
             )
 
     def test_save_and_load_round_trip(self) -> None:
-        config = Config(2, AbilityAges(23, 21, 19, 17))
+        config = Config(2, (23, 21, 19, 17))
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / "fm27.json"
             config.save(file)
@@ -70,7 +70,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_rejects_invalid_ages(self) -> None:
         with self.assertRaises(ValueError):
-            Config(1, AbilityAges(20, 22, 21, 18))
+            Config(1, (20, 22, 21, 18))
 
 
 if __name__ == "__main__":
