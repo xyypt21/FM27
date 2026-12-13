@@ -3,8 +3,8 @@ import unittest
 from fm27.growth import (
     Ages,
     ceiling,
+    expected_ca,
     expected_pa,
-    forecast,
     months_left,
     plan,
     validate_boost,
@@ -61,34 +61,25 @@ class GrowthTests(unittest.TestCase):
         self.assertEqual(expected_pa(240, 150, 120, 1, ages), 150)
         self.assertEqual(expected_pa(241, 120, 180, 1, ages), 120)
 
-    def test_forecast_adds_one_year_when_time_is_left(self) -> None:
-        result = forecast(170, 80, 130, 1, valid_ages())
+    def test_expected_ca_adds_one_year_when_time_is_left(self) -> None:
+        self.assertEqual(expected_ca(170, 80, 130, 1, valid_ages()), 91)
 
-        self.assertEqual(result.ceiling, 91)
-        self.assertEqual(result.expected_pa, 116)
-        self.assertEqual(result.expected_ca, 91)
+    def test_expected_ca_never_exceeds_the_ceiling(self) -> None:
+        self.assertEqual(expected_ca(170, 50, 85, 1, valid_ages()), 59)
 
-    def test_forecast_never_exceeds_the_ceiling(self) -> None:
-        result = forecast(170, 50, 85, 1, valid_ages())
+    def test_expected_ca_never_drops_below_current(self) -> None:
+        self.assertEqual(expected_ca(170, 110, 84, 1, valid_ages()), 110)
 
-        self.assertEqual(result.ceiling, 59)
-        self.assertEqual(result.expected_ca, 59)
+    def test_expected_ca_equals_current_past_growth_age(self) -> None:
+        self.assertEqual(expected_ca(241, 100, 180, 1, valid_ages()), 100)
 
-    def test_forecast_never_drops_below_current(self) -> None:
-        result = forecast(170, 110, 84, 1, valid_ages())
-
-        self.assertEqual(result.expected_ca, 110)
-
-    def test_forecast_returns_none_past_growth_age(self) -> None:
-        self.assertIsNone(forecast(241, 100, 180, 1, valid_ages()))
-
-    def test_forecast_uses_the_actual_months_under_one_year(self) -> None:
+    def test_expected_ca_uses_the_actual_months_under_one_year(self) -> None:
         ages = valid_ages()
 
         # 23.1 岁只剩 10 个月，23.5 岁只剩 6 个月。
-        self.assertEqual(forecast(231, 100, 180, 1, ages).expected_ca, 110)
-        self.assertEqual(forecast(235, 100, 180, 1, ages).expected_ca, 106)
-        self.assertEqual(forecast(240, 100, 180, 1, ages).expected_ca, 100)
+        self.assertEqual(expected_ca(231, 100, 180, 1, ages), 110)
+        self.assertEqual(expected_ca(235, 100, 180, 1, ages), 106)
+        self.assertEqual(expected_ca(240, 100, 180, 1, ages), 100)
 
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
         validate_boost(1, valid_ages())

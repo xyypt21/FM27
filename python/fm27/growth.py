@@ -44,7 +44,6 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 
 from .records import CaChange, Player
 
@@ -61,21 +60,6 @@ ECA_WINDOW_YEARS = 1
 
 # (growth_age, ninety_age, eighty_age, seventy_age)
 Ages = tuple[int, int, int, int]
-
-
-@dataclass(frozen=True)
-class Forecast:
-    """一名球员在当前参数下的上限和预期。
-
-    Attributes:
-        ceiling: 最终上限，年龄档比例和 EPA 取小。
-        expected_pa: 预期 PA，按当前速度和最多 3 年剩余时间能走到的 CA。
-        expected_ca: 一年后的预期 CA（ECA）；不足一年时按实际月数增加。
-    """
-
-    ceiling: int
-    expected_pa: int
-    expected_ca: int
 
 
 def ceiling(age: int, potential: int, ages: Ages) -> int | None:
@@ -177,36 +161,6 @@ def expected_ca(
     return max(current, min(current + delta * months, cap))
 
 
-def forecast(
-    age: int,
-    current: int,
-    potential: int,
-    delta: int,
-    ages: Ages,
-) -> Forecast | None:
-    """返回一名球员的上限、EPA 和 ECA。
-
-    Args:
-        age: 年龄，单位十分之一年。
-        current: 当前 CA。
-        potential: 球员的 PA。
-        delta: 每月增加的 CA。
-        ages: 四个年龄档，顺序见模块说明。
-
-    Returns:
-        `Forecast`；超过 `growth_age` 时返回 `None`。
-    """
-    cap = ceiling(age, potential, ages)
-    if cap is None:
-        return None
-    epa = expected_pa(age, current, potential, delta, ages)
-    return Forecast(
-        ceiling=min(cap, epa),
-        expected_pa=epa,
-        expected_ca=expected_ca(age, current, potential, delta, ages),
-    )
-
-
 def validate_boost(delta: int, ages: Ages) -> None:
     """校验 `delta` 和四个年龄档。
 
@@ -259,16 +213,18 @@ def plan(
 
     changes: list[CaChange] = []
     for player in players:
-        result = forecast(
+        cap = ceiling(player.age, player.potential_ability, ages)
+        if cap is None:
+            continue
+        epa = expected_pa(
             player.age,
             player.current_ability,
             player.potential_ability,
             delta,
             ages,
         )
-        if result is None:
-            continue
-        new_ca = min(player.current_ability + delta, result.ceiling)
+        cap = min(cap, epa)
+        new_ca = min(player.current_ability + delta, cap)
         if new_ca > player.current_ability:
             changes.append(
                 CaChange(
@@ -281,9 +237,15 @@ def plan(
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
                     positions=player.positions,
-                    ceiling=result.ceiling,
-                    expected_pa=result.expected_pa,
-                    expected_ca=result.expected_ca,
+                    ceiling=cap,
+                    expected_pa=epa,
+                    expected_ca=expected_ca(
+                        player.age,
+                        player.current_ability,
+                        player.potential_ability,
+                        delta,
+                        ages,
+                    ),
                 )
             )
     return tuple(changes)
