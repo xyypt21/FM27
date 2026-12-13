@@ -120,24 +120,18 @@ $style
     color: var(--pico-muted-color);
     border-bottom: 1px solid var(--pico-muted-border-color);
   }
-  th, td { padding: 5px 10px; white-space: nowrap; }
-  th:not(:first-child), td:not(:first-child) {
-    text-align: right;
+  th, td {
+    padding: 5px 10px;
+    text-align: left;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  th:nth-child(3), td:nth-child(3) { text-align: left; }
   tbody td:first-child { font-weight: 500; }
   #preview-table tbody td:nth-child(5) { color: var(--ok); font-weight: 650; }
-  #lineup-table th:nth-child(3),
-  #lineup-table td:nth-child(3) { text-align: left; }
-  #lineup-table td:nth-child(1),
-  #lineup-table td:nth-child(2),
-  #buy-table td:nth-child(1) { text-align: center; }
   tbody tr:nth-child(even) td { background: var(--row-even); }
   tbody tr:hover td { background: var(--row-hover); }
   td.empty {
     padding: 24px;
-    text-align: center;
     color: var(--pico-muted-color);
     font-weight: 400;
   }

@@ -141,7 +141,9 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     if not rows:
         return None, ()
     ecas = sorted(row.expected_ca for row in rows)
-    index = min(len(ecas) - 1, max(1, len(ecas) * BUY_BOTTOM_PERCENT // 100))
+    bottom = len(ecas) * BUY_BOTTOM_PERCENT // 100
+    # 至少留一行低于阈值；只有一行时再用 min 收回合法下标。
+    index = min(len(ecas) - 1, max(1, bottom))
     threshold = ecas[index]
     scores: dict[str, int] = {}
     for row in rows:
