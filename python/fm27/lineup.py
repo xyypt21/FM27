@@ -18,7 +18,8 @@ from .records import Player
 
 Formation = tuple[tuple[str, int], ...]
 
-# FM 存储位置评分的固定顺序，和 Rust 端的 `POSITIONS` 一致。
+# 位置键的固定顺序：页面表单和 `fm27.json` 都按这个顺序输出。顺序只影响显示
+# 和序列化；Rust 端按字节位置解析评分，两边的先后不必相同，键名必须一致。
 POSITIONS = (
     "gk",
     "sw",
