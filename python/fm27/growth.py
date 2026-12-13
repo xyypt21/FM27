@@ -18,7 +18,8 @@ CA 上限先按年龄分档，百分比固定，用整数除法 `potential * per
 `age` 由 Rust 在读取球员时按出生日期和游戏日期算好，单位是十分之一年，截断
 到一位小数。Python 直接和四个整岁上限比较：默认档下 17.9 岁仍是 70%，18.0
 岁进入 80%；21.9 岁仍是 90%，22.0 岁进入 PA 档；24.0 岁直接跳过。到达
-`growth_age` 时 `forecast` 返回 `None`，和 `months_left` 的 0 个月一致。
+`growth_age` 时 `forecast` 返回 `(CA, CA, CA)`，和 `months_left` 的 0 个月
+一致。
 
 年龄档上限之后再用预期 PA（EPA）封顶：
 
@@ -91,7 +92,7 @@ def forecast(
     potential: int,
     delta: int,
     ages: Ages,
-) -> tuple[int, int, int] | None:
+) -> tuple[int, int, int]:
     """一次算出最终上限、EPA 和 ECA。
 
     年龄档上限、EPA 和 ECA 都要用到剩余月数，放在一起算可以避免重复调用
@@ -106,7 +107,7 @@ def forecast(
 
     Returns:
         `(ceiling, expected_pa, expected_ca)`；`ceiling` 已经和 EPA 取小。
-        到达或超过 `growth_age` 时返回 `None`，表示不修改。
+        到达或超过 `growth_age` 时三个值都等于当前 CA，表示不修改。
     """
     growth_age, ninety_age, eighty_age, seventy_age = ages
     if age < seventy_age * 10:
@@ -118,7 +119,7 @@ def forecast(
     elif age < growth_age * 10:
         percent = 100
     else:
-        return None
+        return current, current, current
 
     months = months_left(age, ages)
     expected_pa = min(potential, current + delta * months)
@@ -163,9 +164,10 @@ def plan(
 ) -> tuple[CaChange, ...]:
     """计算会改哪些球员、改到多少，不写入。
 
-    顺序是：校验参数、遍历球员、到达或超过 `growth_age` 的跳过、按年龄取 PA
-    的固定比例，再用 EPA 封顶、把 CA 增加 `delta` 且不超过上限、只保留
-    `new_ca` 大于当前 CA 的条目。ECA 只用于展示，不影响写入。
+    顺序是：校验参数、遍历球员、按年龄取 PA 的固定比例，再用 EPA 封顶、把
+    CA 增加 `delta` 且不超过上限、只保留 `new_ca` 大于当前 CA 的条目。到达
+    或超过 `growth_age` 时三个值都等于当前 CA，因此不会产生改动；ECA 只用于
+    展示，不影响写入。
 
     Args:
         players: 桥读出的球员。
@@ -189,8 +191,6 @@ def plan(
             delta,
             ages,
         )
-        if result is None:
-            continue
         ceiling, expected_pa, expected_ca = result
         new_ca = min(player.current_ability + delta, ceiling)
         if new_ca > player.current_ability:

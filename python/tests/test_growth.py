@@ -28,9 +28,7 @@ def values(
     delta: int = 1,
     ages: Ages = (24, 22, 20, 18),
 ) -> tuple[int, int, int]:
-    result = forecast(age, current, potential, delta, ages)
-    assert result is not None
-    return result
+    return forecast(age, current, potential, delta, ages)
 
 
 class GrowthTests(unittest.TestCase):
@@ -44,7 +42,7 @@ class GrowthTests(unittest.TestCase):
         self.assertEqual(values(209, 100, 100, ages=ages)[0], 90)
         self.assertEqual(values(210, 100, 100, ages=ages)[0], 100)
         self.assertEqual(values(229, 100, 100, ages=ages)[0], 100)
-        self.assertIsNone(forecast(230, 100, 100, 1, ages))
+        self.assertEqual(forecast(230, 100, 100, 1, ages), (100, 100, 100))
 
     def test_expected_pa_caps_the_horizon_at_three_years(self) -> None:
         # 15 岁还剩 9 年，但只按 3 年算：60 + 36 = 96。
@@ -57,12 +55,12 @@ class GrowthTests(unittest.TestCase):
     def test_expected_pa_never_exceeds_pa(self) -> None:
         self.assertEqual(values(170, 80, 90, ages=valid_ages())[1], 90)
 
-    def test_forecast_returns_none_at_growth_age(self) -> None:
+    def test_forecast_returns_current_at_growth_age(self) -> None:
         ages = valid_ages()
 
         self.assertEqual(months_left(240, ages), 0)
-        self.assertIsNone(forecast(240, 120, 180, 1, ages))
-        self.assertIsNone(forecast(241, 120, 180, 1, ages))
+        self.assertEqual(forecast(240, 120, 180, 1, ages), (120, 120, 120))
+        self.assertEqual(forecast(241, 120, 180, 1, ages), (120, 120, 120))
         self.assertEqual(values(239, 100, 100, ages=ages)[0], 100)
 
     def test_expected_ca_adds_one_year_when_time_is_left(self) -> None:
@@ -81,6 +79,7 @@ class GrowthTests(unittest.TestCase):
         self.assertEqual(values(231, 100, 180, ages=ages)[2], 110)
         self.assertEqual(values(235, 100, 180, ages=ages)[2], 106)
         self.assertEqual(values(239, 100, 180, ages=ages)[2], 101)
+        self.assertEqual(values(240, 100, 180, ages=ages)[2], 100)
 
     def test_accepts_delta_from_one_to_two_hundred(self) -> None:
         validate_boost(1, valid_ages())
