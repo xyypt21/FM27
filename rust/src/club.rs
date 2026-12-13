@@ -67,13 +67,6 @@ pub(crate) fn read_affiliated_teams(session: &Session, club: u64) -> Result<Vec<
     read_team_list(session, club, offset)
 }
 
-/// 判断 `club` 是否把 `team` 列为关联球队，例如 B 队。
-///
-/// 关联球队的球员不算租借：他们和主俱乐部同属一个组织，游戏也没有为他们记录租借。
-pub(crate) fn links_team(session: &Session, club: u64, team: u64) -> Result<bool, String> {
-    Ok(read_affiliated_teams(session, club)?.contains(&team))
-}
-
 /// 读 `club` 在 `offset` 处的球队指针列表，并确认每一项都是 `db::TEAM`。
 ///
 /// `layout.club.teams` 和 `layout.club.linked_teams` 都走这里，区别只在偏移。
