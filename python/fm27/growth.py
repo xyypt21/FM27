@@ -23,7 +23,7 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 
 | 量 | 计算 |
 | --- | --- |
-| 剩余月数 | 到 `growth_age` 的月数，最多看 36 个月 |
+| 剩余月数 | 到 `growth_age` 的月数，最多看 `EPA_HORIZON_YEARS` 年 |
 | EPA | `min(PA, CA + delta * 剩余月数)` |
 | 最终上限 | `min(年龄档比例 * PA, EPA)` |
 
@@ -35,7 +35,7 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 
 | 量 | 计算 |
 | --- | --- |
-| ECA | `max(CA, min(CA + delta * min(剩余月数, 12), 最终上限))` |
+| ECA | `max(CA, min(CA + delta * min(剩余月数, ECA_WINDOW_YEARS * MONTHS_PER_YEAR), 最终上限))` |
 
 不足一年可练时按实际剩余月数增加，所以越接近 `growth_age` 加成越小；到达
 `growth_age` 时 ECA 等于 CA。
@@ -53,11 +53,14 @@ ABILITY_MAX = 200
 AGE_MIN = 1
 AGE_MAX = 100
 
-# EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
-HORIZON_MONTHS = 36
-
-# 一年按 12 个月折算；ECA 的观察窗口也是一年。
+# 一年 12 个月，只做单位换算。
 MONTHS_PER_YEAR = 12
+
+# EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
+EPA_HORIZON_YEARS = 3
+
+# ECA 表示一年后的预期 CA。
+ECA_WINDOW_YEARS = 1
 
 # (growth_age, ninety_age, eighty_age, seventy_age)
 Ages = tuple[int, int, int, int]
@@ -105,21 +108,22 @@ def ceiling(age: int, potential: int, ages: Ages) -> int | None:
 
 
 def months_left(age: int, ages: Ages) -> int:
-    """返回到 `growth_age` 的剩余月数，最多 `HORIZON_MONTHS`。
+    """返回到 `growth_age` 的剩余月数，最多 `EPA_HORIZON_YEARS` 年。
 
     Args:
         age: 年龄，单位十分之一年。
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        到达或超过 `growth_age` 时返回 0；其余为剩余月数，最多 36 个月。
+        到达或超过 `growth_age` 时返回 0；其余为剩余月数，最多
+        `EPA_HORIZON_YEARS` 年。
         `age` 的十分之一年按 1.2 个月折算后向下取整，所以最小也是 1。
     """
     growth_age, _, _, _ = ages
     if age >= growth_age * 10:
         return 0
     months = (growth_age * 10 - age) * MONTHS_PER_YEAR // 10
-    return min(months, HORIZON_MONTHS)
+    return min(months, EPA_HORIZON_YEARS * MONTHS_PER_YEAR)
 
 
 def expected_pa(
@@ -165,14 +169,14 @@ def expected_ca(
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        `max(current, min(current + delta * min(months_left(age), MONTHS_PER_YEAR), 最终上限))`；
+        `max(current, min(current + delta * min(months_left(age), ECA_WINDOW_YEARS * MONTHS_PER_YEAR), 最终上限))`；
         超过 `growth_age` 时没有上限，直接返回 `current`。
     """
     cap = ceiling(age, potential, ages)
     if cap is None:
         return current
     cap = min(cap, expected_pa(age, current, potential, delta, ages))
-    months = min(months_left(age, ages), MONTHS_PER_YEAR)
+    months = min(months_left(age, ages), ECA_WINDOW_YEARS * MONTHS_PER_YEAR)
     return max(current, min(current + delta * months, cap))
 
 
