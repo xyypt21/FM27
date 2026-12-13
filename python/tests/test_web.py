@@ -22,6 +22,14 @@ class WebStateTests(unittest.TestCase):
         for position in POSITIONS:
             self.assertIn(f'name="{position}"', html)
 
+    def test_render_puts_settings_last(self) -> None:
+        html = self.state.render()
+
+        self.assertGreater(
+            html.index("<h2>Settings</h2>"),
+            html.index("<h2>Log</h2>"),
+        )
+
     def test_publish_exposes_status(self) -> None:
         self.state.publish(Status("2026-07-13", 1), ())
 
