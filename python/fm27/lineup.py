@@ -120,17 +120,6 @@ class PositionLine:
     players: tuple[LineupPlayer, ...]
 
 
-def _eca(player: Player, delta: int, ages: Ages) -> int:
-    """返回球员的 ECA；到达或超过 `growth_age` 时就是当前 CA。"""
-    return forecast(
-        player.age,
-        player.current_ability,
-        player.potential_ability,
-        delta,
-        ages,
-    )[2]
-
-
 def build(
     players: Iterable[Player],
     formation: Formation,
@@ -152,13 +141,21 @@ def build(
         ValueError: 阵型不合法，规则同 `validate_formation`。
     """
     validate_formation(formation)
-    ranked = sorted(
-        players,
-        key=lambda player: (
-            -_eca(player, delta, ages),
-            -player.current_ability,
-            player.name,
-        ),
+    ranked = [
+        (
+            forecast(
+                player.age,
+                player.current_ability,
+                player.potential_ability,
+                delta,
+                ages,
+            )[2],
+            player,
+        )
+        for player in players
+    ]
+    ranked.sort(
+        key=lambda item: (-item[0], -item[1].current_ability, item[1].name)
     )
 
     lines: list[PositionLine] = []
@@ -166,16 +163,16 @@ def build(
         if count == 0:
             continue
         capacity = slots(position, count)
-        eligible = [player for player in ranked if position in player.positions]
+        eligible = [item for item in ranked if position in item[1].positions]
         chosen = tuple(
             LineupPlayer(
                 name=player.name,
                 age=player.age_text,
                 current_ability=player.current_ability,
-                expected_ca=_eca(player, delta, ages),
+                expected_ca=expected_ca,
                 potential_ability=player.potential_ability,
             )
-            for player in eligible[:capacity]
+            for expected_ca, player in eligible[:capacity]
         )
         lines.append(
             PositionLine(
