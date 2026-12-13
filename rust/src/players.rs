@@ -16,7 +16,6 @@
 
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, PLAYABLE_RATING, POSITIONS, Session, read_name_entry};
-use fmlibre_mem::is_user_pointer;
 use serde::{Deserialize, Serialize};
 
 use crate::ability::{age_in_tenths, check_ability, validate_abilities};
@@ -124,23 +123,10 @@ fn read_loan(
     let at = |offset: u64| object + p.at(offset, shift);
     let plays_for = read_u64(process, at(p.team))?;
     let contract = read_u64(process, at(p.contract))?;
-    if !is_user_pointer(plays_for) || !is_user_pointer(contract) {
-        return Ok(None);
-    }
     let employer_team = read_u64(process, contract + session.layout.contract.team)?;
-    if !is_user_pointer(employer_team) {
-        return Ok(None);
-    }
-    let club_of = |team: u64| -> Result<Option<u64>, String> {
-        let club = read_u64(process, team + session.layout.team.club)?;
-        Ok(is_user_pointer(club).then_some(club))
-    };
-    let Some(playing) = club_of(plays_for)? else {
-        return Ok(None);
-    };
-    let Some(employer) = club_of(employer_team)? else {
-        return Ok(None);
-    };
+    let club_of = |team: u64| read_u64(process, team + session.layout.team.club);
+    let playing = club_of(plays_for)?;
+    let employer = club_of(employer_team)?;
     if playing == employer || links_team(session, employer, plays_for)? {
         return Ok(None);
     }
