@@ -29,14 +29,12 @@ class WebStateTests(unittest.TestCase):
         line = PositionLine(
             position="dc",
             count=3,
-            capacity=8,
             players=(
                 LineupPlayer(
                     name="A B",
                     age="20.0",
-                    current_ability=110,
                     expected_ca=122,
-                    potential_ability=200,
+                    expected_pa=180,
                 ),
             ),
         )
@@ -54,9 +52,8 @@ class WebStateTests(unittest.TestCase):
                         {
                             "name": "A B",
                             "age": "20.0",
-                            "current_ability": 110,
                             "expected_ca": 122,
-                            "potential_ability": 200,
+                            "expected_pa": 180,
                         }
                     ],
                 }

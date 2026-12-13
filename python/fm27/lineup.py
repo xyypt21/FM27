@@ -91,16 +91,14 @@ class LineupPlayer:
     Attributes:
         name: 球员姓名。
         age: 一位小数的年龄。
-        current_ability: 当前 CA。
         expected_ca: 一年后的预期 CA（ECA）。
-        potential_ability: 潜在能力 PA。
+        expected_pa: 预期 PA（EPA），按当前速度和最多 3 年剩余时间能走到的 CA。
     """
 
     name: str
     age: str
-    current_ability: int
     expected_ca: int
-    potential_ability: int
+    expected_pa: int
 
 
 @dataclass(frozen=True)
@@ -110,13 +108,11 @@ class PositionLine:
     Attributes:
         position: 小写位置键。
         count: 阵型里这个位置的人数。
-        capacity: 候选空位数。
-        players: 按 ECA 排好的候选，最多 `capacity` 人。
+        players: 按 ECA 排好的候选，最多 `slots(position, count)` 人。
     """
 
     position: str
     count: int
-    capacity: int
     players: tuple[LineupPlayer, ...]
 
 
@@ -141,21 +137,18 @@ def build(
         ValueError: 阵型不合法，规则同 `validate_formation`。
     """
     validate_formation(formation)
-    ranked = [
-        (
-            forecast(
-                player.age,
-                player.current_ability,
-                player.potential_ability,
-                delta,
-                ages,
-            )[2],
-            player,
+    ranked = []
+    for player in players:
+        _, expected_pa, expected_ca = forecast(
+            player.age,
+            player.current_ability,
+            player.potential_ability,
+            delta,
+            ages,
         )
-        for player in players
-    ]
+        ranked.append((expected_ca, expected_pa, player))
     ranked.sort(
-        key=lambda item: (-item[0], -item[1].current_ability, item[1].name)
+        key=lambda item: (-item[0], -item[2].current_ability, item[2].name)
     )
 
     lines: list[PositionLine] = []
@@ -163,23 +156,15 @@ def build(
         if count == 0:
             continue
         capacity = slots(position, count)
-        eligible = [item for item in ranked if position in item[1].positions]
+        eligible = [item for item in ranked if position in item[2].positions]
         chosen = tuple(
             LineupPlayer(
                 name=player.name,
                 age=player.age_text,
-                current_ability=player.current_ability,
                 expected_ca=expected_ca,
-                potential_ability=player.potential_ability,
+                expected_pa=expected_pa,
             )
-            for expected_ca, player in eligible[:capacity]
+            for expected_ca, expected_pa, player in eligible[:capacity]
         )
-        lines.append(
-            PositionLine(
-                position=position,
-                count=count,
-                capacity=capacity,
-                players=chosen,
-            )
-        )
+        lines.append(PositionLine(position=position, count=count, players=chosen))
     return tuple(lines)

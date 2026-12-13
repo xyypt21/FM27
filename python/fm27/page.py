@@ -13,7 +13,7 @@ from pathlib import Path
 from string import Template
 
 from .config import Config
-from .lineup import POSITIONS, PositionLine
+from .lineup import POSITIONS, PositionLine, slots
 from .records import CaChange, Status
 
 # 页面只展示最近这些行日志。
@@ -87,14 +87,13 @@ class State:
                 {
                     "position": line.position,
                     "count": line.count,
-                    "capacity": line.capacity,
+                    "capacity": slots(line.position, line.count),
                     "players": [
                         {
                             "name": player.name,
                             "age": player.age,
-                            "current_ability": player.current_ability,
                             "expected_ca": player.expected_ca,
-                            "potential_ability": player.potential_ability,
+                            "expected_pa": player.expected_pa,
                         }
                         for player in line.players
                     ],

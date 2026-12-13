@@ -88,8 +88,7 @@ class BuildTests(unittest.TestCase):
 
         self.assertEqual([entry.name for entry in dc.players], ["Player 2", "Player 1"])
         self.assertEqual([entry.expected_ca for entry in dc.players], [122, 112])
-        self.assertEqual(dc.capacity, 8)
-        self.assertEqual(gk.capacity, 2)
+        self.assertEqual([entry.expected_pa for entry in dc.players], [146, 136])
         self.assertEqual([entry.name for entry in gk.players], ["Player 3"])
 
     def test_a_player_can_appear_in_several_positions(self) -> None:
@@ -128,7 +127,7 @@ class BuildTests(unittest.TestCase):
         dc = next(line for line in lines if line.position == "dc")
 
         self.assertEqual(len(dc.players), 1)
-        self.assertLess(len(dc.players), dc.capacity)
+        self.assertLess(len(dc.players), slots("dc", dc.count))
 
     def test_skips_positions_with_no_players_in_the_formation(self) -> None:
         lines = build((), DEFAULT_FORMATION, 1, ages())
@@ -149,9 +148,8 @@ class BuildTests(unittest.TestCase):
             LineupPlayer(
                 name="Player 7",
                 age="20.0",
-                current_ability=110,
                 expected_ca=122,
-                potential_ability=200,
+                expected_pa=146,
             ),
         )
 
