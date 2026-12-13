@@ -164,7 +164,7 @@ def build(
     ranked = sorted(
         players,
         key=lambda player: (
-            -growth.expected_ca(player, delta, ages),
+            -growth.eca(player, delta, ages),
             -player.current_ability,
             player.name,
         ),
@@ -181,7 +181,7 @@ def build(
                 name=player.name,
                 age=player.age_text,
                 current_ability=player.current_ability,
-                expected_ca=growth.expected_ca(player, delta, ages),
+                expected_ca=growth.eca(player, delta, ages),
                 potential_ability=player.potential_ability,
             )
             for player in eligible[:capacity]

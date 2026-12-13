@@ -188,12 +188,15 @@ def validate_boost(delta: int, ages: AbilityAges) -> None:
         )
 
 
-def expected_ca(
+def eca(
     player: Player,
     delta: int,
     ages: AbilityAges,
 ) -> int:
     """返回任意球员一年后的预期 CA，不论他是否还会增长。
+
+    这是给阵容表用的整球员入口：先按年龄档和 EPA 算出最终上限，再调用
+    `AbilityAges.expected_ca` 的公式。`plan` 已经自己算好上限，直接调方法。
 
     Args:
         player: 球员。
