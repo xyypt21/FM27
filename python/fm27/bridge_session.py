@@ -9,8 +9,8 @@ from collections.abc import Callable
 
 from . import growth, lineup
 from .client import Bridge
-from .config import DEFAULT_AGES
-from .growth import DEFAULT_DELTA, Ages
+from .config import DEFAULT_AGES, DEFAULT_DELTA
+from .growth import Ages
 from .lineup import DEFAULT_FORMATION, Formation, PositionLine
 from .records import CaChange, Player, Status, WriteResult
 

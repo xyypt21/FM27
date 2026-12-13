@@ -3,8 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fm27.config import DEFAULT_AGES, Config
-from fm27.growth import DEFAULT_DELTA
+from fm27.config import DEFAULT_AGES, DEFAULT_DELTA, Config
 from fm27.lineup import DEFAULT_FORMATION
 
 

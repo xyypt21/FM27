@@ -12,9 +12,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .growth import DEFAULT_DELTA, Ages, validate_boost
+from .growth import Ages, validate_boost
 from .lineup import DEFAULT_FORMATION, POSITIONS, Formation, validate_formation
 
+# 默认参数；配置缺失或损坏时使用。
+DEFAULT_DELTA = 1
 # 默认年龄档：(growth_age, ninety_age, eighty_age, seventy_age)。
 DEFAULT_AGES: Ages = (24, 22, 20, 18)
 

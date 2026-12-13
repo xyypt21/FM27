@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from .bridge_session import Session
-from .config import DEFAULT_AGES
-from .growth import DEFAULT_DELTA, Ages
+from .config import DEFAULT_AGES, DEFAULT_DELTA
+from .growth import Ages
 from .lineup import DEFAULT_FORMATION, Formation, PositionLine
 from .monitor import MonthError, is_loaded, load_changed, month_step
 from .records import CaChange, Status

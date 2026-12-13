@@ -53,8 +53,6 @@ ABILITY_MAX = 200
 AGE_MIN = 1
 AGE_MAX = 100
 
-DEFAULT_DELTA = 1
-
 # EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
 HORIZON_MONTHS = 36
 
