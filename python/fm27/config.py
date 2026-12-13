@@ -1,8 +1,8 @@
-"""增长参数的配置文件。
+"""增长参数和阵型的配置文件。
 
-配置文件是一个 JSON 对象，包含 `delta` 和四个年龄档。打包后文件在 exe 旁边，
-从源码运行时在 `python/fm27.json`。文件不存在或内容不合法时使用默认值，只有
-网页端保存时才写入。
+配置文件是一个 JSON 对象，包含 `delta`、四个年龄档和 `formation`。打包后文件
+在 exe 旁边，从源码运行时在 `python/fm27.json`。文件不存在或内容不合法时使用
+默认值，只有网页端保存时才写入。
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges, validate_boost
+from .lineup import DEFAULT_FORMATION, POSITIONS, Formation, validate_formation
 
 
 def config_path() -> Path:
@@ -28,39 +29,60 @@ def config_path() -> Path:
 
 @dataclass(frozen=True)
 class Config:
-    """增长参数。
+    """增长参数和阵型。
 
     Attributes:
         delta: 每月增加的 CA。
         ages: 四个年龄档。
+        formation: 位置和人数，总和必须为 11。
     """
 
     delta: int
     ages: AbilityAges
+    formation: Formation = DEFAULT_FORMATION
 
     def __post_init__(self) -> None:
         """校验参数。
 
         Raises:
-            ValueError: 参数不合法，规则见 `validate_boost`。
+            ValueError: 参数不合法，规则见 `validate_boost` 和
+                `validate_formation`。
         """
         validate_boost(self.delta, self.ages)
+        validate_formation(self.formation)
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> Config:
         """从 JSON 对象构造配置，并校验参数。
 
         Args:
-            data: 含 `delta` 和四个年龄键的对象。
+            data: 含 `delta`、四个年龄键和可选的 `formation` 对象。
 
         Returns:
-            合法的配置。
+            合法的配置。`formation` 缺失时使用默认阵型。
 
         Raises:
-            KeyError: 缺少字段。
-            TypeError: 字段不是整数。
-            ValueError: 参数超出范围或年龄顺序不对。
+            KeyError: 缺少增长字段。
+            TypeError: 字段类型不对。
+            ValueError: 参数超出范围、年龄顺序不对或阵型不合法。
         """
+        if not isinstance(data, dict):
+            raise TypeError("config must be an object")
+        counts = {position: 0 for position in POSITIONS}
+        raw_formation = data.get("formation")
+        if raw_formation is not None:
+            if not isinstance(raw_formation, dict):
+                raise TypeError("formation must be an object")
+            for position, count in raw_formation.items():
+                key = str(position).lower()
+                if key not in counts:
+                    raise ValueError(f"unknown formation position {key!r}")
+                counts[key] = int(count)
+        formation = (
+            DEFAULT_FORMATION
+            if raw_formation is None
+            else tuple(counts.items())
+        )
         return cls(
             delta=int(data["delta"]),
             ages=AbilityAges(
@@ -69,13 +91,14 @@ class Config:
                 eighty_age=int(data["eighty_age"]),
                 seventy_age=int(data["seventy_age"]),
             ),
+            formation=formation,
         )
 
-    def to_dict(self) -> dict[str, int]:
+    def to_dict(self) -> dict[str, object]:
         """返回可以直接写成 JSON 的字典。
 
         Returns:
-            `delta` 和四个年龄键。
+            `delta`、四个年龄键和 `formation` 对象。
         """
         return {
             "delta": self.delta,
@@ -83,6 +106,7 @@ class Config:
             "ninety_age": self.ages.ninety_age,
             "eighty_age": self.ages.eighty_age,
             "seventy_age": self.ages.seventy_age,
+            "formation": dict(self.formation),
         }
 
     @classmethod

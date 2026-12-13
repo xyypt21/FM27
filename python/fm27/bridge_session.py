@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import growth
+from . import growth, lineup
 from .client import Bridge
 from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
+from .lineup import DEFAULT_FORMATION, Formation, PositionLine
 from .records import CaChange, Player, Status, WriteResult
 
 
@@ -22,6 +23,7 @@ class Session:
     Attributes:
         _bridge: 当前桥进程；未启动时为 `None`。
         _growth: 当前的 `delta` 和四个年龄档，整块替换。
+        _formation: 当前阵型。
     """
 
     def __init__(
@@ -29,6 +31,7 @@ class Session:
         log: Callable[[str], None],
         delta: int = DEFAULT_DELTA,
         ages: AbilityAges = DEFAULT_AGES,
+        formation: Formation = DEFAULT_FORMATION,
     ) -> None:
         """创建会话，但不启动桥。
 
@@ -36,24 +39,33 @@ class Session:
             log: 接收日志的回调。
             delta: 每月增加的 CA。
             ages: 四个年龄档。
+            formation: 位置和人数。
         """
         self._log = log
         self._bridge: Bridge | None = None
         self._growth: tuple[int, AbilityAges] = (delta, ages)
+        self._formation = formation
         self._log(
             "growth settings: "
             f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
             f"{ages.ninety_age}/{ages.growth_age}"
         )
 
-    def update(self, delta: int, ages: AbilityAges) -> None:
-        """更新增长参数，下一次 `preview` 或 `write` 生效。
+    def update(
+        self,
+        delta: int,
+        ages: AbilityAges,
+        formation: Formation = DEFAULT_FORMATION,
+    ) -> None:
+        """更新增长参数和阵型，下一次 `preview`、`report` 或 `write` 生效。
 
         Args:
             delta: 每月增加的 CA。
             ages: 四个年龄档。
+            formation: 位置和人数。
         """
         self._growth = (delta, ages)
+        self._formation = formation
         self._log(
             "growth settings updated: "
             f"delta {delta}, ages {ages.seventy_age}/{ages.eighty_age}/"
@@ -92,6 +104,19 @@ class Session:
         """
         delta, ages = self._growth
         return growth.plan(self.players(), delta, ages)
+
+    def report(self) -> tuple[tuple[CaChange, ...], tuple[PositionLine, ...]]:
+        """读取一次球员，同时返回增长计划和阵容表。
+
+        Returns:
+            增长计划和按阵型排好的位置行。
+        """
+        delta, ages = self._growth
+        players = self.players()
+        return (
+            growth.plan(players, delta, ages),
+            lineup.build(players, self._formation, delta, ages),
+        )
 
     def write(self, changes: tuple[CaChange, ...]) -> WriteResult:
         """把增长计划写回游戏。

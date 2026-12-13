@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 from .bridge_session import Session
 from .growth import DEFAULT_AGES, DEFAULT_DELTA, AbilityAges
+from .lineup import DEFAULT_FORMATION, Formation, PositionLine
 from .monitor import MonthError, is_loaded, load_changed, month_step
 from .records import CaChange, Status
 
@@ -34,6 +35,7 @@ class Controller:
         log: Callable[[str], None],
         delta: int = DEFAULT_DELTA,
         ages: AbilityAges = DEFAULT_AGES,
+        formation: Formation = DEFAULT_FORMATION,
     ) -> None:
         """创建控制器，但不启动桥。
 
@@ -41,20 +43,27 @@ class Controller:
             log: 接收日志的回调。
             delta: 每月增加的 CA。
             ages: 四个年龄档。
+            formation: 位置和人数。
         """
         self._log = log
-        self._session = Session(log, delta, ages)
+        self._session = Session(log, delta, ages, formation)
         self._baseline: Status | None = None
         self._waiting_for_save = False
 
-    def update(self, delta: int, ages: AbilityAges) -> None:
-        """更新增长参数，下一轮 `tick` 生效。
+    def update(
+        self,
+        delta: int,
+        ages: AbilityAges,
+        formation: Formation = DEFAULT_FORMATION,
+    ) -> None:
+        """更新增长参数和阵型，下一轮 `tick` 生效。
 
         Args:
             delta: 每月增加的 CA。
             ages: 四个年龄档。
+            formation: 位置和人数。
         """
-        self._session.update(delta, ages)
+        self._session.update(delta, ages, formation)
 
     def tick(self) -> Status:
         """执行一次月份检查；桥错误向上抛出。
@@ -97,6 +106,27 @@ class Controller:
         if not is_loaded(status):
             return ()
         return self._session.preview()
+
+    def report(
+        self, status: Status
+    ) -> tuple[tuple[CaChange, ...], tuple[PositionLine, ...]]:
+        """读取球员，同时返回增长计划和阵容表，不写入。
+
+        未读档时两者都为空，和 `preview` 一样可以每轮 `tick` 后调用。
+
+        Args:
+            status: 本轮 `tick` 返回的状态。
+
+        Returns:
+            增长计划和阵容位置行。
+
+        Raises:
+            BridgeError: 读取失败或桥不可用。
+            OSError: 桥进程的管道读写失败。
+        """
+        if not is_loaded(status):
+            return (), ()
+        return self._session.report()
 
     def _check_month(self, status: Status) -> None:
         """根据日期和基线选择这一轮的动作。"""

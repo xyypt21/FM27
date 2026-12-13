@@ -188,6 +188,36 @@ def validate_boost(delta: int, ages: AbilityAges) -> None:
         )
 
 
+def expected_ca(
+    player: Player,
+    delta: int,
+    ages: AbilityAges,
+) -> int:
+    """返回任意球员一年后的预期 CA，不论他是否还会增长。
+
+    Args:
+        player: 球员。
+        delta: 每月增加的 CA。
+        ages: 四个年龄档。
+
+    Returns:
+        ECA；超过 `growth_age` 时上限为空，直接返回当前 CA。
+    """
+    ceiling = ages.ceiling(player.age, player.potential_ability)
+    if ceiling is None:
+        return player.current_ability
+    ceiling = min(
+        ceiling,
+        ages.expected_pa(
+            player.age,
+            player.current_ability,
+            player.potential_ability,
+            delta,
+        ),
+    )
+    return ages.expected_ca(player.age, player.current_ability, ceiling, delta)
+
+
 def plan(
     players: Iterable[Player],
     delta: int,

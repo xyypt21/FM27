@@ -63,7 +63,8 @@ def watch(
     try:
         while not stop.is_set():
             status = controller.tick()
-            state.publish(status, controller.preview(status))
+            changes, lines = controller.report(status)
+            state.publish(status, changes, lines)
             stop.wait(POLL_INTERVAL_MS / 1000)
     except Exception as error:  # noqa: BLE001 - 后台线程出错只记录并停止
         state.log(f"watch error: {error}")
@@ -104,7 +105,9 @@ class _Handler(BaseHTTPRequestHandler):
 
         config.save()
         self.server.state.config = config
-        self.server.controller.update(config.delta, config.ages)
+        self.server.controller.update(
+            config.delta, config.ages, config.formation
+        )
         self._send(200, "application/json; charset=utf-8", '{"ok": true}')
 
     def _send(self, code: int, content_type: str, body: str) -> None:
@@ -133,7 +136,7 @@ def main() -> int:
         except OSError as error:
             state.log(f"cannot save config: {error}")
     state.log(f"config: {path}")
-    controller = Controller(state.log, config.delta, config.ages)
+    controller = Controller(state.log, config.delta, config.ages, config.formation)
     server = _Server(state, controller)
     thread = threading.Thread(
         target=watch,

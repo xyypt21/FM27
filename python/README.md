@@ -5,6 +5,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 ```text
 Python 网页端
   ├─ growth.py       年龄档、EPA/ECA、计划
+  ├─ lineup.py       阵型和按 ECA 排的阵容表
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
@@ -39,7 +40,7 @@ python -m fm27
 python -m fm27.web
 ```
 
-网页端是唯一的入口：后台每 10 秒检查一次月份，月份前进时自动写入；页面显示当前日期、存档计数、增长预览和日志。预览列出按当前参数会增长（尚未达到上限）的球员，包括位置和能力，只读，不写入。按 `Ctrl+C` 停止。
+网页端是唯一的入口：后台每 10 秒检查一次月份，月份前进时自动写入；页面显示当前日期、存档计数、增长预览、阵容表和日志。预览列出按当前参数会增长（尚未达到上限）的球员，包括位置和能力，只读，不写入。阵容表把全部球员按 ECA 排进各位置的候选空位，也只读。按 `Ctrl+C` 停止。
 
 同一时间只能有一个桥进程，限制在 Rust 端。第二个实例的第一条命令会收到 `another fm27 process is already using the bridge`，先停掉前一个即可。网页端的端口也不允许复用；重复双击 exe 时，第二个窗口会因端口被占用启动失败并停在控制台，浏览器仍打开第一个实例的页面。
 
@@ -63,7 +64,7 @@ pip install pyinstaller pdoc
 
 ## 增长规则
 
-规则在 `python/fm27/growth.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta` 和四个年龄，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员、位置和写入后的 CA。
+规则在 `python/fm27/growth.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta`、四个年龄和阵型人数，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员、位置和写入后的 CA。`Lineup` 区域按 ECA 列出每个位置的候选。
 
 每个球员的 CA 上限先按年龄档取 PA 的比例，再和预期 PA（EPA）取小：
 
@@ -76,6 +77,12 @@ EPA      = min(PA, CA + Delta * 剩余月数)
 剩余时间超过 3 年时只按 3 年算，因为更远的 PA 在短时间内兑现不了。到达 `growth_age` 时没有剩余时间，EPA 等于当前 CA。预览里的 `Ceiling` 是实际生效的上限，`EPA` 是按当前速度能走到的终点。
 
 `ECA` 表示一年后的预期 CA：剩余至少 12 个月时取 `CA + 12 * Delta`，不足一年时按实际剩余月数计算，再用 `Ceiling` 封顶。它只用于展示，不影响写入。
+
+## 阵容表
+
+阵型是位置到人数的映射，所有人数相加必须等于 11；默认是 3 DC、1 DL、1 DR、2 MC、1 AML、1 AMR、1 ST、1 GK。每个位置的候选空位数是 `2 * 人数 + 2`，门将固定 2 个；人数为 0 的位置不显示。
+
+候选来自全部球员，包括不再增长的球员，按 ECA 从高到低排列。同一球员可以同时出现在多个位置，只要他能踢这个位置。候选不足时空位留白，不借用其他位置的球员。
 
 默认参数：
 
@@ -99,7 +106,17 @@ Growth age  24
   "growth_age": 24,
   "ninety_age": 22,
   "eighty_age": 20,
-  "seventy_age": 18
+  "seventy_age": 18,
+  "formation": {
+    "gk": 1,
+    "dc": 3,
+    "dl": 1,
+    "dr": 1,
+    "mc": 2,
+    "aml": 1,
+    "amr": 1,
+    "st": 1
+  }
 }
 ```
 
@@ -136,10 +153,11 @@ python/
     client.py      启动桥、发送请求和解析响应
     records.py     Status、Player、CaChange、WriteResult
     growth.py      年龄档、校验和计划
+    lineup.py      阵型校验和按 ECA 排的阵容表
     monitor.py     月份和读档比较
     bridge_session.py  桥会话：懒启动、读取、预览和写入
     controller.py  月份状态机：等待、重读和写入时机
-    config.py      增长参数的读取、校验和保存
+    config.py      增长参数和阵型的读取、校验和保存
     page.py        页面快照、日志和渲染
     page.html      页面布局：把快照渲染成 HTML
     pico.css       基础样式：Pico CSS，自动浅色/深色
@@ -161,16 +179,17 @@ main.py
        ├─ controller.py
        │    ├─ bridge_session.py
        │    │    ├─ client.py ──► protocol.py
-       │    │    └─ growth.py ──► records.py
+       │    │    ├─ growth.py ──► records.py
+       │    │    └─ lineup.py ──► growth.py
        │    └─ monitor.py ─► records.py
-       ├─ page.py ──► config.py ──► growth.py ──► records.py
+       ├─ page.py ──► config.py ──► lineup.py ──► growth.py ──► records.py
        └─ records.py
 
 __main__.py
   └─ web.py
 ```
 
-`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py` 和 `growth.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json` 并复用 `growth.py` 的校验。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`，`lineup.py` 复用 `growth.py` 的 ECA。`bridge_session.py` 组合 `client.py`、`growth.py` 和 `lineup.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json`，复用 `growth.py` 和 `lineup.py` 的校验。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
 
 ## 推荐阅读顺序
 
@@ -179,15 +198,16 @@ __main__.py
 3. `protocol.py`：一行 JSON 的请求编码和响应解码；
 4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
 5. `growth.py`：年龄档、EPA/ECA 上限和增长计划；
-6. `monitor.py`：比较两次状态，判断月份前进或读档；
-7. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
-8. `controller.py`：月份状态机：等待、重读和写入时机；
-9. `config.py`：增长参数的读取、校验和保存；
-10. `page.py`：页面快照、日志和渲染；
-11. `page.html`：页面布局：把快照渲染成 HTML；
-12. `web.py`：HTTP 路由、后台监视和组装；
-13. `__main__.py`：`python -m fm27` 的入口；
-14. `main.py`：启动网页端并打开浏览器。
+6. `lineup.py`：阵型校验和按 ECA 排的阵容表；
+7. `monitor.py`：比较两次状态，判断月份前进或读档；
+8. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
+9. `controller.py`：月份状态机：等待、重读和写入时机；
+10. `config.py`：增长参数和阵型的读取、校验和保存；
+11. `page.py`：页面快照、日志和渲染；
+12. `page.html`：页面布局：把快照渲染成 HTML；
+13. `web.py`：HTTP 路由、后台监视和组装；
+14. `__main__.py`：`python -m fm27` 的入口；
+15. `main.py`：启动网页端并打开浏览器。
 
 每个文件顶部的 docstring 就是这个模块的说明；类和函数的细节用 pdoc 查看。
 

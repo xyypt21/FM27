@@ -87,6 +87,14 @@ $style
   #config-msg { font-size: 12px; color: var(--pico-muted-color); }
   #config-msg.saved { color: var(--ok); }
   #config-msg.error { color: var(--bad); }
+  .formation {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .formation .field input { width: 48px; }
   .preview-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   .preview-head h2 { margin: 0; }
   .badge { font-size: 12px; color: var(--pico-muted-color); }
@@ -114,7 +122,12 @@ $style
   }
   th:nth-child(3), td:nth-child(3) { text-align: left; }
   tbody td:first-child { font-weight: 500; }
-  tbody td:nth-child(5) { color: var(--ok); font-weight: 650; }
+  #preview-table tbody td:nth-child(5) { color: var(--ok); font-weight: 650; }
+  #lineup-table th:nth-child(3),
+  #lineup-table td:nth-child(3) { text-align: left; }
+  #lineup-table td:nth-child(1),
+  #lineup-table td:nth-child(2) { text-align: center; }
+  #lineup-table tr.empty-slot td { color: var(--pico-muted-color); }
   tbody tr:nth-child(even) td { background: var(--row-even); }
   tbody tr:hover td { background: var(--row-hover); }
   td.empty {
@@ -156,6 +169,7 @@ $style
     <label class="field">80% age <input type="number" name="eighty_age" min="1" max="100" value="$eighty_age"></label>
     <label class="field">90% age <input type="number" name="ninety_age" min="1" max="100" value="$ninety_age"></label>
     <label class="field">Growth age <input type="number" name="growth_age" min="1" max="100" value="$growth_age"></label>
+    $formation_fields
     <span id="config-msg" aria-live="polite"></span>
   </form>
 </section>
@@ -174,6 +188,20 @@ $style
   </div>
 </section>
 <section>
+  <div class="preview-head">
+    <h2>Lineup</h2>
+    <span id="lineup-msg" class="badge value" aria-live="polite"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="lineup-table">
+      <thead>
+        <tr><th>Pos</th><th>#</th><th>Name</th><th>Age</th><th title="Current ability">CA</th><th title="Expected CA in one year">ECA</th><th title="Potential ability">PA</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+<section>
   <h2>Log</h2>
   <pre id="log">$logs</pre>
 </section>
@@ -184,6 +212,45 @@ const connection = document.querySelector("#connection");
 const log = document.querySelector("#log");
 const count = document.querySelector("#preview-msg");
 const tbody = document.querySelector("#preview-table tbody");
+const lineupCount = document.querySelector("#lineup-msg");
+const lineupBody = document.querySelector("#lineup-table tbody");
+
+function lineupRows(lines) {
+  const rows = [];
+  for (const line of lines) {
+    for (let slot = 0; slot < line.capacity; slot++) {
+      const player = line.players[slot];
+      const row = document.createElement("tr");
+      const values = player
+        ? [
+            line.position.toUpperCase(),
+            slot + 1,
+            player.name,
+            player.age,
+            player.current_ability,
+            player.expected_ca,
+            player.potential_ability,
+          ]
+        : [
+            line.position.toUpperCase(),
+            slot + 1,
+            "",
+            "",
+            "",
+            "",
+            "",
+          ];
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.append(cell);
+      }
+      if (!player) row.className = "empty-slot";
+      rows.push(row);
+    }
+  }
+  return rows;
+}
 
 function setConnected(ok) {
   document.body.classList.toggle("offline", !ok);
@@ -236,6 +303,25 @@ async function poll() {
     tbody.replaceChildren(...rows);
     count.textContent =
       preview.length + (preview.length === 1 ? " player" : " players");
+
+    const lines = state.lineup || [];
+    const rows2 = lineupRows(lines);
+    if (!rows2.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 7;
+      cell.className = "empty";
+      cell.textContent = "No formation";
+      row.append(cell);
+      rows2.push(row);
+    }
+    lineupBody.replaceChildren(...rows2);
+    const filled = lines.reduce(
+      (total, line) => total + line.players.length,
+      0,
+    );
+    lineupCount.textContent =
+      lines.length + " positions, " + filled + " players";
   } catch (error) {
     date.textContent = "disconnected";
     setConnected(false);
@@ -261,9 +347,16 @@ function setMessage(text, ok) {
 
 async function saveConfig() {
   const data = {};
+  const formation = {};
   for (const input of config.querySelectorAll("input")) {
-    data[input.name] = Number(input.value);
+    const value = Number(input.value);
+    if (input.hasAttribute("data-formation")) {
+      formation[input.name] = value;
+    } else {
+      data[input.name] = value;
+    }
   }
+  data.formation = formation;
   try {
     const response = await fetch("/api/config", {
       method: "POST",

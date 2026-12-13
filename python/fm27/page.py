@@ -13,6 +13,7 @@ from pathlib import Path
 from string import Template
 
 from .config import Config
+from .lineup import POSITIONS, PositionLine
 from .records import CaChange, Status
 
 # 页面只展示最近这些行日志。
@@ -40,6 +41,7 @@ class State:
         self.snapshot: dict[str, object] = {
             "status": None,
             "preview": [],
+            "lineup": [],
             "logs": (),
         }
 
@@ -53,8 +55,13 @@ class State:
             "logs": (*logs, line)[-LOG_LIMIT:],
         }
 
-    def publish(self, status: Status, changes: tuple[CaChange, ...]) -> None:
-        """用本轮状态和增长预览替换快照；预览按年龄从小到大排列。"""
+    def publish(
+        self,
+        status: Status,
+        changes: tuple[CaChange, ...],
+        lines: tuple[PositionLine, ...] = (),
+    ) -> None:
+        """用本轮状态、增长预览和阵容表替换快照；预览按年龄从小到大排列。"""
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
             "preview": [
@@ -71,6 +78,24 @@ class State:
                 }
                 for change in sorted(changes, key=lambda change: change.age)
             ],
+            "lineup": [
+                {
+                    "position": line.position,
+                    "count": line.count,
+                    "capacity": line.capacity,
+                    "players": [
+                        {
+                            "name": player.name,
+                            "age": player.age,
+                            "current_ability": player.current_ability,
+                            "expected_ca": player.expected_ca,
+                            "potential_ability": player.potential_ability,
+                        }
+                        for player in line.players
+                    ],
+                }
+                for line in lines
+            ],
             "logs": self.snapshot["logs"],
         }
 
@@ -86,6 +111,7 @@ class State:
             style=_STYLE,
             date=escape(str(date)),
             loads=escape("unknown" if loads is None else str(loads)),
+            formation_fields=_formation_fields(config),
             logs=escape("\n".join(snapshot["logs"])),
             delta=config.delta,
             seventy_age=ages.seventy_age,
@@ -93,3 +119,15 @@ class State:
             ninety_age=ages.ninety_age,
             growth_age=ages.growth_age,
         )
+
+
+def _formation_fields(config: Config) -> str:
+    """把阵型人数渲染成 Growth 表单里的一排输入框。"""
+    counts = dict(config.formation)
+    fields = "".join(
+        f'<label class="field">{position.upper()} '
+        f'<input type="number" name="{position}" min="0" max="11" '
+        f'value="{counts.get(position, 0)}" data-formation></label>'
+        for position in POSITIONS
+    )
+    return f'<div class="formation"><span class="badge">Formation</span>{fields}</div>'

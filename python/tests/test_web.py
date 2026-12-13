@@ -4,6 +4,7 @@ import unittest
 from fm27 import page, web
 from fm27.config import Config
 from fm27.growth import DEFAULT_AGES
+from fm27.lineup import LineupPlayer, PositionLine
 from fm27.records import CaChange, Status
 
 
@@ -23,6 +24,44 @@ class WebStateTests(unittest.TestCase):
 
         self.assertEqual(
             snapshot["status"], {"game_date": "2026-07-13", "loads": 1}
+        )
+
+    def test_publish_exposes_the_lineup(self) -> None:
+        line = PositionLine(
+            position="dc",
+            count=3,
+            capacity=8,
+            players=(
+                LineupPlayer(
+                    name="A B",
+                    age="20.0",
+                    current_ability=110,
+                    expected_ca=122,
+                    potential_ability=200,
+                ),
+            ),
+        )
+
+        self.state.publish(Status("2026-07-13", 1), (), (line,))
+
+        self.assertEqual(
+            self.state.snapshot["lineup"],
+            [
+                {
+                    "position": "dc",
+                    "count": 3,
+                    "capacity": 8,
+                    "players": [
+                        {
+                            "name": "A B",
+                            "age": "20.0",
+                            "current_ability": 110,
+                            "expected_ca": 122,
+                            "potential_ability": 200,
+                        }
+                    ],
+                }
+            ],
         )
 
     def test_publish_sorts_preview_by_age(self) -> None:
