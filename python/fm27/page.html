@@ -127,7 +127,6 @@ $style
   #lineup-table td:nth-child(3) { text-align: left; }
   #lineup-table td:nth-child(1),
   #lineup-table td:nth-child(2) { text-align: center; }
-  #lineup-table tr.empty-slot td { color: var(--pico-muted-color); }
   tbody tr:nth-child(even) td { background: var(--row-even); }
   tbody tr:hover td { background: var(--row-hover); }
   td.empty {
@@ -218,20 +217,18 @@ const lineupBody = document.querySelector("#lineup-table tbody");
 function lineupRows(lines) {
   return lines.map((line) => {
     const row = document.createElement("tr");
-    const values = [
+    for (const value of [
       line.position.toUpperCase(),
       line.slot,
-      line.name === null ? "" : line.name,
-      line.age === null ? "" : line.age,
-      line.expected_ca === null ? "" : line.expected_ca,
-      line.expected_pa === null ? "" : line.expected_pa,
-    ];
-    for (const value of values) {
+      line.name,
+      line.age,
+      line.expected_ca,
+      line.expected_pa,
+    ]) {
       const cell = document.createElement("td");
       cell.textContent = value;
       row.append(cell);
     }
-    if (line.name === null) row.className = "empty-slot";
     return row;
   });
 }
@@ -301,9 +298,8 @@ async function poll() {
     }
     lineupBody.replaceChildren(...rows2);
     const positions = new Set(lines.map((line) => line.position));
-    const filled = lines.filter((line) => line.name !== null).length;
     lineupCount.textContent =
-      positions.size + " positions, " + filled + " players";
+      positions.size + " positions, " + lines.length + " players";
   } catch (error) {
     date.textContent = "disconnected";
     setConnected(false);

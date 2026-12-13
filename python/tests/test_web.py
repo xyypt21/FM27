@@ -26,10 +26,9 @@ class WebStateTests(unittest.TestCase):
         )
 
     def test_publish_exposes_the_lineup(self) -> None:
-        state = page.State(Config(1, DEFAULT_AGES, (("gk", 11),)))
         rows = (
             LineupRow(
-                position="gk",
+                position="dc",
                 slot=1,
                 name="A B",
                 age="20.0",
@@ -38,26 +37,18 @@ class WebStateTests(unittest.TestCase):
             ),
         )
 
-        state.publish(Status("2026-07-13", 1), (), rows)
+        self.state.publish(Status("2026-07-13", 1), (), rows)
 
         self.assertEqual(
-            state.snapshot["lineup"],
+            self.state.snapshot["lineup"],
             [
                 {
-                    "position": "gk",
+                    "position": "dc",
                     "slot": 1,
                     "name": "A B",
                     "age": "20.0",
                     "expected_ca": 122,
                     "expected_pa": 180,
-                },
-                {
-                    "position": "gk",
-                    "slot": 2,
-                    "name": None,
-                    "age": None,
-                    "expected_ca": None,
-                    "expected_pa": None,
                 },
             ],
         )
