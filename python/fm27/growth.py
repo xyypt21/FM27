@@ -1,13 +1,13 @@
-"""增长规则：按年龄档位和 PA 比例计算下一个月要加的 CA。
+"""增长规则：按年龄档位和 PA 比例计算每月增加的 CA。
 
 规则只在 Python 里实现一份；桥只提供 `players` 和 `write_ca`，不计算年龄档，
 也不决定哪些球员要加 CA。年龄档是一个四元组，顺序固定为
-`(growth_age, ninety_age, eighty_age, seventy_age)`。
+`(growth_age, ninety_age, eighty_age, seventy_age)`，默认值见 `config.py`。
 
-CA 上限只按年龄分档，百分比固定，用整数除法 `potential * percent // 100`
+CA 上限先按年龄分档，百分比固定，用整数除法 `potential * percent // 100`
 截断：
 
-| 年龄（默认档） | CA 上限 |
+| 年龄（默认档） | 年龄档上限 |
 | --- | --- |
 | `age <= seventy_age`，默认 18.0 | PA 的 70% |
 | `seventy_age < age <= eighty_age`，默认到 20.0 | PA 的 80% |
@@ -19,13 +19,13 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 到一位小数。Python 直接和四个整岁上限比较：默认档下 18.0 岁仍是 70%，18.1
 岁进入 80%；22.4 岁进入 PA 档，24.1 岁直接跳过。
 
-年龄档比例之后再用预期 PA（EPA）封顶：
+年龄档上限之后再用预期 PA（EPA）封顶：
 
 | 量 | 计算 |
 | --- | --- |
 | 剩余月数 | 到 `growth_age` 的月数，最多看 `EPA_HORIZON_YEARS` 年 |
 | EPA | `min(PA, CA + delta * 剩余月数)` |
-| 最终上限 | `min(年龄档比例 * PA, EPA)` |
+| 最终上限 | `min(年龄档上限, EPA)` |
 
 剩余月数超过 3 年时只按 3 年算：再远的 PA 在短时间内兑现不了，按远期目标
 放行没有意义。剩余时间不足 3 年时 EPA 就是按当前速度能走到的终点，老将因此
@@ -58,12 +58,12 @@ EPA_HORIZON_YEARS = 3
 # ECA 表示一年后的预期 CA。
 ECA_WINDOW_YEARS = 1
 
-# (growth_age, ninety_age, eighty_age, seventy_age)
+# 年龄档元组的字段顺序：(growth_age, ninety_age, eighty_age, seventy_age)。
 Ages = tuple[int, int, int, int]
 
 
 def ceiling(age: int, potential: int, ages: Ages) -> int | None:
-    """返回这个年龄的 CA 上限。
+    """返回年龄档对应的 CA 上限。
 
     Args:
         age: 年龄，单位十分之一年。
@@ -71,7 +71,7 @@ def ceiling(age: int, potential: int, ages: Ages) -> int | None:
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        PA 按 70%、80%、90% 或 100% 截断后的上限；超过 `growth_age`
+        PA 按 70%、80%、90% 或 100% 截断后的年龄档上限；超过 `growth_age`
         时返回 `None`，表示不修改。
     """
     growth_age, ninety_age, eighty_age, seventy_age = ages
@@ -151,7 +151,8 @@ def expected_ca(
 
     Returns:
         `max(current, min(current + delta * min(months_left(age), ECA_WINDOW_YEARS * 12), 最终上限))`；
-        超过 `growth_age` 时没有上限，直接返回 `current`。
+        `最终上限` 是 `min(年龄档上限, EPA)`；超过 `growth_age` 时没有上限，
+        直接返回 `current`。
     """
     cap = ceiling(age, potential, ages)
     if cap is None:

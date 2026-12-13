@@ -15,9 +15,10 @@ from pathlib import Path
 from .growth import Ages, validate_boost
 from .lineup import DEFAULT_FORMATION, POSITIONS, Formation, validate_formation
 
-# 默认参数；配置缺失或损坏时使用。
+# 配置缺失或损坏时使用的默认值。
 DEFAULT_DELTA = 1
-# 默认年龄档：(growth_age, ninety_age, eighty_age, seventy_age)。
+
+# 默认年龄档，字段顺序同 `growth.Ages`。
 DEFAULT_AGES: Ages = (24, 22, 20, 18)
 
 

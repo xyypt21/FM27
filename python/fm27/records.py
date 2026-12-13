@@ -157,7 +157,7 @@ class CaChange(Player):
 
     Attributes:
         new_ca: 按 `delta` 和上限算出的新 CA。
-        ceiling: 最终上限，年龄档比例和 EPA 取小，由 `plan` 算好后带进表格。
+        ceiling: 最终上限，年龄档上限和 EPA 取小，由 `plan` 算好后带进表格。
         expected_pa: 预期 PA，按当前速度和最多 3 年剩余时间能走到的 CA。
         expected_ca: 一年后的预期 CA（ECA）；不足一年可练时等于当前 CA。
     """

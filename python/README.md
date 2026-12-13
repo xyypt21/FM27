@@ -66,12 +66,13 @@ pip install pyinstaller pdoc
 
 规则在 `python/fm27/growth.py`，细节见该文件的模块 docstring。网页端 `Growth` 区域可以修改 `Delta`、四个年龄和阵型人数，改动后自动保存；`Preview` 区域每 10 秒刷新一次，按年龄从小到大列出按当前参数会增长的球员、位置和写入后的 CA。`Lineup` 区域按 ECA 列出每个位置的候选。
 
-每个球员的 CA 上限先按年龄档取 PA 的比例，再和预期 PA（EPA）取小：
+每个球员的年龄档上限先按年龄取 PA 的比例，再和预期 PA（EPA）取小：
 
 ```text
-剩余月数 = min(到 growth_age 的月数, 36)
-EPA      = min(PA, CA + Delta * 剩余月数)
-上限      = min(年龄档比例 * PA, EPA)
+剩余月数   = min(到 growth_age 的月数, 36)
+EPA        = min(PA, CA + Delta * 剩余月数)
+年龄档上限 = 年龄档比例 * PA
+上限       = min(年龄档上限, EPA)
 ```
 
 剩余时间超过 3 年时只按 3 年算，因为更远的 PA 在短时间内兑现不了。到达 `growth_age` 时没有剩余时间，EPA 等于当前 CA。预览里的 `Ceiling` 是实际生效的上限，`EPA` 是按当前速度能走到的终点。

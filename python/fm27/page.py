@@ -37,6 +37,11 @@ class State:
     """
 
     def __init__(self, config: Config) -> None:
+        """用配置创建快照，并保留最近日志。
+
+        Args:
+            config: 当前增长参数和阵型。
+        """
         self.config = config
         self.snapshot: dict[str, object] = {
             "status": None,
