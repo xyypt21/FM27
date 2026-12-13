@@ -112,7 +112,7 @@ def build(
     delta: int,
     ages: Ages,
 ) -> tuple[LineupRow, ...]:
-    """按阵型展开每个位置的空位，并填入排好序的候选。
+    """按阵型填入每个位置排好序的候选。
 
     Args:
         players: 全部球员。
@@ -127,7 +127,8 @@ def build(
         ValueError: 阵型不合法，规则同 `validate_formation`。
     """
     validate_formation(formation)
-    ranked = []
+    forecasts: dict[int, tuple[int, int]] = {}
+    ranked: list[Player] = []
     for player in players:
         _, expected_pa, expected_ca = forecast(
             player.age,
@@ -136,18 +137,23 @@ def build(
             delta,
             ages,
         )
-        ranked.append((expected_ca, expected_pa, player))
-    ranked.sort(key=lambda item: (-item[0], -item[1], item[2].name))
+        forecasts[player.uid] = (expected_ca, expected_pa)
+        ranked.append(player)
+
+    def rank(player: Player) -> tuple[int, int, str]:
+        expected_ca, expected_pa = forecasts[player.uid]
+        return -expected_ca, -expected_pa, player.name
+
+    ranked.sort(key=rank)
 
     rows: list[LineupRow] = []
     for position, count in formation:
         if count == 0:
             continue
         capacity = slots(position, count)
-        eligible = [item for item in ranked if position in item[2].positions]
-        for slot, (expected_ca, expected_pa, player) in enumerate(
-            eligible[:capacity], start=1
-        ):
+        eligible = [player for player in ranked if position in player.positions]
+        for slot, player in enumerate(eligible[:capacity], start=1):
+            expected_ca, expected_pa = forecasts[player.uid]
             rows.append(
                 LineupRow(
                     position=position,
