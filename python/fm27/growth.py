@@ -18,8 +18,7 @@ CA 上限先按年龄分档，百分比固定，用整数除法 `potential * per
 `age` 由 Rust 在读取球员时按出生日期和游戏日期算好，单位是十分之一年，截断
 到一位小数。Python 直接和四个整岁上限比较：默认档下 17.9 岁仍是 70%，18.0
 岁进入 80%；21.9 岁仍是 90%，22.0 岁进入 PA 档；24.0 岁直接跳过。到达
-`growth_age` 时 `forecast` 返回 `(CA, CA, CA)`，和 `months_left` 的 0 个月
-一致。
+`growth_age` 时剩余月数为 0，`forecast` 返回 `(CA, CA, CA)`。
 
 年龄档上限之后再用预期 PA（EPA）封顶：
 
@@ -67,25 +66,6 @@ ECA_WINDOW_YEARS = 1
 Ages = tuple[int, int, int, int]
 
 
-def months_left(age: int, ages: Ages) -> int:
-    """返回到 `growth_age` 的剩余月数，最多 `EPA_HORIZON_YEARS` 年。
-
-    Args:
-        age: 年龄，单位十分之一年。
-        ages: 四个年龄档，顺序见模块说明。
-
-    Returns:
-        到达或超过 `growth_age` 时返回 0；其余为剩余月数，最多
-        `EPA_HORIZON_YEARS` 年。
-        `age` 的十分之一年按 1.2 个月折算后向下取整，所以最小也是 1。
-    """
-    growth_age, _, _, _ = ages
-    if age >= growth_age * 10:
-        return 0
-    months = (growth_age * 10 - age) * 12 // 10
-    return min(months, EPA_HORIZON_YEARS * 12)
-
-
 def forecast(
     age: int,
     current: int,
@@ -95,8 +75,7 @@ def forecast(
 ) -> tuple[int, int, int]:
     """一次算出最终上限、EPA 和 ECA。
 
-    年龄档上限、EPA 和 ECA 都要用到剩余月数，放在一起算可以避免重复调用
-    `months_left`，也保证三个值用的是同一份中间结果。
+    剩余月数只算一次，年龄档上限、EPA 和 ECA 共用同一份中间结果。
 
     Args:
         age: 年龄，单位十分之一年。
@@ -121,7 +100,8 @@ def forecast(
     else:
         return current, current, current
 
-    months = months_left(age, ages)
+    months = (growth_age * 10 - age) * 12 // 10
+    months = min(months, EPA_HORIZON_YEARS * 12)
     expected_pa = min(potential, current + delta * months)
     ceiling = min(potential * percent // 100, expected_pa)
     expected_ca = max(

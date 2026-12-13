@@ -1,6 +1,6 @@
 import unittest
 
-from fm27.growth import Ages, forecast, months_left, plan, validate_boost
+from fm27.growth import Ages, forecast, plan, validate_boost
 from fm27.records import Player
 
 
@@ -58,7 +58,6 @@ class GrowthTests(unittest.TestCase):
     def test_forecast_returns_current_at_growth_age(self) -> None:
         ages = valid_ages()
 
-        self.assertEqual(months_left(240, ages), 0)
         self.assertEqual(forecast(240, 120, 180, 1, ages), (120, 120, 120))
         self.assertEqual(forecast(241, 120, 180, 1, ages), (120, 120, 120))
         self.assertEqual(values(239, 100, 100, ages=ages)[0], 100)
