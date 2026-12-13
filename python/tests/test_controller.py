@@ -132,7 +132,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
 
-        changes, _ = controller.report(bridge.status_value)
+        changes, _, _ = controller.report(bridge.status_value)
 
         self.assertEqual([change.new_ca for change in changes], [101])
         self.assertEqual(bridge.written, ())
@@ -141,7 +141,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
 
-        self.assertEqual(controller.report(Status(None, None)), ((), ()))
+        self.assertEqual(controller.report(Status(None, None)), ((), (), ()))
 
     def test_report_starts_the_bridge(self) -> None:
         bridge = FakeBridge()
@@ -149,7 +149,7 @@ class ControllerTests(unittest.TestCase):
 
         with patch("fm27.bridge_session.Bridge.start", return_value=bridge) as start:
             controller = Controller(logs.append)
-            changes, _ = controller.report(bridge.status_value)
+            changes, _, _ = controller.report(bridge.status_value)
 
         start.assert_called_once()
         self.assertEqual(len(changes), 1)

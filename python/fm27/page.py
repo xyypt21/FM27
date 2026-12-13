@@ -21,7 +21,7 @@ from .config import (
     POSITIONS,
     Config,
 )
-from .lineup import LineupRow, buy
+from .lineup import LineupRow, SellRow, buy
 from .records import CaChange, Status
 
 # 页面只展示最近这些行日志。
@@ -39,7 +39,7 @@ _STYLE = (
 class State:
     """页面读到的快照和当前增长参数。
 
-    快照包含本轮状态、Buy、增长预览、阵容和最近日志。只有后台线程更新：每次都整块替换
+    快照包含本轮状态、Buy、Sell、增长预览、阵容和最近日志。只有后台线程更新：每次都整块替换
     `snapshot`，HTTP 线程只读引用，所以不需要锁。日志也只保存在快照里，不再
     单独维护一份。
     """
@@ -55,6 +55,7 @@ class State:
             "status": None,
             "buy_threshold": None,
             "buy": [],
+            "sell": [],
             "preview": [],
             "lineup": [],
             "logs": (),
@@ -75,8 +76,9 @@ class State:
         status: Status,
         changes: tuple[CaChange, ...],
         lines: tuple[LineupRow, ...] = (),
+        sells: tuple[SellRow, ...] = (),
     ) -> None:
-        """用本轮状态、Buy、增长预览和阵容表替换快照。"""
+        """用本轮状态、Buy、Sell、增长预览和阵容表替换快照。"""
         buy_threshold, buys = buy(lines)
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
@@ -84,6 +86,16 @@ class State:
             "buy": [
                 {"position": entry.position, "score": entry.score}
                 for entry in buys
+            ],
+            "sell": [
+                {
+                    "name": entry.name,
+                    "age": entry.age,
+                    "positions": entry.positions,
+                    "expected_ca": entry.expected_ca,
+                    "expected_pa": entry.expected_pa,
+                }
+                for entry in sells
             ],
             "preview": [
                 {

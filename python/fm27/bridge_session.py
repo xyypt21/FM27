@@ -11,7 +11,7 @@ from . import growth, lineup
 from .client import Bridge
 from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation
 from .growth import Ages
-from .lineup import LineupRow
+from .lineup import LineupRow, SellRow
 from .records import CaChange, Player, Status, WriteResult
 
 
@@ -98,18 +98,26 @@ class Session:
         """
         return growth.rate(self._connect().players(), self._delta, self._ages)
 
-    def report(self) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
-        """读取一次球员，同时返回增长计划和阵容表。
+    def report(
+        self,
+    ) -> tuple[
+        tuple[CaChange, ...],
+        tuple[LineupRow, ...],
+        tuple[SellRow, ...],
+    ]:
+        """读取一次球员，同时返回增长计划、阵容表和出售候选。
 
-        每名球员的 forecast 只在 `players` 里算一次，计划和阵容表共用。
+        每名球员的 forecast 只在 `players` 里算一次，计划、阵容和出售候选共用。
 
         Returns:
-            增长计划和按阵型排好的位置行。
+            增长计划、按阵型排好的位置行和出售候选。
         """
         players = self.players()
+        rows = lineup.build(players, self._formation)
         return (
             growth.plan(players, self._delta),
-            lineup.build(players, self._formation),
+            rows,
+            lineup.sell(players, rows, self._ages),
         )
 
     def write(self, changes: tuple[CaChange, ...]) -> WriteResult:

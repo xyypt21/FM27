@@ -3,7 +3,7 @@ import unittest
 
 from fm27 import page, web
 from fm27.config import DEFAULT_AGES, POSITIONS, Config
-from fm27.lineup import LineupRow
+from fm27.lineup import LineupRow, SellRow
 from fm27.records import CaChange, Status
 
 
@@ -31,6 +31,18 @@ class WebStateTests(unittest.TestCase):
         )
         self.assertLess(
             html.index("<h2>Buy</h2>"),
+            html.index("<h2>Preview</h2>"),
+        )
+
+    def test_render_puts_sell_after_buy(self) -> None:
+        html = self.state.render()
+
+        self.assertLess(
+            html.index("<h2>Buy</h2>"),
+            html.index("<h2>Sell</h2>"),
+        )
+        self.assertLess(
+            html.index("<h2>Sell</h2>"),
             html.index("<h2>Preview</h2>"),
         )
 
@@ -69,6 +81,32 @@ class WebStateTests(unittest.TestCase):
             [
                 {"position": "dc", "score": 2},
                 {"position": "st", "score": 1},
+            ],
+        )
+
+    def test_publish_exposes_sell_candidates(self) -> None:
+        sells = (
+            SellRow(
+                name="A B",
+                age="24.0",
+                positions=("dc",),
+                expected_ca=100,
+                expected_pa=120,
+            ),
+        )
+
+        self.state.publish(Status("2026-07-13", 1), (), (), sells)
+
+        self.assertEqual(
+            self.state.snapshot["sell"],
+            [
+                {
+                    "name": "A B",
+                    "age": "24.0",
+                    "positions": ("dc",),
+                    "expected_ca": 100,
+                    "expected_pa": 120,
+                },
             ],
         )
 

@@ -12,6 +12,9 @@
 
 `buy` 再从阵容表给出补强顺序：取所有行 EPA 最低的约 20% 作为阈值，不高于
 阈值的球员按 `阈值 - EPA + 1` 计入所在位置，分数越高越需要补强。
+
+`sell` 给出出售候选：不在阵容表里，并且年龄到了 `growth_age`，或者年龄到了
+`ninety_age` 且 EPA 低于 Buy 阈值；按年龄从大到小排列。
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .config import Formation, validate_formation
+from .growth import Ages
 from .records import Player
 
 GK_SLOTS = 2
@@ -50,6 +54,7 @@ class LineupRow:
     Attributes:
         position: 小写位置键。
         slot: 这个位置里的第几个空位，从 1 开始。
+        uid: 球员 UID，用来判断球员是否已经在阵容表里。
         name: 球员姓名。
         age: 一位小数的年龄。
         expected_ca: 一年后的预期 CA（ECA）。
@@ -62,6 +67,7 @@ class LineupRow:
     age: str
     expected_ca: int
     expected_pa: int
+    uid: int = 0
 
 
 def build(
@@ -122,6 +128,7 @@ def build(
                     age=player.age_text,
                     expected_ca=player.expected_ca,
                     expected_pa=player.expected_pa,
+                    uid=player.uid,
                 )
             )
     return tuple(rows)
@@ -170,4 +177,71 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     )
     return threshold, tuple(
         BuyRow(position, score) for position, score in ranked
+    )
+
+
+@dataclass(frozen=True)
+class SellRow:
+    """Sell 表里的一行。
+
+    Attributes:
+        name: 球员姓名。
+        age: 一位小数的年龄。
+        positions: 能踢的位置。
+        expected_ca: 一年后的预期 CA（ECA）。
+        expected_pa: 预期 PA（EPA）。
+    """
+
+    name: str
+    age: str
+    positions: tuple[str, ...]
+    expected_ca: int
+    expected_pa: int
+
+
+def sell(
+    players: Iterable[Player],
+    rows: Iterable[LineupRow],
+    ages: Ages,
+) -> tuple[SellRow, ...]:
+    """列出不在阵容表里、可以考虑出售的球员。
+
+    条件是年龄达到 `growth_age`，或者年龄达到 `ninety_age` 且 EPA 低于 Buy
+    阈值。结果按年龄从大到小排列，同年龄按姓名排列。
+
+    Args:
+        players: 全部球员，已经过 `growth.rate`。
+        rows: `build` 返回的阵容表行。
+        ages: `(growth_age, ninety_age, eighty_age, seventy_age)`。
+
+    Returns:
+        出售候选行；没有候选时是空元组。
+    """
+    rows = tuple(rows)
+    listed = {row.uid for row in rows}
+    threshold = buy(rows)[0]
+    growth_age, ninety_age, _, _ = ages
+    candidates = [
+        player
+        for player in players
+        if player.uid not in listed
+        and (
+            player.age >= growth_age * 10
+            or (
+                player.age >= ninety_age * 10
+                and threshold is not None
+                and player.expected_pa < threshold
+            )
+        )
+    ]
+    candidates.sort(key=lambda player: (-player.age, player.name))
+    return tuple(
+        SellRow(
+            name=player.name,
+            age=player.age_text,
+            positions=player.positions,
+            expected_ca=player.expected_ca,
+            expected_pa=player.expected_pa,
+        )
+        for player in candidates
     )

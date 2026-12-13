@@ -5,7 +5,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 ```text
 Python 网页端
   ├─ growth.py       年龄档、EPA/ECA、rate 和计划
-  ├─ lineup.py       按 ECA 排的阵容表和 Buy 顺序
+  ├─ lineup.py       按 ECA 排的阵容表、Buy 顺序和 Sell 候选
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
   ▼
@@ -40,7 +40,7 @@ python -m fm27
 python -m fm27.web
 ```
 
-网页端是唯一的入口：后台每 10 秒检查一次月份，月份前进时自动写入；页面显示当前日期、存档计数、Buy 补强顺序、增长预览、阵容表和日志。预览列出按当前参数会增长（尚未达到上限）的球员，包括位置和能力，只读，不写入。阵容表把全部球员按 ECA 排进各位置的候选空位，只显示 ECA 和 EPA，也只读。按 `Ctrl+C` 停止。
+网页端是唯一的入口：后台每 10 秒检查一次月份，月份前进时自动写入；页面显示当前日期、存档计数、Buy 补强顺序、Sell 出售候选、增长预览、阵容表和日志。预览列出按当前参数会增长（尚未达到上限）的球员，包括位置和能力，只读，不写入。阵容表把全部球员按 ECA 排进各位置的候选空位，只显示 ECA 和 EPA，也只读。按 `Ctrl+C` 停止。
 
 同一时间只能有一个桥进程，限制在 Rust 端。第二个实例的第一条命令会收到 `another fm27 process is already using the bridge`，先停掉前一个即可。网页端的端口也不允许复用；重复双击 exe 时，第二个窗口会因端口被占用启动失败并停在控制台，浏览器仍打开第一个实例的页面。
 
@@ -86,6 +86,8 @@ EPA        = min(PA, CA + Delta * 剩余月数)
 候选来自全部球员，包括不再增长的球员，但去掉租出的球员，按 ECA 从高到低排列，同 ECA 再按 EPA 从高到低。每个位置留最后一个空位给 EPA 外卡：先用 ECA 填前面的空位，再选该位置剩余球员里 EPA 最高的一个，已经选过的不重复，所以低 ECA、高 EPA 的球员也能出现。同一球员可以同时出现在多个位置，只要他能踢这个位置。候选不足时不补空行，不借用其他位置的球员。
 
 `Buy` 从阵容表计算补强顺序。阈值取全部阵容行 EPA 最低的约 20%：把 EPA 从小到大排列，取第 `len(rows) * 20 // 100` 个值。每个位置把 EPA 小于等于阈值的行按 `阈值 - EPA + 1` 累加，分数从高到低排列；同分保持阵容表里的位置顺序，分数为 0 的位置不显示。没有阵容行时不显示阈值和位置。
+
+`Sell` 列出可以考虑出售的球员：不在阵容表里，并且年龄达到 `growth_age`，或者年龄达到 `ninety_age` 且 EPA 低于 Buy 阈值。按年龄从大到小排列，同年龄按姓名排列。因为没有阵容行时 Buy 没有阈值，第二种条件不会生效。
 
 `Player.loan` 由 Rust 在读取时判断：有租借合同时，租借球队在主控俱乐部管理的球队里是 `"in"`，否则是 `"out"`；没有租借合同时为 `None`。B 队球员没有租借合同，不会被当成租出。
 
@@ -158,7 +160,7 @@ python/
     client.py      启动桥、发送请求和解析响应
     records.py     Status、Player、CaChange、WriteResult
     growth.py      年龄档和计划
-    lineup.py      按 ECA 排的阵容表和 Buy 顺序
+    lineup.py      按 ECA 排的阵容表、Buy 顺序和 Sell 候选
     monitor.py     月份和读档比较
     bridge_session.py  桥会话：懒启动、读取、计划和写入
     controller.py  月份状态机：等待、重读和写入时机
@@ -205,7 +207,7 @@ __main__.py
 3. `protocol.py`：一行 JSON 的请求编码和响应解码；
 4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
 5. `growth.py`：年龄档、EPA/ECA、rate 和增长计划；
-6. `lineup.py`：按 ECA 排的阵容表和 Buy 顺序；
+6. `lineup.py`：按 ECA 排的阵容表、Buy 顺序和 Sell 候选；
 7. `monitor.py`：比较两次状态，判断月份前进或读档；
 8. `bridge_session.py`：桥会话：懒启动、读取、计划和写入；
 9. `controller.py`：月份状态机：等待、重读和写入时机；

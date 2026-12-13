@@ -177,6 +177,20 @@ $style
 </section>
 <section>
   <div class="preview-head">
+    <h2>Sell</h2>
+    <span id="sell-msg" class="badge value" aria-live="polite"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="sell-table">
+      <thead>
+        <tr><th>Name</th><th>Age</th><th title="Playable positions">Pos</th><th title="Expected CA in one year">ECA</th><th title="Expected PA: CA + delta × up to 3 years">EPA</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+<section>
+  <div class="preview-head">
     <h2>Preview</h2>
     <span id="preview-msg" class="badge value" aria-live="polite"></span>
   </div>
@@ -250,6 +264,26 @@ const lineupCount = document.querySelector("#lineup-msg");
 const lineupBody = document.querySelector("#lineup-table tbody");
 const buyCount = document.querySelector("#buy-msg");
 const buyBody = document.querySelector("#buy-table tbody");
+const sellCount = document.querySelector("#sell-msg");
+const sellBody = document.querySelector("#sell-table tbody");
+
+function sellRows(entries) {
+  return entries.map((entry) => {
+    const row = document.createElement("tr");
+    for (const value of [
+      entry.name,
+      entry.age,
+      entry.positions.join("/").toUpperCase() || "-",
+      entry.expected_ca,
+      entry.expected_pa,
+    ]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  });
+}
 
 function buyRows(entries) {
   return entries.map((entry) => {
@@ -317,6 +351,21 @@ async function poll() {
     buyCount.textContent = hasBuy
       ? "EPA <= " + state.buy_threshold
       : "no lineup";
+
+    const sells = state.sell || [];
+    const rowsSell = sellRows(sells);
+    if (!rowsSell.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.className = "empty";
+      cell.textContent = "No sell targets";
+      row.append(cell);
+      rowsSell.push(row);
+    }
+    sellBody.replaceChildren(...rowsSell);
+    sellCount.textContent =
+      sells.length + (sells.length === 1 ? " player" : " players");
 
     const preview = state.preview || [];
     const rows = preview.map((change) => {

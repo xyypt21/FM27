@@ -16,7 +16,7 @@ from .config import (
     Formation,
 )
 from .growth import Ages
-from .lineup import LineupRow
+from .lineup import LineupRow, SellRow
 from .monitor import MonthError, is_loaded, load_changed, month_step
 from .records import CaChange, Status
 
@@ -96,23 +96,27 @@ class Controller:
 
     def report(
         self, status: Status
-    ) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
-        """读取球员，返回增长计划和阵容表，不写入。
+    ) -> tuple[
+        tuple[CaChange, ...],
+        tuple[LineupRow, ...],
+        tuple[SellRow, ...],
+    ]:
+        """读取球员，返回增长计划、阵容表和出售候选，不写入。
 
-        未读档时两者都为空，可以每轮 `tick` 后调用。
+        未读档时三者都为空，可以每轮 `tick` 后调用。
 
         Args:
             status: 本轮 `tick` 返回的状态。
 
         Returns:
-            增长计划和阵容位置行。
+            增长计划、阵容位置行和出售候选。
 
         Raises:
             BridgeError: 读取失败或桥不可用。
             OSError: 桥进程的管道读写失败。
         """
         if not is_loaded(status):
-            return (), ()
+            return (), (), ()
         return self._session.report()
 
     def _check_month(self, status: Status) -> None:

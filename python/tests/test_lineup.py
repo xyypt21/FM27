@@ -6,7 +6,7 @@ from fm27.config import (
     validate_formation,
 )
 from fm27.growth import Ages, rate
-from fm27.lineup import BuyRow, LineupRow, build, buy, slots
+from fm27.lineup import BuyRow, LineupRow, SellRow, build, buy, sell, slots
 from fm27.records import Player
 
 
@@ -63,6 +63,7 @@ def lineup_row(
     slot: int,
     eca: int,
     epa: int | None = None,
+    uid: int = 0,
 ) -> LineupRow:
     return LineupRow(
         position=position,
@@ -71,6 +72,7 @@ def lineup_row(
         age="20.0",
         expected_ca=eca,
         expected_pa=eca if epa is None else epa,
+        uid=uid,
     )
 
 
@@ -257,6 +259,7 @@ class BuildTests(unittest.TestCase):
                 age="20.0",
                 expected_ca=122,
                 expected_pa=146,
+                uid=7,
             ),
         )
 
@@ -290,6 +293,43 @@ class BuyTests(unittest.TestCase):
 
     def test_returns_nothing_without_lineup_rows(self) -> None:
         self.assertEqual(buy(()), (None, ()))
+
+
+class SellTests(unittest.TestCase):
+    def rows(self) -> tuple[LineupRow, ...]:
+        return tuple(
+            lineup_row("dc", slot, 200, epa=100 + slot, uid=100 + slot)
+            for slot in range(1, 11)
+        )
+
+    def test_lists_old_players_outside_the_lineup(self) -> None:
+        players = (
+            player(1, 100, ("dc",), age=240),
+            player(2, 50, ("dc",), age=220),
+            player(3, 100, ("dc",), age=220),
+            player(104, 100, ("dc",), age=240),
+            player(5, 100, ("dc",), age=180),
+        )
+
+        sells = sell(players, self.rows(), ages())
+
+        self.assertEqual(
+            sells,
+            (
+                SellRow("Player 1", "24.0", ("dc",), 100, 100),
+                SellRow("Player 2", "22.0", ("dc",), 62, 74),
+            ),
+        )
+
+    def test_ignores_players_already_in_the_lineup(self) -> None:
+        players = (player(101, 100, ("dc",), age=240),)
+
+        self.assertEqual(sell(players, self.rows(), ages()), ())
+
+    def test_needs_a_buy_threshold_for_the_ninety_age_rule(self) -> None:
+        players = (player(2, 100, ("dc",), age=220),)
+
+        self.assertEqual(sell(players, (), ages()), ())
 
 
 if __name__ == "__main__":
