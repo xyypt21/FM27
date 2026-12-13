@@ -131,7 +131,8 @@ $style
   #lineup-table th:nth-child(3),
   #lineup-table td:nth-child(3) { text-align: left; }
   #lineup-table td:nth-child(1),
-  #lineup-table td:nth-child(2) { text-align: center; }
+  #lineup-table td:nth-child(2),
+  #buy-table td:nth-child(1) { text-align: center; }
   tbody tr:nth-child(even) td { background: var(--row-even); }
   tbody tr:hover td { background: var(--row-hover); }
   td.empty {
@@ -166,6 +167,20 @@ $style
   </div>
 </section>
 
+<section>
+  <div class="preview-head">
+    <h2>Buy</h2>
+    <span id="buy-msg" class="badge value" aria-live="polite"></span>
+  </div>
+  <div class="table-wrap">
+    <table id="buy-table">
+      <thead>
+        <tr><th>Pos</th><th title="Sum of threshold - ECA + 1 for players below the threshold">Need</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
 <section>
   <div class="preview-head">
     <h2>Preview</h2>
@@ -239,6 +254,20 @@ const count = document.querySelector("#preview-msg");
 const tbody = document.querySelector("#preview-table tbody");
 const lineupCount = document.querySelector("#lineup-msg");
 const lineupBody = document.querySelector("#lineup-table tbody");
+const buyCount = document.querySelector("#buy-msg");
+const buyBody = document.querySelector("#buy-table tbody");
+
+function buyRows(entries) {
+  return entries.map((entry) => {
+    const row = document.createElement("tr");
+    for (const value of [entry.position.toUpperCase(), entry.score]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  });
+}
 
 function lineupRows(lines) {
   return lines.map((line) => {
@@ -277,6 +306,23 @@ async function poll() {
     const pinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
     log.textContent = state.logs.join("\n");
     if (pinned) log.scrollTop = log.scrollHeight;
+
+    const buys = state.buy || [];
+    const rowsBuy = buyRows(buys);
+    if (!rowsBuy.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 2;
+      cell.className = "empty";
+      cell.textContent = "No lineup";
+      row.append(cell);
+      rowsBuy.push(row);
+    }
+    buyBody.replaceChildren(...rowsBuy);
+    buyCount.textContent =
+      state.buy_threshold === null || state.buy_threshold === undefined
+        ? "no lineup"
+        : "ECA < " + state.buy_threshold;
 
     const preview = state.preview || [];
     const rows = preview.map((change) => {

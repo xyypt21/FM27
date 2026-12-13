@@ -7,6 +7,9 @@
 PA（EPA）从高到低。同一球员可以同时出现在多个位置，因为一个能踢多个位置的
 球员本来就会覆盖多处。候选不足时直接跳过，不补空行，也不向上取用其他位置
 的球员。
+
+`buy` 再从阵容表给出补强顺序：取所有行 ECA 最低的约 20% 作为阈值，低于阈值
+的球员按 `阈值 - ECA + 1` 计入所在位置，分数越高越需要补强。
 """
 
 from __future__ import annotations
@@ -18,6 +21,9 @@ from .config import Formation, validate_formation
 from .records import Player
 
 GK_SLOTS = 2
+
+# Buy 阈值取 ECA 最低的约 20%。
+BUY_BOTTOM_PERCENT = 20
 
 
 def slots(position: str, count: int) -> int:
@@ -102,3 +108,47 @@ def build(
                     )
                 )
     return tuple(rows)
+
+
+@dataclass(frozen=True)
+class BuyRow:
+    """Buy 表里的一行。
+
+    Attributes:
+        position: 小写位置键。
+        score: 低于阈值的球员缺口之和，越大越需要补强。
+    """
+
+    position: str
+    score: int
+
+
+def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
+    """按阵容表的 ECA 分布给出各位置的补强顺序。
+
+    阈值取 ECA 最低的约 20%：把 ECA 从小到大排列，取第
+    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值，至少取一个。ECA 严格小于
+    阈值的行按 `阈值 - ECA + 1` 计入所在位置，再按分数从高到低排列；同分
+    保持阵容表里的位置顺序。
+
+    Args:
+        rows: `build` 返回的阵容表行。
+
+    Returns:
+        `(阈值, 位置行)`；没有阵容行时阈值是 `None`，位置行是空元组。
+    """
+    rows = tuple(rows)
+    if not rows:
+        return None, ()
+    ecas = sorted(row.expected_ca for row in rows)
+    index = min(len(ecas) - 1, max(1, len(ecas) * BUY_BOTTOM_PERCENT // 100))
+    threshold = ecas[index]
+    scores: dict[str, int] = {}
+    for row in rows:
+        scores.setdefault(row.position, 0)
+        if row.expected_ca < threshold:
+            scores[row.position] += threshold - row.expected_ca + 1
+    ranked = sorted(scores.items(), key=lambda item: -item[1])
+    return threshold, tuple(
+        BuyRow(position, score) for position, score in ranked
+    )

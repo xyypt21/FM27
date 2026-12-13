@@ -6,7 +6,7 @@ from fm27.config import (
     validate_formation,
 )
 from fm27.growth import Ages, rate
-from fm27.lineup import LineupRow, build, slots
+from fm27.lineup import BuyRow, LineupRow, build, buy, slots
 from fm27.records import Player
 
 
@@ -38,6 +38,17 @@ def formation(**counts: int) -> tuple[tuple[str, int], ...]:
     base = {position: 0 for position, _ in DEFAULT_FORMATION}
     base.update(counts)
     return tuple(base.items())
+
+
+def lineup_row(position: str, slot: int, eca: int) -> LineupRow:
+    return LineupRow(
+        position=position,
+        slot=slot,
+        name=f"{position} {slot}",
+        age="20.0",
+        expected_ca=eca,
+        expected_pa=eca,
+    )
 
 
 class FormationTests(unittest.TestCase):
@@ -167,6 +178,39 @@ class BuildTests(unittest.TestCase):
                 expected_pa=146,
             ),
         )
+
+
+class BuyTests(unittest.TestCase):
+    def test_ranks_positions_by_their_deficit_below_the_threshold(self) -> None:
+        rows = (
+            lineup_row("dc", 1, 100),
+            lineup_row("dc", 2, 105),
+            lineup_row("st", 1, 101),
+            lineup_row("st", 2, 106),
+            lineup_row("gk", 1, 102),
+            lineup_row("gk", 2, 107),
+            lineup_row("mc", 1, 103),
+            lineup_row("mc", 2, 108),
+            lineup_row("aml", 1, 104),
+            lineup_row("aml", 2, 109),
+        )
+
+        threshold, ranked = buy(rows)
+
+        self.assertEqual(threshold, 102)
+        self.assertEqual(
+            ranked,
+            (
+                BuyRow("dc", 3),
+                BuyRow("st", 2),
+                BuyRow("gk", 0),
+                BuyRow("mc", 0),
+                BuyRow("aml", 0),
+            ),
+        )
+
+    def test_returns_nothing_without_lineup_rows(self) -> None:
+        self.assertEqual(buy(()), (None, ()))
 
 
 if __name__ == "__main__":

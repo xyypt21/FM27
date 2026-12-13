@@ -22,12 +22,55 @@ class WebStateTests(unittest.TestCase):
         for position in POSITIONS:
             self.assertIn(f'name="{position}"', html)
 
+    def test_render_puts_buy_between_status_and_preview(self) -> None:
+        html = self.state.render()
+
+        self.assertLess(
+            html.index("<h2>Status</h2>"),
+            html.index("<h2>Buy</h2>"),
+        )
+        self.assertLess(
+            html.index("<h2>Buy</h2>"),
+            html.index("<h2>Preview</h2>"),
+        )
+
     def test_render_puts_settings_last(self) -> None:
         html = self.state.render()
 
         self.assertGreater(
             html.index("<h2>Settings</h2>"),
             html.index("<h2>Log</h2>"),
+        )
+
+    def test_publish_exposes_buy_ranking(self) -> None:
+        rows = (
+            LineupRow(
+                position="dc",
+                slot=1,
+                name="A",
+                age="20.0",
+                expected_ca=100,
+                expected_pa=100,
+            ),
+            LineupRow(
+                position="st",
+                slot=1,
+                name="B",
+                age="20.0",
+                expected_ca=110,
+                expected_pa=110,
+            ),
+        )
+
+        self.state.publish(Status("2026-07-13", 1), (), rows)
+
+        self.assertEqual(self.state.snapshot["buy_threshold"], 110)
+        self.assertEqual(
+            self.state.snapshot["buy"],
+            [
+                {"position": "dc", "score": 11},
+                {"position": "st", "score": 0},
+            ],
         )
 
     def test_publish_exposes_status(self) -> None:
