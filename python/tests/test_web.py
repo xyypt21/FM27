@@ -79,8 +79,7 @@ class WebStateTests(unittest.TestCase):
         self.assertEqual(
             self.state.snapshot["buy"],
             [
-                {"position": "dc", "score": 2},
-                {"position": "st", "score": 1},
+                {"position": "dc", "score": 1},
             ],
         )
 

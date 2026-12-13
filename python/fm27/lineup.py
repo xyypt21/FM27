@@ -11,7 +11,7 @@
 取用其他位置的球员。
 
 `buy` 再从阵容表给出补强顺序：取所有行 EPA 最低的约 20% 作为阈值，不高于
-阈值的球员按 `阈值 - EPA + 1` 计入所在位置，分数越高越需要补强。
+阈值的球员按 `阈值 - EPA` 计入所在位置，分数越高越需要补强。
 
 `sell` 给出出售候选：不在阵容表里，并且年龄到了 `growth_age`，或者年龄到了
 `ninety_age` 且 EPA 低于 Buy 阈值；按年龄从大到小排列。
@@ -151,8 +151,8 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     """按阵容表的 ECA 分布给出各位置的补强顺序。
 
     阈值取 EPA 最低的约 20%：把 EPA 从小到大排列，取第
-    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值。EPA 小于等于阈值的行按
-    `阈值 - EPA + 1` 计入所在位置，再按分数从高到低排列；同分保持阵容表里
+    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值。EPA 小于阈值的行按
+    `阈值 - EPA` 计入所在位置，再按分数从高到低排列；同分保持阵容表里
     的位置顺序，分数为 0 的位置不返回。
 
     Args:
@@ -169,8 +169,8 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     scores: dict[str, int] = {}
     for row in rows:
         scores.setdefault(row.position, 0)
-        if row.expected_pa <= threshold:
-            scores[row.position] += threshold - row.expected_pa + 1
+        if row.expected_pa < threshold:
+            scores[row.position] += threshold - row.expected_pa
     ranked = sorted(
         ((position, score) for position, score in scores.items() if score),
         key=lambda item: -item[1],
@@ -207,7 +207,7 @@ def sell(
     """列出不在阵容表里、可以考虑出售的球员。
 
     条件是年龄达到 `growth_age`，或者年龄达到 `ninety_age` 且 EPA 低于 Buy
-    阈值。结果按年龄从大到小排列，同年龄按姓名排列。
+    阈值；租出的球员不列出。结果按年龄从大到小排列，同年龄按姓名排列。
 
     Args:
         players: 全部球员，已经过 `growth.rate`。
@@ -224,7 +224,8 @@ def sell(
     candidates = [
         player
         for player in players
-        if player.uid not in listed
+        if player.loan != "out"
+        and player.uid not in listed
         and (
             player.age >= growth_age * 10
             or (

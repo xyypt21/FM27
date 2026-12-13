@@ -285,14 +285,32 @@ class BuyTests(unittest.TestCase):
         self.assertEqual(
             ranked,
             (
-                BuyRow("dc", 3),
-                BuyRow("st", 2),
-                BuyRow("gk", 1),
+                BuyRow("dc", 2),
+                BuyRow("st", 1),
             ),
         )
 
     def test_returns_nothing_without_lineup_rows(self) -> None:
         self.assertEqual(buy(()), (None, ()))
+
+    def test_leaves_out_rows_at_the_threshold(self) -> None:
+        rows = (
+            lineup_row("dc", 1, 200, epa=100),
+            lineup_row("dc", 2, 200, epa=101),
+            lineup_row("st", 1, 200, epa=101),
+            lineup_row("st", 2, 200, epa=102),
+            lineup_row("gk", 1, 200, epa=102),
+            lineup_row("gk", 2, 200, epa=103),
+            lineup_row("mc", 1, 200, epa=103),
+            lineup_row("mc", 2, 200, epa=104),
+            lineup_row("aml", 1, 200, epa=104),
+            lineup_row("aml", 2, 200, epa=105),
+        )
+
+        threshold, ranked = buy(rows)
+
+        self.assertEqual(threshold, 101)
+        self.assertEqual(ranked, (BuyRow("dc", 1),))
 
 
 class SellTests(unittest.TestCase):
@@ -323,6 +341,11 @@ class SellTests(unittest.TestCase):
 
     def test_ignores_players_already_in_the_lineup(self) -> None:
         players = (player(101, 100, ("dc",), age=240),)
+
+        self.assertEqual(sell(players, self.rows(), ages()), ())
+
+    def test_ignores_players_loaned_to_another_club(self) -> None:
+        players = (player(1, 100, ("dc",), age=240, loan="out"),)
 
         self.assertEqual(sell(players, self.rows(), ages()), ())
 
