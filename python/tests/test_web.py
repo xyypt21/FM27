@@ -34,6 +34,7 @@ class WebStateTests(unittest.TestCase):
             age=240,
             current_ability=100,
             potential_ability=120,
+            positions=("st",),
             new_ca=101,
             ceiling=120,
             expected_pa=120,
@@ -47,6 +48,7 @@ class WebStateTests(unittest.TestCase):
             age=180,
             current_ability=100,
             potential_ability=120,
+            positions=("dc",),
             new_ca=101,
             ceiling=120,
             expected_pa=120,
@@ -62,6 +64,7 @@ class WebStateTests(unittest.TestCase):
             {
                 "name": "Younger",
                 "age": "18.0",
+                "positions": ("dc",),
                 "current_ability": 100,
                 "new_ca": 101,
                 "ceiling": 120,

@@ -242,6 +242,7 @@ def plan(
                     current_ability=player.current_ability,
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
+                    positions=player.positions,
                     ceiling=ceiling,
                     expected_pa=expected_pa,
                     expected_ca=expected_ca,

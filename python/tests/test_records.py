@@ -12,6 +12,7 @@ def player(age: int) -> Player:
         age=age,
         current_ability=100,
         potential_ability=120,
+        positions=("dc", "dm"),
     )
 
 
@@ -54,11 +55,13 @@ class ModelTests(unittest.TestCase):
                 "age": 245,
                 "current_ability": 100,
                 "potential_ability": 120,
+                "positions": ["dc", "dm"],
             }
         )
 
         self.assertEqual(player.uid, 1)
         self.assertEqual(player.age_text, "24.5")
+        self.assertEqual(player.positions, ("dc", "dm"))
 
 
 if __name__ == "__main__":

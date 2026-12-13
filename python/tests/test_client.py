@@ -91,7 +91,7 @@ class BridgeTests(unittest.TestCase):
             client.call("status")
     def test_parses_players(self) -> None:
         client = bridge(
-            '{"ok":true,"data":{"players":[{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120}]}}'
+            '{"ok":true,"data":{"players":[{"uid":1,"name":"A B","address":4096,"kind":0,"age":245,"current_ability":100,"potential_ability":120,"positions":["dc","dm"]}]}}'
         )
 
         players = client.players()
@@ -100,6 +100,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(players[0].name, "A B")
         self.assertEqual(players[0].kind, 0)
         self.assertEqual(players[0].age_text, "24.5")
+        self.assertEqual(players[0].positions, ("dc", "dm"))
 
     def test_writes_ca_changes(self) -> None:
         fake = FakeProcess(
@@ -116,6 +117,7 @@ class BridgeTests(unittest.TestCase):
                 current_ability=100,
                 new_ca=102,
                 potential_ability=120,
+                positions=(),
                 ceiling=120,
                 expected_pa=120,
                 expected_ca=100,
@@ -129,6 +131,7 @@ class BridgeTests(unittest.TestCase):
                 current_ability=90,
                 new_ca=92,
                 potential_ability=110,
+                positions=(),
                 ceiling=110,
                 expected_pa=110,
                 expected_ca=102,

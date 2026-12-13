@@ -4,7 +4,7 @@
 //! `0xF8`。关联球队名单里还会出现没有真实能力字段的虚拟球员（灰人），用
 //! [`read_player_shift`] 归类后由调用方跳过。
 //!
-//! 读取字段的顺序是 UID、姓名、出生日期、CA、PA；出生日期只用来算年龄，不进入
+//! 读取字段的顺序是 UID、姓名、出生日期、CA、PA、位置；出生日期只用来算年龄，不进入
 //! [`Player`]。类名不对、字段读不出或能力值超出范围都返回错误，不返回半个球员。
 //!
 //! 写回 CA 时沿用读取时记下的对象地址和人员区块偏移，先复查 UID 和旧 CA，再确认新 CA
@@ -13,7 +13,7 @@
 //! 定宽读写见 [`crate::memory`]，CA/PA 校验和年龄计算见 [`crate::ability`]。
 
 use fmlibre_core::rtti::{class_of, mangled};
-use fmlibre_core::{FmDate, Session, read_name_entry};
+use fmlibre_core::{FmDate, PLAYABLE_RATING, POSITIONS, Session, read_name_entry};
 use serde::{Deserialize, Serialize};
 
 use crate::ability::{age_in_tenths, check_ability, validate_abilities};
@@ -46,6 +46,10 @@ pub(crate) struct Player {
     pub(crate) current_ability: u16,
     /// 潜在能力 PA，合法范围 `1..=200`，CA 不能高于它。
     pub(crate) potential_ability: u16,
+    /// 能踢的位置，评分至少 `PLAYABLE_RATING`，按评分从高到低。
+    /// 写回 CA 时调用方不必回传，缺省为空。
+    #[serde(default)]
+    pub(crate) positions: Vec<String>,
 }
 
 /// 读 RTTI 类名并返回人员区块偏移；灰人返回 `None`。
@@ -72,10 +76,25 @@ pub(crate) fn read_player_shift(session: &Session, object: u64) -> Result<Option
     ))
 }
 
+/// 把 15 个位置评分转成能踢的位置；评分相同的按 [`POSITIONS`] 的固定顺序。
+pub(crate) fn playable_positions(ratings: &[u8]) -> Vec<String> {
+    let mut rated: Vec<(u8, usize)> = ratings
+        .iter()
+        .enumerate()
+        .filter(|&(_, &rating)| rating >= PLAYABLE_RATING)
+        .map(|(index, &rating)| (rating, index))
+        .collect();
+    rated.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    rated
+        .into_iter()
+        .map(|(_, index)| POSITIONS[index].to_owned())
+        .collect()
+}
+
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。
 ///
-/// 读取顺序固定为 UID、姓名、出生日期、CA、PA；出生日期只用于计算年龄，不进入
-/// `Player`。灰人没有真实能力字段，直接返回 `Ok(None)`，由调用方跳过。
+/// 读取顺序固定为 UID、姓名、出生日期、CA、PA、位置；出生日期只用于计算年龄，
+/// 不进入 `Player`。灰人没有真实能力字段，直接返回 `Ok(None)`，由调用方跳过。
 ///
 /// # Errors
 ///
@@ -102,6 +121,10 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         .ok_or("the in-game date was not found")?;
     let current_ability = read_u16(process, at(p.current_ability))?;
     let potential_ability = read_u16(process, at(p.potential_ability))?;
+    let ratings = process
+        .read_bytes(at(p.positions), POSITIONS.len())
+        .map_err(|error| format!("could not read the positions: {error}"))?;
+    let positions = playable_positions(&ratings);
     let age =
         age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
     validate_abilities(current_ability, potential_ability)
@@ -114,6 +137,7 @@ pub(crate) fn read_player(session: &Session, object: u64) -> Result<Option<Playe
         age,
         current_ability,
         potential_ability,
+        positions,
     }))
 }
 

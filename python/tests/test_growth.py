@@ -22,6 +22,7 @@ def player(uid: int, age: int, ca: int, pa: int) -> Player:
         age=age,
         current_ability=ca,
         potential_ability=pa,
+        positions=(),
     )
 
 

@@ -61,6 +61,7 @@ class State:
                 {
                     "name": change.name,
                     "age": change.age_text,
+                    "positions": change.positions,
                     "current_ability": change.current_ability,
                     "new_ca": change.new_ca,
                     "ceiling": change.ceiling,

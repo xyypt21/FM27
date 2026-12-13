@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::ability::{age_in_tenths, validate_abilities};
 use crate::human::validate_unique;
-use crate::players::Player;
+use crate::players::{Player, playable_positions};
 use crate::protocol::{CaChange, Command, failure};
 
 fn parse_command(request: serde_json::Value) -> Command {
@@ -24,6 +24,7 @@ fn player() -> Player {
         age: 245,
         current_ability: 100,
         potential_ability: 120,
+        positions: Vec::new(),
     }
 }
 
@@ -65,6 +66,16 @@ fn parses_ca_changes() {
             }],
         }
     );
+}
+
+#[test]
+fn lists_playable_positions_best_first() {
+    let mut ratings = [0u8; 15];
+    ratings[3] = 17; // dc
+    ratings[5] = 20; // dm
+    ratings[7] = 20; // mc
+    ratings[12] = 14; // st, below the playable rating
+    assert_eq!(playable_positions(&ratings), vec!["dm", "mc", "dc"]);
 }
 
 #[test]

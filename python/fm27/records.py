@@ -84,6 +84,7 @@ class Player:
         age: 年龄，单位十分之一年。
         current_ability: 当前能力 CA。
         potential_ability: 潜在能力 PA。
+        positions: 能踢的位置，按评分从高到低，例如 `("dc", "dm")`。
     """
 
     uid: int
@@ -93,6 +94,7 @@ class Player:
     age: int
     current_ability: int
     potential_ability: int
+    positions: tuple[str, ...]
 
     @classmethod
     def from_raw(cls, raw: dict) -> Player:
@@ -115,6 +117,7 @@ class Player:
             age=raw["age"],
             current_ability=raw["current_ability"],
             potential_ability=raw["potential_ability"],
+            positions=tuple(raw["positions"]),
         )
 
     @property

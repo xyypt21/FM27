@@ -16,6 +16,7 @@ def player(ca: int = 100, pa: int = 120) -> Player:
         age=230,
         current_ability=ca,
         potential_ability=pa,
+        positions=(),
     )
 
 
