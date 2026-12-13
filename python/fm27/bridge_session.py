@@ -34,7 +34,7 @@ class Session:
         ages: Ages = DEFAULT_AGES,
         formation: Formation = DEFAULT_FORMATION,
     ) -> None:
-        """创建会话，但不启动桥。
+        """创建会话并记录初始设置，但不启动桥。
 
         Args:
             log: 接收日志的回调。
@@ -44,13 +44,7 @@ class Session:
         """
         self._log = log
         self._bridge: Bridge | None = None
-        self._growth: tuple[int, Ages] = (delta, ages)
-        self._formation = formation
-        growth_age, ninety_age, eighty_age, seventy_age = ages
-        self._log(
-            f"growth settings: delta {delta}, ages "
-            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
-        )
+        self.update(delta, ages, formation)
 
     def update(
         self,
@@ -65,12 +59,17 @@ class Session:
             ages: 四个年龄档。
             formation: 位置和人数。
         """
-        self._growth = (delta, ages)
+        self._growth: tuple[int, Ages] = (delta, ages)
         self._formation = formation
         growth_age, ninety_age, eighty_age, seventy_age = ages
+        counts = ", ".join(
+            f"{count} {position.upper()}"
+            for position, count in formation
+            if count
+        )
         self._log(
-            f"growth settings updated: delta {delta}, ages "
-            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
+            f"growth settings: delta {delta}, ages "
+            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}, {counts}"
         )
 
     def status(self) -> Status:

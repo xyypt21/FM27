@@ -115,6 +115,7 @@ class ControllerTests(unittest.TestCase):
 
         self.assertEqual([change.new_ca for change in bridge.written], [102])
         self.assertIn("growth settings", logs[0])
+        self.assertIn("3 DC", logs[0])
 
     def test_update_changes_the_next_plan(self) -> None:
         bridge = FakeBridge()
@@ -125,7 +126,7 @@ class ControllerTests(unittest.TestCase):
             controller.tick()
 
         self.assertEqual([change.new_ca for change in bridge.written], [102])
-        self.assertTrue(any("growth settings updated" in line for line in logs))
+        self.assertEqual(sum("growth settings" in line for line in logs), 2)
 
     def test_preview_plans_without_writing(self) -> None:
         bridge = FakeBridge()
