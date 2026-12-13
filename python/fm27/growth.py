@@ -35,7 +35,7 @@ CA 上限只按年龄分档，百分比固定，用整数除法 `potential * per
 
 | 量 | 计算 |
 | --- | --- |
-| ECA | `max(CA, min(CA + delta * min(剩余月数, ECA_WINDOW_YEARS * MONTHS_PER_YEAR), 最终上限))` |
+| ECA | `max(CA, min(CA + delta * min(剩余月数, ECA_WINDOW_YEARS * 12), 最终上限))` |
 
 不足一年可练时按实际剩余月数增加，所以越接近 `growth_age` 加成越小；到达
 `growth_age` 时 ECA 等于 CA。
@@ -52,9 +52,6 @@ ABILITY_MIN = 1
 ABILITY_MAX = 200
 AGE_MIN = 1
 AGE_MAX = 100
-
-# 一年 12 个月，只做单位换算。
-MONTHS_PER_YEAR = 12
 
 # EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
 EPA_HORIZON_YEARS = 3
@@ -122,8 +119,8 @@ def months_left(age: int, ages: Ages) -> int:
     growth_age, _, _, _ = ages
     if age >= growth_age * 10:
         return 0
-    months = (growth_age * 10 - age) * MONTHS_PER_YEAR // 10
-    return min(months, EPA_HORIZON_YEARS * MONTHS_PER_YEAR)
+    months = (growth_age * 10 - age) * 12 // 10
+    return min(months, EPA_HORIZON_YEARS * 12)
 
 
 def expected_pa(
@@ -169,14 +166,14 @@ def expected_ca(
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        `max(current, min(current + delta * min(months_left(age), ECA_WINDOW_YEARS * MONTHS_PER_YEAR), 最终上限))`；
+        `max(current, min(current + delta * min(months_left(age), ECA_WINDOW_YEARS * 12), 最终上限))`；
         超过 `growth_age` 时没有上限，直接返回 `current`。
     """
     cap = ceiling(age, potential, ages)
     if cap is None:
         return current
     cap = min(cap, expected_pa(age, current, potential, delta, ages))
-    months = min(months_left(age, ages), ECA_WINDOW_YEARS * MONTHS_PER_YEAR)
+    months = min(months_left(age, ages), ECA_WINDOW_YEARS * 12)
     return max(current, min(current + delta * months, cap))
 
 
