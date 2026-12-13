@@ -50,7 +50,7 @@ def validate_formation(formation: Formation) -> None:
         formation: 位置和人数，位置用 `POSITIONS` 里的小写键。
 
     Raises:
-        ValueError: 位置不认识、重复、人数不是 `0..=11`，或总人数不是 11。
+        ValueError: 位置不认识、重复、人数为负数，或总人数不是 11。
     """
     seen: set[str] = set()
     total = 0
@@ -60,10 +60,8 @@ def validate_formation(formation: Formation) -> None:
         if position in seen:
             raise ValueError(f"duplicate formation position {position!r}")
         seen.add(position)
-        if not 0 <= count <= FORMATION_TOTAL:
-            raise ValueError(
-                f"formation count for {position} is outside 0..={FORMATION_TOTAL}"
-            )
+        if count < 0:
+            raise ValueError(f"formation count for {position} is negative")
         total += count
     if total != FORMATION_TOTAL:
         raise ValueError(

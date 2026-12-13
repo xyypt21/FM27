@@ -63,6 +63,10 @@ class FormationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             validate_formation(bad)
 
+    def test_rejects_a_negative_count(self) -> None:
+        with self.assertRaisesRegex(ValueError, "negative"):
+            validate_formation(formation(gk=12, dc=-1))
+
     def test_goalkeeper_always_has_two_slots(self) -> None:
         self.assertEqual(slots("gk", 1), 2)
         self.assertEqual(slots("gk", 3), 2)
