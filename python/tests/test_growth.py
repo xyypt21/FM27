@@ -1,6 +1,6 @@
 import unittest
 
-from fm27.growth import Ages, forecast, plan, rate, validate_boost
+from fm27.growth import Ages, forecast, plan, rate
 from fm27.records import CaChange, Player
 
 
@@ -87,30 +87,6 @@ class GrowthTests(unittest.TestCase):
         self.assertEqual(values(235, 100, 180, ages=ages)[2], 106)
         self.assertEqual(values(239, 100, 180, ages=ages)[2], 101)
         self.assertEqual(values(240, 100, 180, ages=ages)[2], 100)
-
-    def test_accepts_delta_from_one_to_two_hundred(self) -> None:
-        validate_boost(1, valid_ages())
-        validate_boost(200, valid_ages())
-        for bad in (0, 201):
-            with self.assertRaises(ValueError):
-                validate_boost(bad, valid_ages())
-
-    def test_accepts_ages_from_one_to_one_hundred(self) -> None:
-        valid = valid_ages()
-        for bad in (0, 101):
-            with self.assertRaises(ValueError):
-                validate_boost(
-                    1,
-                    (valid[0], valid[1], valid[2], bad),
-                )
-
-    def test_rejects_age_tiers_out_of_order(self) -> None:
-        with self.assertRaises(ValueError):
-            validate_boost(1, (17, 22, 20, 18))
-
-    def test_rejects_an_age_tuple_of_the_wrong_length(self) -> None:
-        with self.assertRaises(ValueError):
-            validate_boost(1, (24, 22, 20))
 
 
 class RateTests(unittest.TestCase):

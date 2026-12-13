@@ -52,11 +52,6 @@ from dataclasses import replace
 
 from .records import CaChange, Player
 
-ABILITY_MIN = 1
-ABILITY_MAX = 200
-AGE_MIN = 1
-AGE_MAX = 100
-
 # EPA 最多向前看 3 年：再远的 PA 无法在短时间内兑现。
 EPA_HORIZON_YEARS = 3
 
@@ -112,32 +107,6 @@ def forecast(
     return ceiling, expected_pa, expected_ca
 
 
-def validate_boost(delta: int, ages: Ages) -> None:
-    """校验 `delta` 和四个年龄档。
-
-    Args:
-        delta: 每月增加的 CA。
-        ages: 四个年龄档，顺序见模块说明。
-
-    Raises:
-        ValueError: `delta` 不在 `1..=200`、年龄档不是四个值、任一档不在
-            `1..=100`，或不满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`。
-    """
-    if len(ages) != 4:
-        raise ValueError(f"ages must have four values, got {len(ages)}")
-    growth_age, ninety_age, eighty_age, seventy_age = ages
-    if not ABILITY_MIN <= delta <= ABILITY_MAX:
-        raise ValueError(f"{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}")
-    for value in (growth_age, ninety_age, eighty_age, seventy_age):
-        if not AGE_MIN <= value <= AGE_MAX:
-            raise ValueError(f"{value} is outside {AGE_MIN}..={AGE_MAX}")
-    if not seventy_age <= eighty_age <= ninety_age <= growth_age:
-        raise ValueError(
-            "age limits must satisfy seventy <= eighty <= ninety <= growth, got "
-            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
-        )
-
-
 def rate(
     players: Iterable[Player],
     delta: int,
@@ -146,7 +115,7 @@ def rate(
     """读取球员后按当前参数补上上限、EPA 和 ECA。
 
     每名球员只调用一次 `forecast`；后续的 `plan` 和阵容表直接读 `Player`
-    上的字段，不再重复计算。
+    上的字段，不再重复计算。参数由 `config.validate_boost` 在入口处校验。
 
     Args:
         players: 桥读出的球员。
@@ -155,11 +124,7 @@ def rate(
 
     Returns:
         带 `ceiling`、`expected_pa` 和 `expected_ca` 的球员，顺序不变。
-
-    Raises:
-        ValueError: `delta` 或年龄档不合法，规则同 `validate_boost`。
     """
-    validate_boost(delta, ages)
     rated: list[Player] = []
     for player in players:
         ceiling, expected_pa, expected_ca = forecast(

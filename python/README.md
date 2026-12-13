@@ -153,7 +153,7 @@ python/
     protocol.py    一行 JSON 的请求编码和响应解码
     client.py      启动桥、发送请求和解析响应
     records.py     Status、Player、CaChange、WriteResult
-    growth.py      年龄档、校验和计划
+    growth.py      年龄档和计划
     lineup.py      按 ECA 排的阵容表
     monitor.py     月份和读档比较
     bridge_session.py  桥会话：懒启动、读取、计划和写入
@@ -192,7 +192,7 @@ __main__.py
   └─ web.py
 ```
 
-`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`；`config.py` 依赖 `growth.py`，保存增长参数、默认阵型和阵型校验；`lineup.py` 依赖 `config.py` 的阵型定义和 `records.py`。`bridge_session.py` 组合 `client.py`、`growth.py`、`lineup.py` 和 `config.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`。`config.py` 依赖 `growth.py` 的年龄档类型，保存增长参数和默认阵型，并校验 `delta`、年龄和阵型；`lineup.py` 依赖 `config.py` 的阵型定义和 `records.py`。`bridge_session.py` 组合 `client.py`、`growth.py`、`lineup.py` 和 `config.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
 
 ## 推荐阅读顺序
 

@@ -12,7 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .growth import Ages, validate_boost
+from .growth import Ages
 
 Formation = tuple[tuple[str, int], ...]
 
@@ -46,6 +46,12 @@ DEFAULT_FORMATION: Formation = (
 # 位置键的顺序直接沿用默认阵型，页面表单和 `fm27.json` 都按它输出。
 POSITIONS = tuple(position for position, _ in DEFAULT_FORMATION)
 
+# 增长参数的取值范围。
+ABILITY_MIN = 1
+ABILITY_MAX = 200
+AGE_MIN = 1
+AGE_MAX = 100
+
 
 def validate_formation(formation: Formation) -> None:
     """校验阵型位置、人数和总和。
@@ -70,6 +76,32 @@ def validate_formation(formation: Formation) -> None:
     if total != FORMATION_TOTAL:
         raise ValueError(
             f"formation must add up to {FORMATION_TOTAL}, got {total}"
+        )
+
+
+def validate_boost(delta: int, ages: Ages) -> None:
+    """校验 `delta` 和四个年龄档。
+
+    Args:
+        delta: 每月增加的 CA。
+        ages: 四个年龄档，顺序同 `DEFAULT_AGES`。
+
+    Raises:
+        ValueError: `delta` 不在 `1..=200`、年龄档不是四个值、任一档不在
+            `1..=100`，或不满足 `seventy_age <= eighty_age <= ninety_age <= growth_age`。
+    """
+    if len(ages) != 4:
+        raise ValueError(f"ages must have four values, got {len(ages)}")
+    growth_age, ninety_age, eighty_age, seventy_age = ages
+    if not ABILITY_MIN <= delta <= ABILITY_MAX:
+        raise ValueError(f"{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}")
+    for value in (growth_age, ninety_age, eighty_age, seventy_age):
+        if not AGE_MIN <= value <= AGE_MAX:
+            raise ValueError(f"{value} is outside {AGE_MIN}..={AGE_MAX}")
+    if not seventy_age <= eighty_age <= ninety_age <= growth_age:
+        raise ValueError(
+            "age limits must satisfy seventy <= eighty <= ninety <= growth, got "
+            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
         )
 
 

@@ -3,7 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fm27.config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Config
+from fm27.config import (
+    DEFAULT_AGES,
+    DEFAULT_DELTA,
+    DEFAULT_FORMATION,
+    Config,
+    validate_boost,
+)
 
 
 class ConfigTests(unittest.TestCase):
@@ -69,6 +75,32 @@ class ConfigTests(unittest.TestCase):
     def test_rejects_invalid_ages(self) -> None:
         with self.assertRaises(ValueError):
             Config(1, (20, 22, 21, 18))
+
+
+class ValidateBoostTests(unittest.TestCase):
+    def test_accepts_delta_from_one_to_two_hundred(self) -> None:
+        validate_boost(1, DEFAULT_AGES)
+        validate_boost(200, DEFAULT_AGES)
+        for bad in (0, 201):
+            with self.assertRaises(ValueError):
+                validate_boost(bad, DEFAULT_AGES)
+
+    def test_accepts_ages_from_one_to_one_hundred(self) -> None:
+        growth_age, ninety_age, eighty_age, _ = DEFAULT_AGES
+        for bad in (0, 101):
+            with self.assertRaises(ValueError):
+                validate_boost(
+                    1,
+                    (growth_age, ninety_age, eighty_age, bad),
+                )
+
+    def test_rejects_age_tiers_out_of_order(self) -> None:
+        with self.assertRaises(ValueError):
+            validate_boost(1, (17, 22, 20, 18))
+
+    def test_rejects_an_age_tuple_of_the_wrong_length(self) -> None:
+        with self.assertRaises(ValueError):
+            validate_boost(1, (24, 22, 20))
 
 
 if __name__ == "__main__":
