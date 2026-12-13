@@ -15,15 +15,6 @@ from .lineup import LineupRow
 from .records import CaChange, Player, Status, WriteResult
 
 
-def _settings_text(delta: int, ages: Ages) -> str:
-    """把增长参数格式化成一行日志。"""
-    growth_age, ninety_age, eighty_age, seventy_age = ages
-    return (
-        f"delta {delta}, ages {seventy_age}/{eighty_age}/"
-        f"{ninety_age}/{growth_age}"
-    )
-
-
 class Session:
     """一个延迟启动的桥，加上当前的 `delta` 和年龄档。
 
@@ -55,7 +46,11 @@ class Session:
         self._bridge: Bridge | None = None
         self._growth: tuple[int, Ages] = (delta, ages)
         self._formation = formation
-        self._log(f"growth settings: {_settings_text(delta, ages)}")
+        growth_age, ninety_age, eighty_age, seventy_age = ages
+        self._log(
+            f"growth settings: delta {delta}, ages "
+            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
+        )
 
     def update(
         self,
@@ -72,7 +67,11 @@ class Session:
         """
         self._growth = (delta, ages)
         self._formation = formation
-        self._log(f"growth settings updated: {_settings_text(delta, ages)}")
+        growth_age, ninety_age, eighty_age, seventy_age = ages
+        self._log(
+            f"growth settings updated: delta {delta}, ages "
+            f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
+        )
 
     def status(self) -> Status:
         """读取当前游戏日期和存档数。
