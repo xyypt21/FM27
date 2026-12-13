@@ -94,31 +94,12 @@ class Controller:
             self._log(f"month check failed: {error}; baseline reset")
         return status
 
-    def preview(self, status: Status) -> tuple[CaChange, ...]:
-        """读取球员并按当前参数计算会增长的计划，不写入。
-
-        未读档时直接返回空计划；可以每轮 `tick` 之后调用，用于网页预览。
-
-        Args:
-            status: 本轮 `tick` 返回的状态。
-
-        Returns:
-            按当前 `delta` 和年龄档会增长的球员；已达到上限的不出现。
-
-        Raises:
-            BridgeError: 读取失败或桥不可用。
-            OSError: 桥进程的管道读写失败。
-        """
-        if not is_loaded(status):
-            return ()
-        return self._session.preview()
-
     def report(
         self, status: Status
     ) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
-        """读取球员，同时返回增长计划和阵容表，不写入。
+        """读取球员，返回增长计划和阵容表，不写入。
 
-        未读档时两者都为空，和 `preview` 一样可以每轮 `tick` 后调用。
+        未读档时两者都为空，可以每轮 `tick` 后调用。
 
         Args:
             status: 本轮 `tick` 返回的状态。
@@ -172,7 +153,7 @@ class Controller:
 
     def _grow(self, status: Status) -> None:
         """月份前进：生成计划并写入。"""
-        changes = self.preview(status)
+        changes = self.report(status)[0]
         if not changes:
             self._log(f"{status.game_date}: no CA changes")
             return

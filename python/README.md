@@ -156,7 +156,7 @@ python/
     growth.py      年龄档、校验和计划
     lineup.py      按 ECA 排的阵容表
     monitor.py     月份和读档比较
-    bridge_session.py  桥会话：懒启动、读取、预览和写入
+    bridge_session.py  桥会话：懒启动、读取、计划和写入
     controller.py  月份状态机：等待、重读和写入时机
     config.py      增长参数和阵型的读取、校验和保存
     page.py        页面快照、日志和渲染
@@ -203,7 +203,7 @@ __main__.py
 5. `growth.py`：年龄档、EPA/ECA、rate 和增长计划；
 6. `lineup.py`：按 ECA 排的阵容表；
 7. `monitor.py`：比较两次状态，判断月份前进或读档；
-8. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
+8. `bridge_session.py`：桥会话：懒启动、读取、计划和写入；
 9. `controller.py`：月份状态机：等待、重读和写入时机；
 10. `config.py`：增长参数和阵型的读取、校验和保存；
 11. `page.py`：页面快照、日志和渲染；

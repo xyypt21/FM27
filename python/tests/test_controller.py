@@ -128,30 +128,28 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual([change.new_ca for change in bridge.written], [102])
         self.assertEqual(sum("growth settings" in line for line in logs), 2)
 
-    def test_preview_plans_without_writing(self) -> None:
+    def test_report_plans_without_writing(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
 
-        changes = controller.preview(bridge.status_value)
+        changes, _ = controller.report(bridge.status_value)
 
         self.assertEqual([change.new_ca for change in changes], [101])
         self.assertEqual(bridge.written, ())
 
-    def test_preview_skips_players_before_a_save_is_loaded(self) -> None:
+    def test_report_skips_before_a_save_is_loaded(self) -> None:
         bridge = FakeBridge()
         controller, _ = controller_with(bridge)
 
-        changes = controller.preview(Status(None, None))
+        self.assertEqual(controller.report(Status(None, None)), ((), ()))
 
-        self.assertEqual(changes, ())
-
-    def test_preview_starts_the_bridge(self) -> None:
+    def test_report_starts_the_bridge(self) -> None:
         bridge = FakeBridge()
         logs: list[str] = []
 
         with patch("fm27.bridge_session.Bridge.start", return_value=bridge) as start:
             controller = Controller(logs.append)
-            changes = controller.preview(bridge.status_value)
+            changes, _ = controller.report(bridge.status_value)
 
         start.assert_called_once()
         self.assertEqual(len(changes), 1)

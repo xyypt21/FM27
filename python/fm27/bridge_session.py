@@ -53,7 +53,7 @@ class Session:
         ages: Ages,
         formation: Formation = DEFAULT_FORMATION,
     ) -> None:
-        """更新增长参数和阵型，下一次 `preview`、`report` 或 `write` 生效。
+        """更新增长参数和阵型，下一次 `report` 或 `write` 生效。
 
         Args:
             delta: 每月增加的 CA。
@@ -97,14 +97,6 @@ class Session:
             OSError: 桥进程的管道读写失败。
         """
         return growth.rate(self._connect().players(), self._delta, self._ages)
-
-    def preview(self) -> tuple[CaChange, ...]:
-        """按当前参数计算会增长的计划，不写入。
-
-        Returns:
-            会增长的球员；已达到上限的不出现。
-        """
-        return growth.plan(self.players(), self._delta)
 
     def report(self) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
         """读取一次球员，同时返回增长计划和阵容表。
