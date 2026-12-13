@@ -11,7 +11,7 @@ from collections.abc import Callable
 from .bridge_session import Session
 from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION
 from .growth import Ages
-from .lineup import Formation, PositionLine
+from .lineup import Formation, LineupRow
 from .monitor import MonthError, is_loaded, load_changed, month_step
 from .records import CaChange, Status
 
@@ -110,7 +110,7 @@ class Controller:
 
     def report(
         self, status: Status
-    ) -> tuple[tuple[CaChange, ...], tuple[PositionLine, ...]]:
+    ) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
         """读取球员，同时返回增长计划和阵容表，不写入。
 
         未读档时两者都为空，和 `preview` 一样可以每轮 `tick` 后调用。

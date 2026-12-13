@@ -11,7 +11,7 @@ from . import growth, lineup
 from .client import Bridge
 from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION
 from .growth import Ages
-from .lineup import Formation, PositionLine
+from .lineup import Formation, LineupRow
 from .records import CaChange, Player, Status, WriteResult
 
 
@@ -107,7 +107,7 @@ class Session:
         delta, ages = self._growth
         return growth.plan(self.players(), delta, ages)
 
-    def report(self) -> tuple[tuple[CaChange, ...], tuple[PositionLine, ...]]:
+    def report(self) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
         """读取一次球员，同时返回增长计划和阵容表。
 
         Returns:

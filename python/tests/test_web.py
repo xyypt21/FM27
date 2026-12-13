@@ -3,7 +3,7 @@ import unittest
 
 from fm27 import page, web
 from fm27.config import DEFAULT_AGES, Config
-from fm27.lineup import LineupPlayer, PositionLine
+from fm27.lineup import LineupRow
 from fm27.records import CaChange, Status
 
 
@@ -26,37 +26,46 @@ class WebStateTests(unittest.TestCase):
         )
 
     def test_publish_exposes_the_lineup(self) -> None:
-        line = PositionLine(
-            position="dc",
-            count=3,
-            players=(
-                LineupPlayer(
-                    name="A B",
-                    age="20.0",
-                    expected_ca=122,
-                    expected_pa=180,
-                ),
+        rows = (
+            LineupRow(
+                position="dc",
+                slot=1,
+                name="A B",
+                age="20.0",
+                expected_ca=122,
+                expected_pa=180,
+            ),
+            LineupRow(
+                position="dc",
+                slot=2,
+                name=None,
+                age=None,
+                expected_ca=None,
+                expected_pa=None,
             ),
         )
 
-        self.state.publish(Status("2026-07-13", 1), (), (line,))
+        self.state.publish(Status("2026-07-13", 1), (), rows)
 
         self.assertEqual(
             self.state.snapshot["lineup"],
             [
                 {
                     "position": "dc",
-                    "count": 3,
-                    "capacity": 8,
-                    "players": [
-                        {
-                            "name": "A B",
-                            "age": "20.0",
-                            "expected_ca": 122,
-                            "expected_pa": 180,
-                        }
-                    ],
-                }
+                    "slot": 1,
+                    "name": "A B",
+                    "age": "20.0",
+                    "expected_ca": 122,
+                    "expected_pa": 180,
+                },
+                {
+                    "position": "dc",
+                    "slot": 2,
+                    "name": None,
+                    "age": None,
+                    "expected_ca": None,
+                    "expected_pa": None,
+                },
             ],
         )
 

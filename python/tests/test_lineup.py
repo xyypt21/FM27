@@ -4,7 +4,7 @@ from fm27.config import DEFAULT_FORMATION
 from fm27.growth import Ages
 from fm27.lineup import (
     FORMATION_TOTAL,
-    LineupPlayer,
+    LineupRow,
     build,
     slots,
     validate_formation,
@@ -83,13 +83,27 @@ class BuildTests(unittest.TestCase):
         )
 
         lines = build(players, DEFAULT_FORMATION, 1, ages())
-        dc = next(line for line in lines if line.position == "dc")
-        gk = next(line for line in lines if line.position == "gk")
+        dc = [line for line in lines if line.position == "dc"]
+        gk = [line for line in lines if line.position == "gk"]
 
-        self.assertEqual([entry.name for entry in dc.players], ["Player 2", "Player 1"])
-        self.assertEqual([entry.expected_ca for entry in dc.players], [122, 112])
-        self.assertEqual([entry.expected_pa for entry in dc.players], [146, 136])
-        self.assertEqual([entry.name for entry in gk.players], ["Player 3"])
+        self.assertEqual([row.name for row in dc[:2]], ["Player 2", "Player 1"])
+        self.assertEqual([row.expected_ca for row in dc[:2]], [122, 112])
+        self.assertEqual([row.expected_pa for row in dc[:2]], [146, 136])
+        self.assertEqual(len(dc), slots("dc", 3))
+        self.assertEqual(gk[0].name, "Player 3")
+
+    def test_breaks_eca_ties_by_expected_pa(self) -> None:
+        players = (
+            player(1, 110, ("dc",), age=230),
+            player(2, 110, ("dc",), age=200),
+        )
+
+        lines = build(players, DEFAULT_FORMATION, 1, ages())
+        dc = [line for line in lines if line.position == "dc"]
+
+        self.assertEqual([row.name for row in dc[:2]], ["Player 2", "Player 1"])
+        self.assertEqual([row.expected_ca for row in dc[:2]], [122, 122])
+        self.assertEqual([row.expected_pa for row in dc[:2]], [146, 122])
 
     def test_a_player_can_appear_in_several_positions(self) -> None:
         players = (player(1, 110, ("dc", "dm")),)
@@ -104,13 +118,14 @@ class BuildTests(unittest.TestCase):
         )
 
         lines = build(players, custom, 1, ages())
-        positions = [line.position for line in lines]
+        positions = {line.position for line in lines}
         dc = next(line for line in lines if line.position == "dc")
         dm = next(line for line in lines if line.position == "dm")
 
         self.assertIn("dc", positions)
         self.assertIn("dm", positions)
-        self.assertEqual(dc.players[0], dm.players[0])
+        self.assertEqual(dc.name, dm.name)
+        self.assertEqual(dc.expected_ca, dm.expected_ca)
 
     def test_old_players_keep_their_current_ability(self) -> None:
         players = (player(1, 140, ("st",), age=250),)
@@ -118,34 +133,38 @@ class BuildTests(unittest.TestCase):
         lines = build(players, DEFAULT_FORMATION, 1, ages())
         st = next(line for line in lines if line.position == "st")
 
-        self.assertEqual(st.players[0].expected_ca, 140)
+        self.assertEqual(st.expected_ca, 140)
+        self.assertEqual(st.expected_pa, 140)
 
     def test_leaves_unfilled_slots_blank(self) -> None:
         players = (player(1, 100, ("dc",)),)
 
         lines = build(players, DEFAULT_FORMATION, 1, ages())
-        dc = next(line for line in lines if line.position == "dc")
+        dc = [line for line in lines if line.position == "dc"]
 
-        self.assertEqual(len(dc.players), 1)
-        self.assertLess(len(dc.players), slots("dc", dc.count))
+        self.assertEqual(len(dc), slots("dc", 3))
+        self.assertEqual(dc[0].name, "Player 1")
+        self.assertTrue(all(row.name is None for row in dc[1:]))
 
     def test_skips_positions_with_no_players_in_the_formation(self) -> None:
         lines = build((), DEFAULT_FORMATION, 1, ages())
 
         self.assertEqual(
-            [line.position for line in lines],
+            list(dict.fromkeys(line.position for line in lines)),
             ["gk", "dl", "dc", "dr", "mc", "aml", "amr", "st"],
         )
-        self.assertTrue(all(line.players == () for line in lines))
+        self.assertTrue(all(line.name is None for line in lines))
 
-    def test_returns_lineup_players_with_display_fields(self) -> None:
+    def test_returns_lineup_rows_with_display_fields(self) -> None:
         lines = build((player(7, 110, ("dc",)),), DEFAULT_FORMATION, 1, ages())
 
-        entry = next(line for line in lines if line.position == "dc").players[0]
+        entry = next(line for line in lines if line.position == "dc")
 
         self.assertEqual(
             entry,
-            LineupPlayer(
+            LineupRow(
+                position="dc",
+                slot=1,
                 name="Player 7",
                 age="20.0",
                 expected_ca=122,

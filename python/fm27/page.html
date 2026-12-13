@@ -216,38 +216,24 @@ const lineupCount = document.querySelector("#lineup-msg");
 const lineupBody = document.querySelector("#lineup-table tbody");
 
 function lineupRows(lines) {
-  const rows = [];
-  for (const line of lines) {
-    for (let slot = 0; slot < line.capacity; slot++) {
-      const player = line.players[slot];
-      const row = document.createElement("tr");
-      const values = player
-        ? [
-            line.position.toUpperCase(),
-            slot + 1,
-            player.name,
-            player.age,
-            player.expected_ca,
-            player.expected_pa,
-          ]
-        : [
-            line.position.toUpperCase(),
-            slot + 1,
-            "",
-            "",
-            "",
-            "",
-          ];
-      for (const value of values) {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.append(cell);
-      }
-      if (!player) row.className = "empty-slot";
-      rows.push(row);
+  return lines.map((line) => {
+    const row = document.createElement("tr");
+    const values = [
+      line.position.toUpperCase(),
+      line.slot,
+      line.name === null ? "" : line.name,
+      line.age === null ? "" : line.age,
+      line.expected_ca === null ? "" : line.expected_ca,
+      line.expected_pa === null ? "" : line.expected_pa,
+    ];
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
     }
-  }
-  return rows;
+    if (line.name === null) row.className = "empty-slot";
+    return row;
+  });
 }
 
 function setConnected(ok) {
@@ -307,19 +293,17 @@ async function poll() {
     if (!rows2.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 7;
+      cell.colSpan = 6;
       cell.className = "empty";
       cell.textContent = "No formation";
       row.append(cell);
       rows2.push(row);
     }
     lineupBody.replaceChildren(...rows2);
-    const filled = lines.reduce(
-      (total, line) => total + line.players.length,
-      0,
-    );
+    const positions = new Set(lines.map((line) => line.position));
+    const filled = lines.filter((line) => line.name !== null).length;
     lineupCount.textContent =
-      lines.length + " positions, " + filled + " players";
+      positions.size + " positions, " + filled + " players";
   } catch (error) {
     date.textContent = "disconnected";
     setConnected(false);

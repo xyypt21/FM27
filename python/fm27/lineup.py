@@ -1,11 +1,11 @@
 """阵容表：按阵型人数和 ECA 排出每个位置的候选。
 
-阵型是一个位置到人数的映射，所有人数相加必须等于 11。每个位置列出
-`2 * 人数 + 2` 个候选，门将固定 2 个；人数为 0 的位置不出现在表里。
+阵型是一个位置到人数的映射，所有人数相加必须等于 11。每个位置展开
+`2 * 人数 + 2` 行，门将固定 2 行；人数为 0 的位置不出现在表里。
 
-候选来自全部球员，按一年后的预期 CA（ECA）从高到低排列。同一球员可以同时
-出现在多个位置，因为一个能踢多个位置的球员本来就会覆盖多处。候选不足时空位
-留白，不向上取用其他位置的球员。
+候选来自全部球员，按一年后的预期 CA（ECA）从高到低排列，同 ECA 再按预期
+PA（EPA）从高到低。同一球员可以同时出现在多个位置，因为一个能踢多个位置的
+球员本来就会覆盖多处。候选不足时剩下的行留白，不向上取用其他位置的球员。
 """
 
 from __future__ import annotations
@@ -85,35 +85,24 @@ def slots(position: str, count: int) -> int:
 
 
 @dataclass(frozen=True)
-class LineupPlayer:
-    """阵容表里的一名候选；只保留展示需要的字段。
-
-    Attributes:
-        name: 球员姓名。
-        age: 一位小数的年龄。
-        expected_ca: 一年后的预期 CA（ECA）。
-        expected_pa: 预期 PA（EPA），按当前速度和最多 3 年剩余时间能走到的 CA。
-    """
-
-    name: str
-    age: str
-    expected_ca: int
-    expected_pa: int
-
-
-@dataclass(frozen=True)
-class PositionLine:
-    """阵容表里的一行位置。
+class LineupRow:
+    """阵容表里的一行，对应一个位置空位。
 
     Attributes:
         position: 小写位置键。
-        count: 阵型里这个位置的人数。
-        players: 按 ECA 排好的候选，最多 `slots(position, count)` 人。
+        slot: 这个位置里的第几个空位，从 1 开始。
+        name: 球员姓名；空位为 `None`。
+        age: 一位小数的年龄；空位为 `None`。
+        expected_ca: 一年后的预期 CA（ECA）；空位为 `None`。
+        expected_pa: 预期 PA（EPA）；空位为 `None`。
     """
 
     position: str
-    count: int
-    players: tuple[LineupPlayer, ...]
+    slot: int
+    name: str | None
+    age: str | None
+    expected_ca: int | None
+    expected_pa: int | None
 
 
 def build(
@@ -121,17 +110,17 @@ def build(
     formation: Formation,
     delta: int,
     ages: Ages,
-) -> tuple[PositionLine, ...]:
-    """按阵型和 ECA 填充每个位置的候选。
+) -> tuple[LineupRow, ...]:
+    """按阵型展开每个位置的空位，并填入排好序的候选。
 
     Args:
         players: 全部球员。
         formation: 位置和人数，人数为 0 的位置跳过。
-        delta: 每月增加的 CA，用于计算 ECA。
-        ages: 四个年龄档，用于计算 ECA。
+        delta: 每月增加的 CA，用于计算 ECA 和 EPA。
+        ages: 四个年龄档，用于计算 ECA 和 EPA。
 
     Returns:
-        按阵型顺序排列的位置行；候选不足时空位不补。
+        按阵型顺序排列的空位行；候选不足时后面的行为空。
 
     Raises:
         ValueError: 阵型不合法，规则同 `validate_formation`。
@@ -147,24 +136,27 @@ def build(
             ages,
         )
         ranked.append((expected_ca, expected_pa, player))
-    ranked.sort(
-        key=lambda item: (-item[0], -item[2].current_ability, item[2].name)
-    )
+    ranked.sort(key=lambda item: (-item[0], -item[1], item[2].name))
 
-    lines: list[PositionLine] = []
+    rows: list[LineupRow] = []
     for position, count in formation:
         if count == 0:
             continue
         capacity = slots(position, count)
         eligible = [item for item in ranked if position in item[2].positions]
-        chosen = tuple(
-            LineupPlayer(
-                name=player.name,
-                age=player.age_text,
-                expected_ca=expected_ca,
-                expected_pa=expected_pa,
-            )
-            for expected_ca, expected_pa, player in eligible[:capacity]
-        )
-        lines.append(PositionLine(position=position, count=count, players=chosen))
-    return tuple(lines)
+        for slot in range(capacity):
+            if slot < len(eligible):
+                expected_ca, expected_pa, player = eligible[slot]
+                rows.append(
+                    LineupRow(
+                        position=position,
+                        slot=slot + 1,
+                        name=player.name,
+                        age=player.age_text,
+                        expected_ca=expected_ca,
+                        expected_pa=expected_pa,
+                    )
+                )
+            else:
+                rows.append(LineupRow(position, slot + 1, None, None, None, None))
+    return tuple(rows)

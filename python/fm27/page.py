@@ -13,7 +13,7 @@ from pathlib import Path
 from string import Template
 
 from .config import Config
-from .lineup import POSITIONS, PositionLine, slots
+from .lineup import POSITIONS, LineupRow
 from .records import CaChange, Status
 
 # 页面只展示最近这些行日志。
@@ -64,7 +64,7 @@ class State:
         self,
         status: Status,
         changes: tuple[CaChange, ...],
-        lines: tuple[PositionLine, ...] = (),
+        lines: tuple[LineupRow, ...] = (),
     ) -> None:
         """用本轮状态、增长预览和阵容表替换快照；预览按年龄从小到大排列。"""
         self.snapshot = {
@@ -86,17 +86,11 @@ class State:
             "lineup": [
                 {
                     "position": line.position,
-                    "count": line.count,
-                    "capacity": slots(line.position, line.count),
-                    "players": [
-                        {
-                            "name": player.name,
-                            "age": player.age,
-                            "expected_ca": player.expected_ca,
-                            "expected_pa": player.expected_pa,
-                        }
-                        for player in line.players
-                    ],
+                    "slot": line.slot,
+                    "name": line.name,
+                    "age": line.age,
+                    "expected_ca": line.expected_ca,
+                    "expected_pa": line.expected_pa,
                 }
                 for line in lines
             ],
