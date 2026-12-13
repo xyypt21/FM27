@@ -134,6 +134,9 @@ class Bridge:
     def players(self) -> tuple[Player, ...]:
         """读取人类经理控制的所有球队的球员。
 
+        这里返回的球员还没有上限、EPA 和 ECA；`bridge_session.Session` 读取后
+        会通过 `growth.rate` 补齐。
+
         Returns:
             按桥返回顺序排列的球员元组。
 

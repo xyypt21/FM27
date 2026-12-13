@@ -4,7 +4,7 @@ Python 端负责增长规则、月份监视和写入调度。Rust 只负责读�
 
 ```text
 Python 网页端
-  ├─ growth.py       年龄档、EPA/ECA、计划
+  ├─ growth.py       年龄档、EPA/ECA、rate 和计划
   ├─ lineup.py       阵型和按 ECA 排的阵容表
   ├─ monitor.py      月份和读档判断
   │  subprocess + 一行 JSON
@@ -170,6 +170,8 @@ python/
 
 `client.py` 不包含 FM 读取逻辑；它只是 `rust/src/server.rs` 的客户端。`bridge_session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `growth.py` 里实现一份。`page.py` 只保存快照和渲染页面，`web.py` 只监听 `127.0.0.1` 并驱动轮询。
 
+每名球员的上限、EPA 和 ECA 在 `Session.players()` 里通过 `growth.rate` 只算一次，`growth.plan` 和阵容表都直接读 `Player` 上的字段，刷新预览时不会重复计算。
+
 ## 依赖顺序
 
 模块之间的 `import` 关系是单向的：
@@ -181,16 +183,16 @@ main.py
        │    ├─ bridge_session.py
        │    │    ├─ client.py ──► protocol.py
        │    │    ├─ growth.py ──► records.py
-       │    │    └─ lineup.py ──► growth.py
+       │    │    └─ lineup.py ──► records.py
        │    └─ monitor.py ─► records.py
-       ├─ page.py ──► config.py ──► lineup.py ──► growth.py ──► records.py
+       ├─ page.py ──► config.py ──► growth.py, lineup.py ──► records.py
        └─ records.py
 
 __main__.py
   └─ web.py
 ```
 
-`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py` 和 `monitor.py` 只依赖 `records.py`，`lineup.py` 复用 `growth.py` 的 ECA。`bridge_session.py` 组合 `client.py`、`growth.py` 和 `lineup.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json`，复用 `growth.py` 和 `lineup.py` 的校验。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
+`records.py` 不依赖本包的其他模块，是最底层的数据类。`protocol.py` 只做一行 JSON 的编解码，`client.py` 在此基础上管理桥进程。`growth.py`、`lineup.py` 和 `monitor.py` 只依赖 `records.py`。`bridge_session.py` 组合 `client.py`、`growth.py` 和 `lineup.py`；`controller.py` 组合 `bridge_session.py` 和 `monitor.py`，负责月份状态机。`config.py` 读写 `fm27.json`，复用 `growth.py` 和 `lineup.py` 的校验。`page.py` 读取 `page.html` 和 `pico.css`，只负责快照、日志和渲染。`web.py` 把控制器、页面和 HTTP 服务器组装起来。
 
 ## 推荐阅读顺序
 
@@ -198,7 +200,7 @@ __main__.py
 2. `records.py`：`Status`、`Player`、`CaChange` 和写入结果；
 3. `protocol.py`：一行 JSON 的请求编码和响应解码；
 4. `client.py`：桥进程的生命周期、JSON 收发和协议错误；
-5. `growth.py`：年龄档、EPA/ECA 上限和增长计划；
+5. `growth.py`：年龄档、EPA/ECA、rate 和增长计划；
 6. `lineup.py`：阵型校验和按 ECA 排的阵容表；
 7. `monitor.py`：比较两次状态，判断月份前进或读档；
 8. `bridge_session.py`：桥会话：懒启动、读取、预览和写入；

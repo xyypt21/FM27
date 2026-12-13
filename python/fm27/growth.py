@@ -41,13 +41,14 @@ CA 上限先按年龄分档，百分比固定，用整数除法 `potential * per
 不足一年可练时按实际剩余月数增加，所以越接近 `growth_age` 加成越小；到达
 `growth_age` 时 ECA 等于 CA。
 
-年龄档上限、EPA 和 ECA 由 `forecast` 一次算出，`plan` 和阵容表共用同一份
-中间结果。
+年龄档上限、EPA 和 ECA 由 `forecast` 一次算出；`rate` 读取球员后为每人填一次，
+`plan` 和阵容表都直接读 `Player` 上的这些字段，不再重复计算。
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 
 from .records import CaChange, Player
 
@@ -137,17 +138,15 @@ def validate_boost(delta: int, ages: Ages) -> None:
         )
 
 
-def plan(
+def rate(
     players: Iterable[Player],
     delta: int,
     ages: Ages,
-) -> tuple[CaChange, ...]:
-    """计算会改哪些球员、改到多少，不写入。
+) -> tuple[Player, ...]:
+    """读取球员后按当前参数补上上限、EPA 和 ECA。
 
-    顺序是：校验参数、遍历球员、按年龄取 PA 的固定比例，再用 EPA 封顶、把
-    CA 增加 `delta` 且不超过上限、只保留 `new_ca` 大于当前 CA 的条目。到达
-    或超过 `growth_age` 时三个值都等于当前 CA，因此不会产生改动；ECA 只用于
-    展示，不影响写入。
+    每名球员只调用一次 `forecast`；后续的 `plan` 和阵容表直接读 `Player`
+    上的字段，不再重复计算。
 
     Args:
         players: 桥读出的球员。
@@ -155,39 +154,52 @@ def plan(
         ages: 四个年龄档，顺序见模块说明。
 
     Returns:
-        按输入顺序排列的增长计划；达到上限的球员不会出现。
+        带 `ceiling`、`expected_pa` 和 `expected_ca` 的球员，顺序不变。
 
     Raises:
         ValueError: `delta` 或年龄档不合法，规则同 `validate_boost`。
     """
     validate_boost(delta, ages)
-
-    changes: list[CaChange] = []
+    rated: list[Player] = []
     for player in players:
-        result = forecast(
+        ceiling, expected_pa, expected_ca = forecast(
             player.age,
             player.current_ability,
             player.potential_ability,
             delta,
             ages,
         )
-        ceiling, expected_pa, expected_ca = result
-        new_ca = min(player.current_ability + delta, ceiling)
-        if new_ca > player.current_ability:
-            changes.append(
-                CaChange(
-                    uid=player.uid,
-                    name=player.name,
-                    address=player.address,
-                    kind=player.kind,
-                    age=player.age,
-                    current_ability=player.current_ability,
-                    new_ca=new_ca,
-                    potential_ability=player.potential_ability,
-                    positions=player.positions,
-                    ceiling=ceiling,
-                    expected_pa=expected_pa,
-                    expected_ca=expected_ca,
-                )
+        rated.append(
+            replace(
+                player,
+                ceiling=ceiling,
+                expected_pa=expected_pa,
+                expected_ca=expected_ca,
             )
+        )
+    return tuple(rated)
+
+
+def plan(
+    players: Iterable[Player],
+    delta: int,
+) -> tuple[CaChange, ...]:
+    """计算会改哪些球员、改到多少，不写入。
+
+    输入应经过 `rate`，每名球员的 `ceiling` 已经算好。把 CA 增加 `delta` 且
+    不超过上限，只保留 `new_ca` 大于当前 CA 的条目；到达或超过 `growth_age`
+    时上限等于当前 CA，因此不会产生改动。
+
+    Args:
+        players: 已经过 `rate` 的球员。
+        delta: 每月增加的 CA。
+
+    Returns:
+        按输入顺序排列的增长计划；达到上限的球员不会出现。
+    """
+    changes: list[CaChange] = []
+    for player in players:
+        new_ca = min(player.current_ability + delta, player.ceiling)
+        if new_ca > player.current_ability:
+            changes.append(CaChange(**vars(player), new_ca=new_ca))
     return tuple(changes)

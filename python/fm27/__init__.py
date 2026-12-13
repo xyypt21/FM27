@@ -9,7 +9,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 - `records.py`：不可变数据类，桥返回值和增长计划共用；
 - `protocol.py`：一行 JSON 的请求编码和响应解码；
 - `client.py`：桥进程的生命周期和 JSON 收发；
-- `growth.py`：年龄档、EPA/ECA 上限和增长计划；
+- `growth.py`：年龄档、EPA/ECA、rate 和增长计划；
 - `monitor.py`：比较两次日期，判断月份前进或读档；
 - `bridge_session.py`：桥会话：懒启动、读取、预览和写入；
 - `controller.py`：月份状态机：等待、重读和写入时机；
@@ -25,6 +25,7 @@ Python 负责启动桥、增长规则、月份监视和写入调度；Rust 负�
 网页端每 10 秒读 status
   → 日期前进一个月
   → 读 players（Rust 返回 Player）
+  → growth.rate 填好上限、EPA 和 ECA
   → growth.plan 生成 CaChange
   → 需要写入时临时升级为读写，写完切回只读
   → Bridge.write_ca 发送完整 Player + new_ca

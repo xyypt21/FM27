@@ -87,16 +87,17 @@ class Session:
         return self._connect().status()
 
     def players(self) -> tuple[Player, ...]:
-        """读取当前球员。
+        """读取当前球员，并按当前参数补上上限、EPA 和 ECA。
 
         Returns:
-            桥返回的球员。
+            带 `ceiling`、`expected_pa` 和 `expected_ca` 的球员。
 
         Raises:
             BridgeError: 桥启动或读取失败。
             OSError: 桥进程的管道读写失败。
         """
-        return self._connect().players()
+        delta, ages = self._growth
+        return growth.rate(self._connect().players(), delta, ages)
 
     def preview(self) -> tuple[CaChange, ...]:
         """按当前参数计算会增长的计划，不写入。
@@ -104,20 +105,22 @@ class Session:
         Returns:
             会增长的球员；已达到上限的不出现。
         """
-        delta, ages = self._growth
-        return growth.plan(self.players(), delta, ages)
+        delta, _ = self._growth
+        return growth.plan(self.players(), delta)
 
     def report(self) -> tuple[tuple[CaChange, ...], tuple[LineupRow, ...]]:
         """读取一次球员，同时返回增长计划和阵容表。
 
+        每名球员的 forecast 只在 `players` 里算一次，计划和阵容表共用。
+
         Returns:
             增长计划和按阵型排好的位置行。
         """
-        delta, ages = self._growth
+        delta, _ = self._growth
         players = self.players()
         return (
-            growth.plan(players, delta, ages),
-            lineup.build(players, self._formation, delta, ages),
+            growth.plan(players, delta),
+            lineup.build(players, self._formation),
         )
 
     def write(self, changes: tuple[CaChange, ...]) -> WriteResult:

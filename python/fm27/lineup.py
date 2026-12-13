@@ -14,7 +14,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .growth import Ages, forecast
 from .records import Player
 
 Formation = tuple[tuple[str, int], ...]
@@ -109,16 +108,12 @@ class LineupRow:
 def build(
     players: Iterable[Player],
     formation: Formation,
-    delta: int,
-    ages: Ages,
 ) -> tuple[LineupRow, ...]:
     """按阵型填入每个位置排好序的候选。
 
     Args:
-        players: 全部球员。
+        players: 全部球员，已经过 `growth.rate`，带 ECA 和 EPA。
         formation: 位置和人数，人数为 0 的位置跳过。
-        delta: 每月增加的 CA，用于计算 ECA 和 EPA。
-        ages: 四个年龄档，用于计算 ECA 和 EPA。
 
     Returns:
         按阵型顺序排列的候选行；候选不足时不补空行。
@@ -127,35 +122,32 @@ def build(
         ValueError: 阵型不合法，规则同 `validate_formation`。
     """
     validate_formation(formation)
-    ranked = []
-    for player in players:
-        _, expected_pa, expected_ca = forecast(
-            player.age,
-            player.current_ability,
-            player.potential_ability,
-            delta,
-            ages,
-        )
-        ranked.append((expected_ca, expected_pa, player))
-    ranked.sort(key=lambda item: (-item[0], -item[1], item[2].name))
+    ranked = sorted(
+        players,
+        key=lambda player: (
+            -player.expected_ca,
+            -player.expected_pa,
+            player.name,
+        ),
+    )
 
     rows: list[LineupRow] = []
     for position, count in formation:
         if count == 0:
             continue
         capacity = slots(position, count)
-        eligible = [item for item in ranked if position in item[2].positions]
+        eligible = [player for player in ranked if position in player.positions]
         for slot in range(capacity):
             if slot < len(eligible):
-                expected_ca, expected_pa, player = eligible[slot]
+                player = eligible[slot]
                 rows.append(
                     LineupRow(
                         position=position,
                         slot=slot + 1,
                         name=player.name,
                         age=player.age_text,
-                        expected_ca=expected_ca,
-                        expected_pa=expected_pa,
+                        expected_ca=player.expected_ca,
+                        expected_pa=player.expected_pa,
                     )
                 )
     return tuple(rows)

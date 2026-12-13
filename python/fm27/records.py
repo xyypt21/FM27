@@ -8,13 +8,15 @@
 
 ```text
 Rust ──status──► Status
-Rust ──players─► Player ──growth.plan──► CaChange ──write_ca──► Rust
+Rust ──players─► Player ──growth.rate──► Player（带上限/EPA/ECA）
+                                      └─growth.plan──► CaChange ──write_ca──► Rust
 Rust ──write_ca 响应──► WriteResult
 ```
 
-`Status`、`Player` 和 `WriteResult` 由 Rust 的输出构造；`CaChange` 在 Python 内
-由 `Player` 生成，再作为 `write_ca` 的输入发回 Rust。`Status` 同时保存原始日期
-字符串和解析出的年月，供网页显示和月份比较共用。
+`Status`、`Player` 和 `WriteResult` 由 Rust 的输出构造；`growth.rate` 在读取后
+把每名球员的上限、EPA 和 ECA 填回 `Player`，`growth.plan` 再基于这些字段生成
+`CaChange`，作为 `write_ca` 的输入发回 Rust。`Status` 同时保存原始日期字符串和
+解析出的年月，供网页显示和月份比较共用。
 """
 
 from __future__ import annotations
@@ -85,6 +87,12 @@ class Player:
         current_ability: 当前能力 CA。
         potential_ability: 潜在能力 PA。
         positions: 能踢的位置，按评分从高到低，例如 `("dc", "dm")`。
+        ceiling: 最终上限，年龄档上限和 EPA 取小；由 `growth.rate` 在读取后
+            填入，`0` 表示还没算。
+        expected_pa: 预期 PA（EPA）；由 `growth.rate` 在读取后填入，`0` 表示
+            还没算。
+        expected_ca: 一年后的预期 CA（ECA）；由 `growth.rate` 在读取后填入，
+            `0` 表示还没算。
     """
 
     uid: int
@@ -95,6 +103,9 @@ class Player:
     current_ability: int
     potential_ability: int
     positions: tuple[str, ...]
+    ceiling: int = field(default=0, kw_only=True)
+    expected_pa: int = field(default=0, kw_only=True)
+    expected_ca: int = field(default=0, kw_only=True)
 
     @classmethod
     def from_raw(cls, raw: dict) -> Player:
@@ -150,19 +161,11 @@ class WriteResult:
 class CaChange(Player):
     """`growth.plan` 的输出，也是 `write_ca` 的输入。
 
-    只在 Python 内由 `Player` 构造，不直接从 Rust 反序列化。
-
-    名字对应 Rust 的 `CaChange`，但这里用扁平继承 `Player`，并多三个只用于显示
-    的字段；桥只接收 `player` 的字段和 `new_ca`。
+    只在 Python 内由 `Player` 构造，不直接从 Rust 反序列化；只比 `Player` 多
+    一个 `new_ca`。桥只接收 `Player` 的字段和 `new_ca`。
 
     Attributes:
         new_ca: 按 `delta` 和上限算出的新 CA。
-        ceiling: 最终上限，年龄档上限和 EPA 取小，由 `plan` 算好后带进表格。
-        expected_pa: 预期 PA，按当前速度和最多 3 年剩余时间能走到的 CA。
-        expected_ca: 一年后的预期 CA（ECA）；不足一年可练时等于当前 CA。
     """
 
     new_ca: int
-    ceiling: int
-    expected_pa: int
-    expected_ca: int

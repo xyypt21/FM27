@@ -1,7 +1,7 @@
 import unittest
 
-from fm27.growth import Ages, forecast, plan, validate_boost
-from fm27.records import Player
+from fm27.growth import Ages, forecast, plan, rate, validate_boost
+from fm27.records import CaChange, Player
 
 
 def valid_ages() -> Ages:
@@ -29,6 +29,14 @@ def values(
     ages: Ages = (24, 22, 20, 18),
 ) -> tuple[int, int, int]:
     return forecast(age, current, potential, delta, ages)
+
+
+def plan_of(
+    players: tuple[Player, ...],
+    delta: int = 1,
+    ages: Ages | None = None,
+) -> tuple[CaChange, ...]:
+    return plan(rate(players, delta, ages or valid_ages()), delta)
 
 
 class GrowthTests(unittest.TestCase):
@@ -105,6 +113,26 @@ class GrowthTests(unittest.TestCase):
             validate_boost(1, (24, 22, 20))
 
 
+class RateTests(unittest.TestCase):
+    def test_fills_the_forecast_on_every_player(self) -> None:
+        rated = rate((player(1, 170, 80, 180),), 1, valid_ages())
+
+        self.assertEqual(rated[0].ceiling, 116)
+        self.assertEqual(rated[0].expected_pa, 116)
+        self.assertEqual(rated[0].expected_ca, 92)
+
+    def test_keeps_the_player_order_and_fields(self) -> None:
+        rated = rate(
+            (player(1, 170, 80, 180), player(2, 200, 50, 100)),
+            1,
+            valid_ages(),
+        )
+
+        self.assertEqual([item.uid for item in rated], [1, 2])
+        self.assertEqual(rated[1].current_ability, 50)
+        self.assertEqual(rated[1].positions, ())
+
+
 class PlanTests(unittest.TestCase):
     def test_plans_only_growth_below_the_ceiling(self) -> None:
         ages = (23, 21, 19, 17)
@@ -115,29 +143,27 @@ class PlanTests(unittest.TestCase):
             player(4, 190, 50, 100),
         )
 
-        changes = plan(players, 2, ages)
+        changes = plan_of(players, 2, ages)
 
         self.assertEqual([change.uid for change in changes], [1, 4])
         self.assertEqual(changes[0].new_ca, 70)
         self.assertEqual(changes[1].new_ca, 52)
 
     def test_returns_nothing_when_everyone_is_at_the_ceiling(self) -> None:
-        ages = valid_ages()
         players = (
             player(1, 240, 100, 100),
             player(2, 250, 100, 100),
         )
 
-        self.assertEqual(plan(players, 1, ages), ())
+        self.assertEqual(plan_of(players, 1), ())
 
     def test_never_lowers_ca_above_the_ceiling(self) -> None:
-        ages = valid_ages()
         players = (player(1, 180, 90, 100),)
 
-        self.assertEqual(plan(players, 5, ages), ())
+        self.assertEqual(plan_of(players, 5), ())
 
     def test_caps_old_players_at_the_expected_pa(self) -> None:
-        changes = plan((player(1, 235, 140, 180),), 1, valid_ages())
+        changes = plan_of((player(1, 235, 140, 180),), 1)
 
         self.assertEqual(changes[0].expected_pa, 146)
         self.assertEqual(changes[0].ceiling, 146)
@@ -145,12 +171,10 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(changes[0].expected_ca, 146)
 
     def test_does_not_grow_at_growth_age(self) -> None:
-        ages = valid_ages()
-
-        self.assertEqual(plan((player(1, 240, 140, 180),), 1, ages), ())
+        self.assertEqual(plan_of((player(1, 240, 140, 180),), 1), ())
 
     def test_young_players_keep_growing_toward_epa(self) -> None:
-        changes = plan((player(1, 170, 80, 180),), 1, valid_ages())
+        changes = plan_of((player(1, 170, 80, 180),), 1)
 
         self.assertEqual(changes[0].expected_pa, 116)
         self.assertEqual(changes[0].ceiling, 116)

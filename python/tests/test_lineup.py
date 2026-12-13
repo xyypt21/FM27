@@ -1,7 +1,7 @@
 import unittest
 
 from fm27.config import DEFAULT_FORMATION
-from fm27.growth import Ages
+from fm27.growth import Ages, rate
 from fm27.lineup import (
     FORMATION_TOTAL,
     LineupRow,
@@ -23,7 +23,7 @@ def player(
     age: int = 200,
     pa: int = 200,
 ) -> Player:
-    return Player(
+    raw = Player(
         uid=uid,
         name=f"Player {uid}",
         address=uid * 4096,
@@ -33,6 +33,7 @@ def player(
         potential_ability=pa,
         positions=positions,
     )
+    return rate((raw,), 1, ages())[0]
 
 
 def formation(**counts: int) -> tuple[tuple[str, int], ...]:
@@ -82,7 +83,7 @@ class BuildTests(unittest.TestCase):
             player(3, 90, ("gk",)),
         )
 
-        lines = build(players, DEFAULT_FORMATION, 1, ages())
+        lines = build(players, DEFAULT_FORMATION)
         dc = [line for line in lines if line.position == "dc"]
         gk = [line for line in lines if line.position == "gk"]
 
@@ -98,7 +99,7 @@ class BuildTests(unittest.TestCase):
             player(2, 110, ("dc",), age=200),
         )
 
-        lines = build(players, DEFAULT_FORMATION, 1, ages())
+        lines = build(players, DEFAULT_FORMATION)
         dc = [line for line in lines if line.position == "dc"]
 
         self.assertEqual([row.name for row in dc[:2]], ["Player 2", "Player 1"])
@@ -117,7 +118,7 @@ class BuildTests(unittest.TestCase):
             for position, count in DEFAULT_FORMATION
         )
 
-        lines = build(players, custom, 1, ages())
+        lines = build(players, custom)
         positions = {line.position for line in lines}
         dc = next(line for line in lines if line.position == "dc")
         dm = next(line for line in lines if line.position == "dm")
@@ -130,7 +131,7 @@ class BuildTests(unittest.TestCase):
     def test_old_players_keep_their_current_ability(self) -> None:
         players = (player(1, 140, ("st",), age=250),)
 
-        lines = build(players, DEFAULT_FORMATION, 1, ages())
+        lines = build(players, DEFAULT_FORMATION)
         st = next(line for line in lines if line.position == "st")
 
         self.assertEqual(st.expected_ca, 140)
@@ -139,7 +140,7 @@ class BuildTests(unittest.TestCase):
     def test_returns_only_filled_slots(self) -> None:
         players = (player(1, 100, ("dc",)),)
 
-        lines = build(players, DEFAULT_FORMATION, 1, ages())
+        lines = build(players, DEFAULT_FORMATION)
         dc = [line for line in lines if line.position == "dc"]
 
         self.assertEqual(len(dc), 1)
@@ -148,12 +149,12 @@ class BuildTests(unittest.TestCase):
     def test_skips_positions_with_no_players_in_the_formation(self) -> None:
         players = (player(1, 100, ("dc", "dm")),)
 
-        lines = build(players, DEFAULT_FORMATION, 1, ages())
+        lines = build(players, DEFAULT_FORMATION)
 
         self.assertEqual({line.position for line in lines}, {"dc"})
 
     def test_returns_lineup_rows_with_display_fields(self) -> None:
-        lines = build((player(7, 110, ("dc",)),), DEFAULT_FORMATION, 1, ages())
+        lines = build((player(7, 110, ("dc",)),), DEFAULT_FORMATION)
 
         entry = next(line for line in lines if line.position == "dc")
 
