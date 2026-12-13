@@ -13,7 +13,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from . import growth
 from .growth import AbilityAges
 from .records import Player
 
@@ -140,6 +139,17 @@ class PositionLine:
     players: tuple[LineupPlayer, ...]
 
 
+def _eca(player: Player, delta: int, ages: AbilityAges) -> int:
+    """返回球员的 ECA；超过 `growth_age` 时就是当前 CA。"""
+    forecast = ages.forecast(
+        player.age,
+        player.current_ability,
+        player.potential_ability,
+        delta,
+    )
+    return player.current_ability if forecast is None else forecast.expected_ca
+
+
 def build(
     players: Iterable[Player],
     formation: Formation,
@@ -164,7 +174,7 @@ def build(
     ranked = sorted(
         players,
         key=lambda player: (
-            -growth.eca(player, delta, ages),
+            -_eca(player, delta, ages),
             -player.current_ability,
             player.name,
         ),
@@ -181,7 +191,7 @@ def build(
                 name=player.name,
                 age=player.age_text,
                 current_ability=player.current_ability,
-                expected_ca=growth.eca(player, delta, ages),
+                expected_ca=_eca(player, delta, ages),
                 potential_ability=player.potential_ability,
             )
             for player in eligible[:capacity]

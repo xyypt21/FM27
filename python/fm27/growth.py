@@ -59,6 +59,21 @@ HORIZON_MONTHS = 36
 
 
 @dataclass(frozen=True)
+class Forecast:
+    """一名球员在当前参数下的上限和预期。
+
+    Attributes:
+        ceiling: 最终上限，年龄档比例和 EPA 取小。
+        expected_pa: 预期 PA，按当前速度和最多 3 年剩余时间能走到的 CA。
+        expected_ca: 一年后的预期 CA（ECA）；不足一年时按实际月数增加。
+    """
+
+    ceiling: int
+    expected_pa: int
+    expected_ca: int
+
+
+@dataclass(frozen=True)
 class AbilityAges:
     """四个年龄档位；百分比固定，超过 `growth_age` 的球员不改。
 
@@ -129,22 +144,39 @@ class AbilityAges:
             return current
         return min(potential, current + delta * self.months_left(age))
 
-    def expected_ca(self, age: int, current: int, ceiling: int, delta: int) -> int:
-        """返回一年后的预期 CA（ECA）。
+    def forecast(
+        self,
+        age: int,
+        current: int,
+        potential: int,
+        delta: int,
+    ) -> Forecast | None:
+        """返回一名球员的上限、EPA 和 ECA。
 
-        剩余不足一年时用实际剩余月数计算，所以年龄越大加成越小。
+        这是唯一计算最终上限的地方：先按年龄档取 PA 的比例，再用 EPA 封顶，
+        最后算一年内的增长。超过 `growth_age` 时没有上限，返回 `None`。
 
         Args:
             age: 年龄，单位十分之一年。
             current: 当前 CA。
-            ceiling: 最终上限，由 `ceiling` 和 EPA 取小得到。
+            potential: 球员的 PA。
             delta: 每月增加的 CA。
 
         Returns:
-            `max(current, min(current + delta * min(months_left(age), 12), ceiling))`。
+            `Forecast`；超过 `growth_age` 时返回 `None`。
         """
+        ceiling = self.ceiling(age, potential)
+        if ceiling is None:
+            return None
+        expected_pa = self.expected_pa(age, current, potential, delta)
+        ceiling = min(ceiling, expected_pa)
         months = min(self.months_left(age), 12)
-        return max(current, min(current + delta * months, ceiling))
+        expected_ca = max(current, min(current + delta * months, ceiling))
+        return Forecast(
+            ceiling=ceiling,
+            expected_pa=expected_pa,
+            expected_ca=expected_ca,
+        )
 
 
 # 默认档：24 岁及以下可以增长，之后按 22/20/18 岁逐级降低比例。
@@ -188,39 +220,6 @@ def validate_boost(delta: int, ages: AbilityAges) -> None:
         )
 
 
-def eca(
-    player: Player,
-    delta: int,
-    ages: AbilityAges,
-) -> int:
-    """返回任意球员一年后的预期 CA，不论他是否还会增长。
-
-    这是给阵容表用的整球员入口：先按年龄档和 EPA 算出最终上限，再调用
-    `AbilityAges.expected_ca` 的公式。`plan` 已经自己算好上限，直接调方法。
-
-    Args:
-        player: 球员。
-        delta: 每月增加的 CA。
-        ages: 四个年龄档。
-
-    Returns:
-        ECA；超过 `growth_age` 时上限为空，直接返回当前 CA。
-    """
-    ceiling = ages.ceiling(player.age, player.potential_ability)
-    if ceiling is None:
-        return player.current_ability
-    ceiling = min(
-        ceiling,
-        ages.expected_pa(
-            player.age,
-            player.current_ability,
-            player.potential_ability,
-            delta,
-        ),
-    )
-    return ages.expected_ca(player.age, player.current_ability, ceiling, delta)
-
-
 def plan(
     players: Iterable[Player],
     delta: int,
@@ -247,23 +246,15 @@ def plan(
 
     changes: list[CaChange] = []
     for player in players:
-        ceiling = ages.ceiling(player.age, player.potential_ability)
-        if ceiling is None:
-            continue
-        expected_pa = ages.expected_pa(
+        forecast = ages.forecast(
             player.age,
             player.current_ability,
             player.potential_ability,
             delta,
         )
-        ceiling = min(ceiling, expected_pa)
-        expected_ca = ages.expected_ca(
-            player.age,
-            player.current_ability,
-            ceiling,
-            delta,
-        )
-        new_ca = min(player.current_ability + delta, ceiling)
+        if forecast is None:
+            continue
+        new_ca = min(player.current_ability + delta, forecast.ceiling)
         if new_ca > player.current_ability:
             changes.append(
                 CaChange(
@@ -276,9 +267,9 @@ def plan(
                     new_ca=new_ca,
                     potential_ability=player.potential_ability,
                     positions=player.positions,
-                    ceiling=ceiling,
-                    expected_pa=expected_pa,
-                    expected_ca=expected_ca,
+                    ceiling=forecast.ceiling,
+                    expected_pa=forecast.expected_pa,
+                    expected_ca=forecast.expected_ca,
                 )
             )
     return tuple(changes)
