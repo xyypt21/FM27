@@ -8,8 +8,8 @@ PA（EPA）从高到低。同一球员可以同时出现在多个位置，因为
 球员本来就会覆盖多处。候选不足时直接跳过，不补空行，也不向上取用其他位置
 的球员。
 
-`buy` 再从阵容表给出补强顺序：取所有行 ECA 最低的约 20% 作为阈值，低于阈值
-的球员按 `阈值 - ECA + 1` 计入所在位置，分数越高越需要补强。
+`buy` 再从阵容表给出补强顺序：取所有行 ECA 最低的约 20% 作为阈值，不高于
+阈值的球员按 `阈值 - ECA + 1` 计入所在位置，分数越高越需要补强。
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     """按阵容表的 ECA 分布给出各位置的补强顺序。
 
     阈值取 ECA 最低的约 20%：把 ECA 从小到大排列，取第
-    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值。ECA 严格小于阈值的行按
+    `len(rows) * BUY_BOTTOM_PERCENT // 100` 个值。ECA 小于等于阈值的行按
     `阈值 - ECA + 1` 计入所在位置，再按分数从高到低排列；同分保持阵容表里
     的位置顺序，分数为 0 的位置不返回。
 
@@ -145,7 +145,7 @@ def buy(rows: Iterable[LineupRow]) -> tuple[int | None, tuple[BuyRow, ...]]:
     scores: dict[str, int] = {}
     for row in rows:
         scores.setdefault(row.position, 0)
-        if row.expected_ca < threshold:
+        if row.expected_ca <= threshold:
             scores[row.position] += threshold - row.expected_ca + 1
     ranked = sorted(
         ((position, score) for position, score in scores.items() if score),

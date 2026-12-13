@@ -203,6 +203,7 @@ class BuyTests(unittest.TestCase):
             (
                 BuyRow("dc", 3),
                 BuyRow("st", 2),
+                BuyRow("gk", 1),
             ),
         )
 

@@ -91,7 +91,10 @@ class WebStateTests(unittest.TestCase):
         self.assertEqual(self.state.snapshot["buy_threshold"], 101)
         self.assertEqual(
             self.state.snapshot["buy"],
-            [{"position": "dc", "score": 2}],
+            [
+                {"position": "dc", "score": 2},
+                {"position": "st", "score": 1},
+            ],
         )
 
     def test_publish_exposes_status(self) -> None:
