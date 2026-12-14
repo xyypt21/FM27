@@ -1,24 +1,27 @@
 //! 规则层的单元测试，逐项对应 Python 版本的测试。
 
 use fm27_core::{
-    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Date, Formation, MonthError, Player,
-    Status, build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
+    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation, MonthError, Player, Status,
+    build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
     validate_boost,
 };
 
 fn status(text: Option<&str>, loads: Option<i64>) -> Status {
-    let date = text.map(|text| {
-        let parts: Vec<u16> = text
-            .split('-')
-            .map(|part| part.parse().expect("date part"))
-            .collect();
-        Date {
-            year: parts[0],
-            month: u8::try_from(parts[1]).expect("month fits u8"),
-            day: u8::try_from(parts[2]).expect("day fits u8"),
+    match text {
+        Some(text) => {
+            let parts: Vec<u16> = text
+                .split('-')
+                .map(|part| part.parse().expect("date part"))
+                .collect();
+            Status::loaded(
+                parts[0],
+                u8::try_from(parts[1]).expect("month fits u8"),
+                u8::try_from(parts[2]).expect("day fits u8"),
+                loads,
+            )
         }
-    });
-    Status::new(date, loads)
+        None => Status::unloaded(loads),
+    }
 }
 
 fn ages() -> (i32, i32, i32, i32) {

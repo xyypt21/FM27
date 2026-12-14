@@ -138,7 +138,7 @@ pub(crate) fn read_player(
         uid,
         address: object,
         kind: Some(shift),
-        age,
+        age_tenths: age,
         current_ability,
         potential_ability,
         positions,

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use fm27_app::report::Report;
 use fm27_app::state::State;
-use fm27_core::{Config, Date, Player, Status};
+use fm27_core::{Config, Player, Status};
 use serde_json::Value;
 
 fn loan(value: &Value) -> Option<&'static str> {
@@ -23,7 +23,7 @@ fn player(value: &Value) -> Player {
         name: value["name"].as_str().expect("name").to_owned(),
         address: value["address"].as_u64().expect("address"),
         kind: value["kind"].as_u64(),
-        age: u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16"),
+        age_tenths: u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16"),
         current_ability: u16::try_from(value["current_ability"].as_u64().expect("ca"))
             .expect("CA fits u16"),
         potential_ability: u16::try_from(value["potential_ability"].as_u64().expect("pa"))
@@ -61,14 +61,7 @@ fn snapshot_matches_golden_file() {
             .iter()
             .map(player)
             .collect();
-        let status = Status::new(
-            Some(Date {
-                year: 2026,
-                month: 7,
-                day: 6,
-            }),
-            Some(1),
-        );
+        let status = Status::loaded(2026, 7, 6, Some(1));
         let report = Report::from_players(status, &players, &config);
         let mut state = State::new(config, PathBuf::from("fm27.json"));
         state.publish(&report);

@@ -3,21 +3,24 @@
 //! 这些测试不需要游戏，只构造 [`fm27_core::Status`] 并检查 [`Action`]。
 
 use fm27_app::controller::{Action, Controller};
-use fm27_core::{Date, Status};
+use fm27_core::Status;
 
 fn status(text: Option<&str>, loads: Option<i64>) -> Status {
-    let date = text.map(|text| {
-        let parts: Vec<u16> = text
-            .split('-')
-            .map(|part| part.parse().expect("date part"))
-            .collect();
-        Date {
-            year: parts[0],
-            month: u8::try_from(parts[1]).expect("month fits u8"),
-            day: u8::try_from(parts[2]).expect("day fits u8"),
+    match text {
+        Some(text) => {
+            let parts: Vec<u16> = text
+                .split('-')
+                .map(|part| part.parse().expect("date part"))
+                .collect();
+            Status::loaded(
+                parts[0],
+                u8::try_from(parts[1]).expect("month fits u8"),
+                u8::try_from(parts[2]).expect("day fits u8"),
+                loads,
+            )
         }
-    });
-    Status::new(date, loads)
+        None => Status::unloaded(loads),
+    }
 }
 
 fn check(controller: &mut Controller, status: &Status) -> Action {

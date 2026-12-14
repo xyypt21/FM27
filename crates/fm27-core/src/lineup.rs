@@ -196,15 +196,15 @@ pub fn sell(
         .filter(|player| !player.is_loaned_out())
         .filter(|player| !listed.contains(&player.uid))
         .filter(|player| {
-            i32::from(player.age) >= growth_age * 10
-                || (i32::from(player.age) >= ninety_age * 10
+            i32::from(player.age_tenths) >= growth_age * 10
+                || (i32::from(player.age_tenths) >= ninety_age * 10
                     && threshold.is_some_and(|threshold| player.expected_pa < threshold))
         })
         .collect();
     candidates.sort_by(|left, right| {
         right
-            .age
-            .cmp(&left.age)
+            .age_tenths
+            .cmp(&left.age_tenths)
             .then_with(|| left.name.cmp(&right.name))
     });
     candidates

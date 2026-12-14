@@ -6,7 +6,7 @@
 //! | [`growth`] | 最终上限、EPA、ECA、增长计划 |
 //! | [`lineup`] | 阵容表、Buy 顺序和 Sell 候选 |
 //! | [`monitor`] | 读档判断、月份前进和存档切换 |
-//! | [`model`] | `Status`、`Date`、`Player`、`CaChange`、租借方向和数值范围 |
+//! | [`model`] | `Status`、`Player`、`CaChange`、租借方向和数值范围 |
 //!
 //! 这里的规则与迁移前的实现逐项对应，测试用同一批固定数据对拍。
 
@@ -24,5 +24,5 @@ pub use growth::{Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, forecast, plan, rate
 pub use lineup::{
     BUY_BOTTOM_PERCENT, BuyRow, GK_SLOTS, LineupRow, SellRow, build, buy, sell, slots,
 };
-pub use model::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, CaChange, Date, Player, Status};
+pub use model::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, CaChange, Player, Status};
 pub use monitor::{MonthError, is_loaded, load_changed, month_step};

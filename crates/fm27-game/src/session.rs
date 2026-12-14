@@ -69,19 +69,17 @@ impl Game {
 
     /// 读取当前游戏日期和存档计数；读不到的字段是 `None`。
     ///
-    /// 日期格式是 `YYYY-MM-DD`，同时解析出年月供月份比较使用。存档计数是上游的
+    /// 日期来自上游的 `FmDate`，没有日期时用 [`Status::unloaded`]。存档计数是上游的
     /// `u64`，超出 `i64` 的情况不可能出现，转换失败时按未读到处理。
     pub fn status(&self) -> Status {
-        let date = self.session.game_date().map(|date| fm27_core::Date {
-            year: date.year,
-            month: date.month,
-            day: date.day,
-        });
         let loads = self
             .session
             .loads()
             .and_then(|value| i64::try_from(value).ok());
-        Status::new(date, loads)
+        match self.session.game_date() {
+            Some(date) => Status::loaded(date.year, date.month, date.day, loads),
+            None => Status::unloaded(loads),
+        }
     }
 
     /// 人类经理控制的所有球队的球员，每名球员按 UID 只出现一次。

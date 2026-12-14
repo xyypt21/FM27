@@ -23,7 +23,7 @@ fn player(value: &Value) -> Player {
         name: value["name"].as_str().expect("name").to_owned(),
         address: value["address"].as_u64().expect("address"),
         kind: value["kind"].as_u64(),
-        age: u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16"),
+        age_tenths: u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16"),
         current_ability: u16::try_from(value["current_ability"].as_u64().expect("ca"))
             .expect("CA fits u16"),
         potential_ability: u16::try_from(value["potential_ability"].as_u64().expect("pa"))
@@ -47,7 +47,7 @@ fn player_json(player: &Player) -> Value {
         "name": player.name,
         "address": player.address,
         "kind": player.kind,
-        "age": player.age,
+        "age": player.age_tenths,
         "current_ability": player.current_ability,
         "potential_ability": player.potential_ability,
         "positions": player.positions,

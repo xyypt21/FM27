@@ -161,7 +161,7 @@ impl State {
     /// 用本轮结果替换状态、Buy、Sell、预览和阵容，保留日志。
     pub fn publish(&mut self, report: &Report) {
         let mut changes: Vec<_> = report.changes.iter().collect();
-        changes.sort_by_key(|change| change.player.age);
+        changes.sort_by_key(|change| change.player.age_tenths);
         self.snapshot = Snapshot {
             status: Some(StatusView {
                 game_date: report.status.date_text(),

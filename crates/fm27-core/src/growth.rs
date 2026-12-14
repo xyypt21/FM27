@@ -64,7 +64,7 @@ pub fn rate(players: &[Player], delta: i32, ages: Ages) -> Vec<Player> {
         .iter()
         .map(|player| {
             let (ceiling, expected_pa, expected_ca) = forecast(
-                i32::from(player.age),
+                i32::from(player.age_tenths),
                 i32::from(player.current_ability),
                 i32::from(player.potential_ability),
                 delta,

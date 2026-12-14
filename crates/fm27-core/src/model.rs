@@ -16,18 +16,18 @@ pub const AGE_MIN: u16 = 1;
 /// 年龄上限，单位整年。
 pub const AGE_MAX: u16 = 100;
 
-/// 游戏内日期。
+/// 游戏内日期，只在 [`Status`] 内部使用。
 ///
 /// 字段和上游 `FmDate` 一样：年份 `u16`，月和日 `u8`。月份比较在
 /// [`crate::monitor`] 里转成 `i32` 再相减，日期倒退时不会无符号下溢。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Date {
+pub(crate) struct Date {
     /// 年份。
-    pub year: u16,
+    pub(crate) year: u16,
     /// 月份，`1..=12`。
-    pub month: u8,
+    pub(crate) month: u8,
     /// 日，`1..=31`。
-    pub day: u8,
+    pub(crate) day: u8,
 }
 
 impl std::fmt::Display for Date {
@@ -43,16 +43,24 @@ impl std::fmt::Display for Date {
 /// 游戏的当前状态，同时用于页面显示和月份比较。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
-    /// 游戏内日期；读不到时为 `None`。
-    pub date: Option<Date>,
+    /// 游戏内日期；没有日期时为 `None`。外部只能通过构造函数和 [`Status::date_text`] 使用。
+    pub(crate) date: Option<Date>,
     /// 游戏启动以来读过的存档数；读不到时为 `None`。
     pub loads: Option<i64>,
 }
 
 impl Status {
-    /// 用日期和存档计数构造状态。
-    pub fn new(date: Option<Date>, loads: Option<i64>) -> Self {
-        Self { date, loads }
+    /// 用完整日期和存档计数创建状态。
+    pub fn loaded(year: u16, month: u8, day: u8, loads: Option<i64>) -> Self {
+        Self {
+            date: Some(Date { year, month, day }),
+            loads,
+        }
+    }
+
+    /// 创建没有日期的状态。
+    pub fn unloaded(loads: Option<i64>) -> Self {
+        Self { date: None, loads }
     }
 
     /// 返回 `YYYY-MM-DD`；没有日期时返回 `None`。
@@ -63,7 +71,7 @@ impl Status {
 
 /// Rust 读出的球员。
 ///
-/// `age` 单位是十分之一年，由读取层按出生日期和游戏日期算好后填入。
+/// `age_tenths` 单位是十分之一年，由读取层按出生日期和游戏日期算好后填入。
 /// `ceiling`、`expected_pa` 和 `expected_ca` 由 [`crate::growth::rate`] 填入，
 /// 初始为 `0`。
 ///
@@ -80,7 +88,7 @@ pub struct Player {
     /// 人员区块偏移：`0` 是普通球员，`248` 是球员兼教练，`None` 是灰人。
     pub kind: Option<u64>,
     /// 年龄，单位十分之一年。
-    pub age: u16,
+    pub age_tenths: u16,
     /// 当前能力 CA。
     pub current_ability: u16,
     /// 潜在能力 PA。
@@ -102,7 +110,7 @@ impl Player {
     pub fn new(
         uid: u32,
         name: impl Into<String>,
-        age: u16,
+        age_tenths: u16,
         current_ability: u16,
         potential_ability: u16,
         positions: impl IntoIterator<Item = impl Into<String>>,
@@ -112,7 +120,7 @@ impl Player {
             name: name.into(),
             address: 0,
             kind: Some(0),
-            age,
+            age_tenths,
             current_ability,
             potential_ability,
             positions: positions.into_iter().map(Into::into).collect(),
@@ -127,7 +135,7 @@ impl Player {
     ///
     /// 只做整数除法和取模，不四舍五入；`240` 显示为 `"24.0"`。
     pub fn age_text(&self) -> String {
-        format!("{}.{}", self.age / 10, self.age % 10)
+        format!("{}.{}", self.age_tenths / 10, self.age_tenths % 10)
     }
 
     /// 判断球员是否能踢某个位置。
@@ -151,7 +159,7 @@ impl Player {
     pub fn validate(&self) -> Result<(), String> {
         let age_min = AGE_MIN * 10;
         let age_max = AGE_MAX * 10;
-        if !(age_min..=age_max).contains(&self.age) {
+        if !(age_min..=age_max).contains(&self.age_tenths) {
             return Err(format!(
                 "age {} is outside {AGE_MIN}.0..={AGE_MAX}.0",
                 self.age_text()

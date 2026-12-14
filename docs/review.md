@@ -23,12 +23,12 @@ git diff main...rust-only --stat
 
 ### `src/model.rs`
 
-- [ ] `Player.age` 是十分之一年，`age_text()` 只做整除和小数位
+- [ ] `Player.age_tenths` 是十分之一年，`age_text()` 只做整除和小数位
 - [ ] `Player.address` / `kind` 只给游戏层使用
-- [ ] `Status` 的 `date` 是 `Option<Date>`，`date_text()` 输出 `YYYY-MM-DD`
+- [ ] `Status` 用 `loaded` / `unloaded` 构造，不完整日期无法表示；`date_text()` 输出 `YYYY-MM-DD`
 - [ ] `Player.loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
 - [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA
-- [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 `u16 / u8 / u8`
+- [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 core 内部的 `u16 / u8 / u8`
 
 ### `src/config.rs`
 
