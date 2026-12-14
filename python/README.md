@@ -237,11 +237,14 @@ python -m pdoc --docformat google fm27
 
 ## 测试
 
-在仓库根目录：
+在 `python/` 目录：
 
 ```text
-python -m unittest discover -s python/tests -t python
+python -m ruff check .
+python -m pytest
 ```
+
+规则和测试路径固定在 `pyproject.toml` 里，换机器不需要再加参数。也可以用标准库的 `python -m unittest discover -s tests`。
 
 这些测试只验证增长规则、月份比较、协议封装、字段转换、配置读写、网页快照和控制器状态机，不连接游戏。真正的读取和写入仍需要 FM27 正在运行。
 

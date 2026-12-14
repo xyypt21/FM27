@@ -86,7 +86,8 @@ class Controller:
             RuntimeError: 有 CA 写入失败。
         """
         report = self._session.report()
-        try:            self._check_month(report)
+        try:
+            self._check_month(report)
         except MonthError as error:
             self._baseline = None
             self._log(f"month check failed: {error}; baseline reset")
