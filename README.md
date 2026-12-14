@@ -23,20 +23,18 @@ Football Manager 27 的定向读取与修改工具。单个 `fm27.exe` 同时提
 ## 结构
 
 ```text
-rust/
-  Cargo.toml        workspace 清单
-  Cargo.lock
-  crates/
-    fm27-app/       纯 Rust 入口：网页、HTTP、月份监视和写入
-    fm27-core/      配置、增长、阵容和月份规则
-    fm27-game/      连接游戏、展开名单和写回 CA
+Cargo.toml          workspace 清单
+Cargo.lock
+crates/
+  fm27-app/         纯 Rust 入口：网页、HTTP、月份监视和写入
+  fm27-core/        配置、增长、阵容和月份规则
+  fm27-game/        连接游戏、展开名单和写回 CA
 build.ps1           构建 dist/fm27.exe
 ```
 
-Rust 的文件作用、依赖顺序和测试说明见 [rust/README.md](rust/README.md)。每个模块的详细说明在源码的 `//!` 和 `///` 注释里，可生成文档：
+Rust 的文件作用、依赖顺序和测试说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。每个模块的详细说明在源码的 `//!` 和 `///` 注释里，可生成文档：
 
 ```text
-cd rust
 cargo doc --document-private-items --no-deps --open
 ```
 
@@ -45,13 +43,12 @@ cargo doc --document-private-items --no-deps --open
 需要 Rust 1.90 或更高版本：
 
 ```powershell
-cd rust
 cargo build
 cargo test
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-debug 产物是 `rust/target/debug/fm27.exe`。本地开发只构建 debug；release 只在打包或发布时使用。
+debug 产物是 `target/debug/fm27.exe`。本地开发只构建 debug；release 只在打包或发布时使用。
 
 ## 自动构建
 

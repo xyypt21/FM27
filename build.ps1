@@ -3,9 +3,9 @@
 $ErrorActionPreference = "Stop"
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$binary = Join-Path $here "rust\target\release\fm27.exe"
+$binary = Join-Path $here "target\release\fm27.exe"
 
-cargo build --release --manifest-path "$here\rust\Cargo.toml" -p fm27-app
+cargo build --release --manifest-path "$here\Cargo.toml" -p fm27-app
 
 if (-not (Test-Path $binary)) {
     throw "release binary was not built: $binary"

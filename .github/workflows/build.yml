@@ -22,7 +22,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust
+          workspaces: .
 
       - name: Build exe
         run: powershell -ExecutionPolicy Bypass -File build.ps1

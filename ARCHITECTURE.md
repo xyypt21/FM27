@@ -1,6 +1,6 @@
 # FM27 Rust
 
-`rust/` 是一个 workspace，有三个 crate：
+`crates/` 是一个 workspace，有三个 crate：
 
 - `crates/fm27-app`：编译产物是 `fm27.exe`。纯 Rust 入口，内嵌 `page.html` 和 Pico CSS，提供本地网页、`/api/state`、`/api/config`、月份监视和 CA 写入。
 - `crates/fm27-core`：纯规则层，负责配置、增长、阵容、Buy/Sell 和月份判断，不读游戏内存、不做 HTTP。
@@ -8,7 +8,7 @@
 
 ## 构建与测试
 
-在 `rust/` 目录：
+在仓库根目录：
 
 ```text
 cargo build
@@ -16,7 +16,7 @@ cargo test
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-debug 产物是 `rust/target/debug/fm27.exe`。游戏必须先加载存档；进程启动时以只读方式连接，写 CA 时切成读写会话，写完再切回只读。启动后打开 <http://127.0.0.1:8765>。本地开发只构建 debug，release 只在打包或发布时使用。
+debug 产物是 `target/debug/fm27.exe`。游戏必须先加载存档；进程启动时以只读方式连接，写 CA 时切成读写会话，写完再切回只读。启动后打开 <http://127.0.0.1:8765>。本地开发只构建 debug，release 只在打包或发布时使用。
 
 ## 规则层
 
