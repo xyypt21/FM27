@@ -9,7 +9,7 @@
 //! | `player` | [`Player`] |
 //! | `result` | [`CaChange`]、[`LineupRow`]、[`BuyRow`]、[`SellRow`] 和 [`Report`] |
 //!
-//! `growth` 在读取后给 [`Player`] 补上 `ceiling`、`expected_pa` 和 `expected_ca`，
+//! [`Player::rated`] 在读取后补上 `ceiling`、`expected_pa` 和 `expected_ca`；
 //! `plan` 再把需要写入的球员变成 [`CaChange`]；`lineup` 和 `report` 只负责填充结果
 //! 结构。
 
@@ -17,7 +17,10 @@ mod player;
 mod result;
 mod status;
 
-pub use player::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Loan, Player};
+pub(crate) use player::forecast_values;
+pub use player::{
+    ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, Player,
+};
 pub use result::{BuyRow, CaChange, LineupRow, Report, SellRow};
 pub use status::Status;
 pub(crate) use status::date_text;

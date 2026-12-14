@@ -4,13 +4,13 @@ use std::fs;
 use std::path::PathBuf;
 
 use fm27_app::state::State;
-use fm27_app::{Config, FmDate, Loan, Player, Report, Status};
+use fm27_app::{Config, FmDate, Player, Report, Status};
 use serde_json::Value;
 
-fn loan(value: &Value) -> Option<Loan> {
+fn loan(value: &Value) -> Option<&'static str> {
     match value.as_str() {
-        Some("in") => Some(Loan::In),
-        Some("out") => Some(Loan::Out),
+        Some("in") => Some("in"),
+        Some("out") => Some("out"),
         None => None,
         Some(other) => panic!("unknown loan {other:?}"),
     }
