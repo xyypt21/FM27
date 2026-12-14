@@ -17,7 +17,7 @@ rust/
 python/             Python 命令行：增长规则、自动写入、月份监视
 ```
 
-`rust-only` 分支正在把网页端搬到纯 Rust：`fm27-app` 已经能读游戏并渲染页面，M4 接上月份写入后就不再需要桥和 Python。`main` 仍使用 `fm27-bridge` + Python。
+`rust-only` 分支的网页端已经由 `fm27-app` 纯 Rust 实现：单实例、月份监视、增长写入和页面都在一个进程里。`main` 仍使用 `fm27-bridge` + Python。
 
 - Rust 的文件作用和依赖顺序见 `rust/README.md`；
 - Rust 每个模块的详细说明在源码的 `//!` 和 `///` 注释里，用 `cargo doc --document-private-items --no-deps --open` 查看；

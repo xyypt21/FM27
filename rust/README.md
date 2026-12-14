@@ -69,14 +69,16 @@ write_ca(&[CaChange])     WriteResult
 
 | 文件 | 职责 |
 | --- | --- |
-| `main.rs` | 程序入口：读取或创建 `fm27.json`，绑定端口，启动监视线程和 HTTP 服务。 |
+| `main.rs` | 程序入口：占单实例锁，读取或创建 `fm27.json`，绑定端口，启动监视线程和 HTTP 服务。 |
+| `controller.rs` | 月份状态机：等待读档、建立基线、换档重置和换月增长。 |
 | `report.rs` | 用 `fm27-core` 的纯函数算出状态、增长计划、阵容、Buy 和 Sell。 |
 | `state.rs` | 页面快照、当前配置、日志和 `fm27.json` 路径；快照 JSON 与旧的 Python 版本逐字段一致。 |
 | `page.rs` | 把配置和快照填进内嵌模板；`$name` 占位符和 HTML 转义。 |
 | `http.rs` | `GET /`、`GET /api/state`、`POST /api/config`，只监听 `127.0.0.1:8765`。 |
-| `watch.rs` | 后台按 10 秒轮询游戏；M3 只读并发布预览，M4 再加入月份写入。 |
+| `watch.rs` | 后台按 10 秒轮询游戏；换月时用读写会话写入 CA，写完恢复只读会话。 |
+| `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个 `fm27-rs`。 |
 
-页面测试在 `tests/page.rs` 和 `tests/snapshot.rs`（和 Python 快照对拍），HTTP 测试在 `tests/http.rs`。
+页面测试在 `tests/page.rs` 和 `tests/snapshot.rs`（和 Python 快照对拍），月份状态机在 `tests/controller.rs`，HTTP 测试在 `tests/http.rs`。
 
 ## `fm27-bridge` 文件
 
@@ -106,7 +108,9 @@ cargo doc --document-private-items --no-deps --open
 ```text
 fm27-app
   main.rs
-    ├─ watch.rs                后台轮询并发布快照
+    ├─ instance.rs            单实例锁
+    ├─ watch.rs                后台轮询、月份判断和写入
+    │    ├─ controller.rs      月份状态机
     │    ├─ fm27_game::Game
     │    └─ report.rs          规则层组合
     └─ http.rs                 页面、快照和配置
@@ -136,7 +140,7 @@ players.rs ──► memory.rs, ability.rs
 
 推荐按下面的顺序阅读：
 
-1. `fm27-app/src/main.rs`、`watch.rs`：进程启动和轮询；
+1. `fm27-app/src/main.rs`、`watch.rs`、`controller.rs`：进程启动、轮询和月份状态机；
 2. `fm27-game/src/session.rs`：连接、状态、名单和写入的总入口；
 3. `fm27-game/src/memory.rs`、`ability.rs`：读写原语和数值规则；
 4. `fm27-game/src/club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
@@ -149,7 +153,7 @@ players.rs ──► memory.rs, ability.rs
 ## 边界
 
 - `fm27-game` 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；规则在 `fm27-core`（以及 `main` 分支的 Python 端）；
-- `fm27-app` 目前只读游戏并刷新页面，月份写入在 M4 接上；它的 `/api/state` 形状和 Python 版本一致；
+- `fm27-app` 是纯 Rust 入口：单实例锁 + 本地 HTTP，月份监视和 CA 写入都在本进程里完成；`/api/state` 形状和 Python 版本一致；
 - 桥进程用临时目录里的锁文件限制单实例，第二个实例不连接游戏；
 - Python 通过一行一个 JSON 调用桥，协议见 [crates/fm27-bridge/src/protocol.rs](crates/fm27-bridge/src/protocol.rs)；
 - 读取只沿游戏自己的指针走，不扫描俱乐部总表、球员总表或插件内存；
