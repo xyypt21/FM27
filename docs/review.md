@@ -10,7 +10,7 @@
 - [x] `cargo fmt --all -- --check`
 - [x] `cargo clippy --workspace --all-targets -- -D warnings`
 - [x] `cargo test --workspace`
-- [x] 先读 `docs/architecture.md` 的模块图和边界
+- [x] 先读 `src/lib.rs` 的模块分层说明
 
 只想看本次改动时，先看 diff：
 
@@ -126,7 +126,7 @@ git diff main...rust-only --stat
 
 ## 4. 页面与测试
 
-### `crates/fm27-app/assets/page.html`
+### `assets/page.html`
 
 - [ ] 表单字段和 `/api/config` 的键一致
 - [ ] 修改后自动保存，预览自动刷新
@@ -135,22 +135,21 @@ git diff main...rust-only --stat
 
 ### 测试
 
-- [ ] `crates/fm27-app/tests/rules.rs` 覆盖年龄边界、Buy/Sell、阵型和配置
-- [ ] `crates/fm27-app/tests/golden.rs` 逐字段对比旧实现结果
-- [ ] `crates/fm27-app/tests/controller.rs` 覆盖等待、基线、换档、跳月和倒退
-- [ ] `crates/fm27-app/tests/http.rs` 覆盖三个路由和错误请求
-- [ ] `crates/fm27-app/tests/page.rs` 覆盖转义和空快照
-- [ ] `crates/fm27-app/tests/snapshot.rs` 覆盖 `/api/state` 快照
+- [ ] `tests/rules.rs` 覆盖年龄边界、Buy/Sell、阵型和配置
+- [ ] `tests/golden.rs` 逐字段对比旧实现结果
+- [ ] `tests/controller.rs` 覆盖等待、基线、换档、跳月和倒退
+- [ ] `tests/http.rs` 覆盖三个路由和错误请求
+- [ ] `tests/page.rs` 覆盖转义和空快照
+- [ ] `tests/snapshot.rs` 覆盖 `/api/state` 快照
 
 ## 5. 构建与发布
 
-- [ ] `crates/fm27-app/Cargo.toml` 的二进制名是 `fm27`
+- [ ] 根 `Cargo.toml` 的二进制名是 `fm27`
 - [ ] 根 `Cargo.toml` 的 release profile 是 `opt-level = 3`、LTO、单 codegen unit、`panic = "abort"`、`strip`
-- [ ] `.github/workflows/ci.yml` 跑 fmt、clippy 和 workspace 测试
+- [ ] `.github/workflows/ci.yml` 跑 fmt、clippy 和测试
 - [ ] `.github/workflows/release.yml` 先检查标签与 `Cargo.toml` 版本一致
 - [ ] release 检查 `dist/fm27.exe` 不超过 2 MiB
 - [ ] 发布 job 等待 CI 通过，然后创建草稿 Release
-- [ ] `docs/release.md` 的步骤和 workflow 一致
 
 ## 6. 快速复查
 
