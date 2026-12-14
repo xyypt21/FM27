@@ -25,7 +25,17 @@ jobs:
           workspaces: .
 
       - name: Build exe
-        run: powershell -ExecutionPolicy Bypass -File build.ps1
+        shell: pwsh
+        run: |
+          cargo build --release -p fm27-app
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/fm27.exe dist/fm27.exe -Force
+          $size = (Get-Item dist/fm27.exe).Length
+          $limit = 2MB
+          if ($size -gt $limit) {
+              throw "fm27.exe is $size bytes; the limit is $limit bytes"
+          }
+          Write-Output ("built: dist/fm27.exe ({0:N0} bytes)" -f $size)
 
       - name: Check output
         shell: pwsh

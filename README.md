@@ -29,7 +29,6 @@ crates/
   fm27-app/         纯 Rust 入口：网页、HTTP、月份监视和写入
   fm27-core/        配置、增长、阵容和月份规则
   fm27-game/        连接游戏、展开名单和写回 CA
-build.ps1           构建 dist/fm27.exe
 ```
 
 Rust 的文件作用、依赖顺序和测试说明见 [ARCHITECTURE.md](ARCHITECTURE.md)。每个模块的详细说明在源码的 `//!` 和 `///` 注释里，可生成文档：
@@ -52,13 +51,7 @@ debug 产物是 `target/debug/fm27.exe`。本地开发只构建 debug；release 
 
 ## 自动构建
 
-`.github/workflows/build.yml` 在推送 `v*` 标签时，于 Windows 上运行 `build.ps1`，生成 `dist/fm27.exe`，上传 `fm27-windows-x64` artifact，并创建附带该 exe 的 GitHub Release。
-
-构建脚本会检查产物体积不超过 2 MiB：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1
-```
+`.github/workflows/build.yml` 在推送 `v*` 标签时，于 Windows 上执行 `cargo build --release -p fm27-app`，复制为 `dist/fm27.exe`，检查体积不超过 2 MiB，然后上传 `fm27-windows-x64` artifact 并创建附带该 exe 的 GitHub Release。本地只构建 debug，不需要运行 release。
 
 发布示例：
 
