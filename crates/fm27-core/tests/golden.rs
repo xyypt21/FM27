@@ -23,9 +23,11 @@ fn player(value: &Value) -> Player {
         name: value["name"].as_str().expect("name").to_owned(),
         address: value["address"].as_u64().expect("address"),
         kind: value["kind"].as_u64(),
-        age: value["age"].as_i64().expect("age") as i32,
-        current_ability: value["current_ability"].as_i64().expect("ca") as i32,
-        potential_ability: value["potential_ability"].as_i64().expect("pa") as i32,
+        age: u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16"),
+        current_ability: u16::try_from(value["current_ability"].as_u64().expect("ca"))
+            .expect("CA fits u16"),
+        potential_ability: u16::try_from(value["potential_ability"].as_u64().expect("pa"))
+            .expect("PA fits u16"),
         positions: value["positions"]
             .as_array()
             .expect("positions")

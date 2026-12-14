@@ -10,6 +10,7 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 
 use crate::growth::Ages;
+use crate::model::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
 
 /// 阵型总人数。
 pub const FORMATION_TOTAL: u16 = 11;
@@ -27,14 +28,6 @@ pub const POSITIONS: [&str; 15] = [
 
 /// 位置总数。
 pub const POSITION_COUNT: usize = POSITIONS.len();
-/// 增长参数的取值范围。
-pub const ABILITY_MIN: i32 = 1;
-/// 增长参数的取值范围。
-pub const ABILITY_MAX: i32 = 200;
-/// 年龄档的取值范围。
-pub const AGE_MIN: i32 = 1;
-/// 年龄档的取值范围。
-pub const AGE_MAX: i32 = 100;
 
 /// 默认阵型：3 DC、1 DL、1 DR、2 MC、1 AML、1 AMR、1 ST、1 GK，共 11 人。
 pub const DEFAULT_FORMATION: Formation = Formation::from_counts([
@@ -291,12 +284,16 @@ impl Default for Config {
 /// `seventy_age <= eighty_age <= ninety_age <= growth_age` 时返回错误。
 pub fn validate_boost(delta: i32, ages: Ages) -> Result<(), String> {
     let (growth_age, ninety_age, eighty_age, seventy_age) = ages;
-    if !(ABILITY_MIN..=ABILITY_MAX).contains(&delta) {
-        return Err(format!("{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}"));
+    let ability_min = i32::from(ABILITY_MIN);
+    let ability_max = i32::from(ABILITY_MAX);
+    let age_min = i32::from(AGE_MIN);
+    let age_max = i32::from(AGE_MAX);
+    if !(ability_min..=ability_max).contains(&delta) {
+        return Err(format!("{delta} is outside {ability_min}..={ability_max}"));
     }
     for value in [growth_age, ninety_age, eighty_age, seventy_age] {
-        if !(AGE_MIN..=AGE_MAX).contains(&value) {
-            return Err(format!("{value} is outside {AGE_MIN}..={AGE_MAX}"));
+        if !(age_min..=age_max).contains(&value) {
+            return Err(format!("{value} is outside {age_min}..={age_max}"));
         }
     }
     if !(seventy_age <= eighty_age && eighty_age <= ninety_age && ninety_age <= growth_age) {

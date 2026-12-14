@@ -6,16 +6,16 @@ use fm27_core::{
     validate_boost,
 };
 
-fn status(date: Option<&str>, loads: Option<i64>) -> Status {
-    let date = date.map(|text| {
-        let parts: Vec<i32> = text
+fn status(text: Option<&str>, loads: Option<i64>) -> Status {
+    let date = text.map(|text| {
+        let parts: Vec<u16> = text
             .split('-')
             .map(|part| part.parse().expect("date part"))
             .collect();
         Date {
             year: parts[0],
-            month: parts[1],
-            day: parts[2],
+            month: u8::try_from(parts[1]).expect("month fits u8"),
+            day: u8::try_from(parts[2]).expect("day fits u8"),
         }
     });
     Status::new(date, loads)
@@ -25,7 +25,7 @@ fn ages() -> (i32, i32, i32, i32) {
     DEFAULT_AGES
 }
 
-fn player(uid: u32, age: i32, ca: i32, pa: i32) -> Player {
+fn player(uid: u32, age: u16, ca: u16, pa: u16) -> Player {
     Player::new(
         uid,
         format!("Player {uid}"),
@@ -36,7 +36,7 @@ fn player(uid: u32, age: i32, ca: i32, pa: i32) -> Player {
     )
 }
 
-fn rated_player(uid: u32, ca: i32, positions: &[&str], age: i32, pa: i32) -> Player {
+fn rated_player(uid: u32, ca: u16, positions: &[&str], age: u16, pa: u16) -> Player {
     let player = Player::new(
         uid,
         format!("Player {uid}"),
@@ -48,7 +48,7 @@ fn rated_player(uid: u32, ca: i32, positions: &[&str], age: i32, pa: i32) -> Pla
     rate(&[player], 1, ages()).pop().expect("rated player")
 }
 
-fn rated(uid: u32, eca: i32, epa: i32, position: &str) -> Player {
+fn rated(uid: u32, eca: u16, epa: u16, position: &str) -> Player {
     Player {
         ceiling: epa,
         expected_pa: epa,
@@ -460,7 +460,7 @@ fn build_returns_display_fields() {
     assert_eq!(entry.uid, 7);
 }
 
-fn lineup_row(position: &str, slot: u16, eca: i32, epa: i32) -> fm27_core::LineupRow {
+fn lineup_row(position: &str, slot: u16, eca: u16, epa: u16) -> fm27_core::LineupRow {
     fm27_core::LineupRow {
         position: position.to_owned(),
         slot,
@@ -536,7 +536,7 @@ fn buy_leaves_out_rows_at_the_threshold() {
 fn sell_rows() -> Vec<fm27_core::LineupRow> {
     (1..=10)
         .map(|slot| {
-            let mut row = lineup_row("dc", slot, 200, 100 + i32::from(slot));
+            let mut row = lineup_row("dc", slot, 200, 100 + slot);
             row.uid = 100 + u32::from(slot);
             row
         })

@@ -7,14 +7,14 @@ use fm27_core::{Date, Status};
 
 fn status(text: Option<&str>, loads: Option<i64>) -> Status {
     let date = text.map(|text| {
-        let parts: Vec<i32> = text
+        let parts: Vec<u16> = text
             .split('-')
             .map(|part| part.parse().expect("date part"))
             .collect();
         Date {
             year: parts[0],
-            month: parts[1],
-            day: parts[2],
+            month: u8::try_from(parts[1]).expect("month fits u8"),
+            day: u8::try_from(parts[2]).expect("day fits u8"),
         }
     });
     Status::new(date, loads)

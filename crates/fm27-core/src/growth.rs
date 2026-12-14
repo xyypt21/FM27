@@ -64,16 +64,17 @@ pub fn rate(players: &[Player], delta: i32, ages: Ages) -> Vec<Player> {
         .iter()
         .map(|player| {
             let (ceiling, expected_pa, expected_ca) = forecast(
-                player.age,
-                player.current_ability,
-                player.potential_ability,
+                i32::from(player.age),
+                i32::from(player.current_ability),
+                i32::from(player.potential_ability),
                 delta,
                 ages,
             );
+            let to_u16 = |value: i32| u16::try_from(value).expect("forecast is within PA");
             Player {
-                ceiling,
-                expected_pa,
-                expected_ca,
+                ceiling: to_u16(ceiling),
+                expected_pa: to_u16(expected_pa),
+                expected_ca: to_u16(expected_ca),
                 ..player.clone()
             }
         })
@@ -88,7 +89,8 @@ pub fn plan(players: &[Player], delta: i32) -> Vec<CaChange> {
     players
         .iter()
         .filter_map(|player| {
-            let new_ca = (player.current_ability + delta).min(player.ceiling);
+            let new_ca = i32::from(player.current_ability) + delta;
+            let new_ca = u16::try_from(new_ca).unwrap_or(0).min(player.ceiling);
             (new_ca > player.current_ability).then(|| CaChange {
                 player: player.clone(),
                 new_ca,

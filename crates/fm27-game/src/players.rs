@@ -138,9 +138,9 @@ pub(crate) fn read_player(
         uid,
         address: object,
         kind: Some(shift),
-        age: i32::from(age),
-        current_ability: i32::from(current_ability),
-        potential_ability: i32::from(potential_ability),
+        age,
+        current_ability,
+        potential_ability,
         positions,
         loan,
         ceiling: 0,
@@ -164,14 +164,11 @@ pub(crate) fn read_player(
 pub(crate) fn write_player_ca(
     session: &Session,
     player: &Player,
-    new_ca: i32,
+    new_ca: u16,
 ) -> Result<(), String> {
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
-    let Ok(new_ca) = u16::try_from(new_ca) else {
-        return Err(format!("ability {new_ca} is outside 1..=200"));
-    };
     check_ability(new_ca)?;
     let (process, p) = (&session.process, &session.layout.player);
     let Some(shift) = player.kind else {
@@ -189,7 +186,7 @@ pub(crate) fn write_player_ca(
         ));
     }
     let current = read_u16(process, at(p.current_ability))?;
-    if i32::from(current) != player.current_ability {
+    if current != player.current_ability {
         return Err(format!(
             "player {}: CA changed from {} to {current}",
             player.uid, player.current_ability

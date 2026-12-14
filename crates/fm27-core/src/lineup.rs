@@ -45,9 +45,9 @@ pub struct LineupRow {
     /// 一位小数的年龄。
     pub age: String,
     /// 一年后的预期 CA（ECA）。
-    pub expected_ca: i32,
+    pub expected_ca: u16,
     /// 预期 PA（EPA）。
-    pub expected_pa: i32,
+    pub expected_pa: u16,
 }
 
 /// 按阵型填入每个位置排好序的候选。
@@ -117,7 +117,7 @@ pub struct BuyRow {
     /// 小写位置键。
     pub position: String,
     /// 低于阈值的球员缺口之和，越大越需要补强。
-    pub score: i32,
+    pub score: u16,
 }
 
 /// 按阵容表的 EPA 分布给出各位置的补强顺序。
@@ -130,14 +130,14 @@ pub struct BuyRow {
 /// # Returns
 ///
 /// `(阈值, 位置行)`；没有阵容行时阈值是 `None`，位置行是空列表。
-pub fn buy(rows: &[LineupRow]) -> (Option<i32>, Vec<BuyRow>) {
+pub fn buy(rows: &[LineupRow]) -> (Option<u16>, Vec<BuyRow>) {
     if rows.is_empty() {
         return (None, Vec::new());
     }
-    let mut epas: Vec<i32> = rows.iter().map(|row| row.expected_pa).collect();
+    let mut epas: Vec<u16> = rows.iter().map(|row| row.expected_pa).collect();
     epas.sort_unstable();
     let threshold = epas[epas.len() * BUY_BOTTOM_PERCENT / 100];
-    let mut scores: Vec<(String, i32)> = Vec::new();
+    let mut scores: Vec<(String, u16)> = Vec::new();
     for row in rows {
         let index = match scores
             .iter()
@@ -174,9 +174,9 @@ pub struct SellRow {
     /// 能踢的位置。
     pub positions: Vec<String>,
     /// 一年后的预期 CA（ECA）。
-    pub expected_ca: i32,
+    pub expected_ca: u16,
     /// 预期 PA（EPA）。
-    pub expected_pa: i32,
+    pub expected_pa: u16,
 }
 
 /// 列出不在阵容表里、可以考虑出售的球员。
@@ -187,7 +187,7 @@ pub fn sell(
     players: &[Player],
     rows: &[LineupRow],
     ages: Ages,
-    threshold: Option<i32>,
+    threshold: Option<u16>,
 ) -> Vec<SellRow> {
     let listed: HashSet<u32> = rows.iter().map(|row| row.uid).collect();
     let (growth_age, ninety_age, _, _) = ages;
@@ -196,8 +196,8 @@ pub fn sell(
         .filter(|player| !player.is_loaned_out())
         .filter(|player| !listed.contains(&player.uid))
         .filter(|player| {
-            player.age >= growth_age * 10
-                || (player.age >= ninety_age * 10
+            i32::from(player.age) >= growth_age * 10
+                || (i32::from(player.age) >= ninety_age * 10
                     && threshold.is_some_and(|threshold| player.expected_pa < threshold))
         })
         .collect();

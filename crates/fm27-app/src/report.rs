@@ -17,7 +17,7 @@ pub struct Report {
     /// 阵容表行。
     pub lines: Vec<LineupRow>,
     /// Buy 的 EPA 阈值。
-    pub buy_threshold: Option<i32>,
+    pub buy_threshold: Option<u16>,
     /// Buy 的位置补强顺序。
     pub buys: Vec<BuyRow>,
     /// 出售候选。

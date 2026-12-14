@@ -28,6 +28,7 @@ git diff main...rust-only --stat
 - [ ] `Status` 的 `date` 是 `Option<Date>`，`date_text()` 输出 `YYYY-MM-DD`
 - [ ] `Player.loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
 - [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA
+- [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 `u16 / u8 / u8`
 
 ### `src/config.rs`
 

@@ -21,7 +21,7 @@ use crate::players::write_player_ca;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WriteResult {
     /// 写入成功的 `(UID, 新 CA)`。
-    pub written: Vec<(u32, i32)>,
+    pub written: Vec<(u32, u16)>,
     /// 写入失败的 `(UID, 原因)`。
     pub failed: Vec<(u32, String)>,
 }
@@ -73,9 +73,9 @@ impl Game {
     /// `u64`，超出 `i64` 的情况不可能出现，转换失败时按未读到处理。
     pub fn status(&self) -> Status {
         let date = self.session.game_date().map(|date| fm27_core::Date {
-            year: i32::from(date.year),
-            month: i32::from(date.month),
-            day: i32::from(date.day),
+            year: date.year,
+            month: date.month,
+            day: date.day,
         });
         let loads = self
             .session

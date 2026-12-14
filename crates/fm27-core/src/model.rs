@@ -4,20 +4,30 @@
 //! 补上 `ceiling`、`expected_pa` 和 `expected_ca`，`plan` 再把需要写入的球员
 //! 变成 [`CaChange`]。
 
-use crate::config::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
+/// CA、PA 和单次 CA 增量的下限。
+pub const ABILITY_MIN: u16 = 1;
+
+/// CA、PA 和单次 CA 增量的上限。
+pub const ABILITY_MAX: u16 = 200;
+
+/// 年龄下限，单位整年。
+pub const AGE_MIN: u16 = 1;
+
+/// 年龄上限，单位整年。
+pub const AGE_MAX: u16 = 100;
 
 /// 游戏内日期。
 ///
-/// 字段用 `i32`：`monitor` 比较月份时需要做有符号减法，日期倒退必须得到负数，用
-/// `u16` 会在 debug 构建下下溢。
+/// 字段和上游 `FmDate` 一样：年份 `u16`，月和日 `u8`。月份比较在
+/// [`crate::monitor`] 里转成 `i32` 再相减，日期倒退时不会无符号下溢。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Date {
     /// 年份。
-    pub year: i32,
+    pub year: u16,
     /// 月份，`1..=12`。
-    pub month: i32,
+    pub month: u8,
     /// 日，`1..=31`。
-    pub day: i32,
+    pub day: u8,
 }
 
 impl std::fmt::Display for Date {
@@ -57,8 +67,8 @@ impl Status {
 /// `ceiling`、`expected_pa` 和 `expected_ca` 由 [`crate::growth::rate`] 填入，
 /// 初始为 `0`。
 ///
-/// 年龄和能力统一用 `i32`：内存里是 `u16`，但规则层要做 `current + delta * months`
-/// 这类运算，并和 `i32` 的配置参数比较；收窄成 `u16` 只会在读写边界增加来回转换。
+/// 年龄和能力用无符号类型：内存里就是 `u16`，合法范围也非负。增长公式需要更宽的
+/// 中间值时在 [`crate::growth`] 内部转成 `i32`，算完再收回 `u16`。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Player {
     /// 游戏里的球员 UID。
@@ -70,21 +80,21 @@ pub struct Player {
     /// 人员区块偏移：`0` 是普通球员，`248` 是球员兼教练，`None` 是灰人。
     pub kind: Option<u64>,
     /// 年龄，单位十分之一年。
-    pub age: i32,
+    pub age: u16,
     /// 当前能力 CA。
-    pub current_ability: i32,
+    pub current_ability: u16,
     /// 潜在能力 PA。
-    pub potential_ability: i32,
+    pub potential_ability: u16,
     /// 能踢的位置，按评分从高到低。
     pub positions: Vec<String>,
     /// 租借方向：`Some("in")` 租入，`Some("out")` 租出，`None` 不是租借。
     pub loan: Option<&'static str>,
     /// 年龄档上限和 EPA 取小后的最终上限。
-    pub ceiling: i32,
+    pub ceiling: u16,
     /// 预期 PA（EPA）。
-    pub expected_pa: i32,
+    pub expected_pa: u16,
     /// 一年后的预期 CA（ECA）。
-    pub expected_ca: i32,
+    pub expected_ca: u16,
 }
 
 impl Player {
@@ -92,9 +102,9 @@ impl Player {
     pub fn new(
         uid: u32,
         name: impl Into<String>,
-        age: i32,
-        current_ability: i32,
-        potential_ability: i32,
+        age: u16,
+        current_ability: u16,
+        potential_ability: u16,
         positions: impl IntoIterator<Item = impl Into<String>>,
     ) -> Self {
         Self {
@@ -117,7 +127,7 @@ impl Player {
     ///
     /// 只做整数除法和取模，不四舍五入；`240` 显示为 `"24.0"`。
     pub fn age_text(&self) -> String {
-        format!("{}.{}", self.age.div_euclid(10), self.age.rem_euclid(10))
+        format!("{}.{}", self.age / 10, self.age % 10)
     }
 
     /// 判断球员是否能踢某个位置。
@@ -170,5 +180,5 @@ pub struct CaChange {
     /// 球员当前数据，写入时用其中的 `uid`、`address` 和 `kind` 定位。
     pub player: Player,
     /// 写入后的 CA；总大于写入前的 CA。
-    pub new_ca: i32,
+    pub new_ca: u16,
 }

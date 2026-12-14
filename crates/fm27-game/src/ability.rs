@@ -6,13 +6,8 @@
 //! 单位，截断到一位小数；不足一年的部分统一按 365 天折算，忽略闰年。这个近似只
 //! 影响小数部分，显示到一位小数时误差可接受。
 
+use fm27_core::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
 use fmlibre_core::FmDate;
-
-/// CA、PA 和单次 CA 增量的上限；三者的合法范围都是 `1..=200`。
-const ABILITY_MAX: u16 = 200;
-
-/// 年龄上限，单位整年；十分之一年就是 `AGE_MAX * 10`。
-const AGE_MAX: u16 = 100;
 
 /// 年龄小数部分按每年 365 天折算，忽略闰年；显示到一位小数时误差可接受。
 const DAYS_PER_YEAR: i32 = 365;
@@ -25,8 +20,10 @@ const DAYS_PER_YEAR: i32 = 365;
 ///
 /// `value` 小于 1 或大于 200 时返回错误。
 pub(crate) fn check_ability(value: u16) -> Result<(), String> {
-    if !(1..=ABILITY_MAX).contains(&value) {
-        return Err(format!("ability {value} is outside 1..={ABILITY_MAX}"));
+    if !(ABILITY_MIN..=ABILITY_MAX).contains(&value) {
+        return Err(format!(
+            "ability {value} is outside {ABILITY_MIN}..={ABILITY_MAX}"
+        ));
     }
     Ok(())
 }
@@ -39,9 +36,9 @@ pub(crate) fn check_ability(value: u16) -> Result<(), String> {
 ///
 /// `age` 小于 1.0 或大于 100.0 时返回错误。
 pub(crate) fn check_age(age: u16) -> Result<u16, String> {
-    if !(10..=AGE_MAX * 10).contains(&age) {
+    if !(AGE_MIN * 10..=AGE_MAX * 10).contains(&age) {
         return Err(format!(
-            "age {}.{} is outside 1.0..=100.0",
+            "age {}.{} is outside {AGE_MIN}.0..={AGE_MAX}.0",
             age / 10,
             age % 10
         ));

@@ -30,7 +30,7 @@ pub struct BuyView {
     /// 小写位置键。
     pub position: String,
     /// 低于阈值的 EPA 缺口之和。
-    pub score: i32,
+    pub score: u16,
 }
 
 /// 快照里的 Sell 行。
@@ -43,9 +43,9 @@ pub struct SellView {
     /// 能踢的位置。
     pub positions: Vec<String>,
     /// 一年后的预期 CA。
-    pub expected_ca: i32,
+    pub expected_ca: u16,
     /// 预期 PA。
-    pub expected_pa: i32,
+    pub expected_pa: u16,
 }
 
 /// 快照里的增长预览行。
@@ -58,17 +58,17 @@ pub struct PreviewView {
     /// 能踢的位置。
     pub positions: Vec<String>,
     /// 当前 CA。
-    pub current_ability: i32,
+    pub current_ability: u16,
     /// 写入后的 CA。
-    pub new_ca: i32,
+    pub new_ca: u16,
     /// 年龄档上限和 EPA 取小后的最终上限。
-    pub ceiling: i32,
+    pub ceiling: u16,
     /// 预期 PA。
-    pub expected_pa: i32,
+    pub expected_pa: u16,
     /// 一年后的预期 CA。
-    pub expected_ca: i32,
+    pub expected_ca: u16,
     /// 潜在能力 PA。
-    pub potential_ability: i32,
+    pub potential_ability: u16,
 }
 
 /// 快照里的阵容行。
@@ -83,9 +83,9 @@ pub struct LineupView {
     /// 一位小数的年龄。
     pub age: String,
     /// 一年后的预期 CA。
-    pub expected_ca: i32,
+    pub expected_ca: u16,
     /// 预期 PA。
-    pub expected_pa: i32,
+    pub expected_pa: u16,
 }
 
 /// `/api/state` 返回的完整快照，字段顺序和旧的 Python 版本一致。
@@ -94,7 +94,7 @@ pub struct Snapshot {
     /// 本轮游戏状态；还没读过时为 `None`。
     pub status: Option<StatusView>,
     /// Buy 的 EPA 阈值。
-    pub buy_threshold: Option<i32>,
+    pub buy_threshold: Option<u16>,
     /// Buy 的位置补强顺序。
     pub buy: Vec<BuyView>,
     /// 出售候选。

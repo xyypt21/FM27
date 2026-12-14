@@ -67,8 +67,9 @@ pub fn month_step(previous: &Status, current: &Status) -> Result<i32, MonthError
     }
     let previous_date = previous.date.expect("loaded status has a date");
     let current_date = current.date.expect("loaded status has a date");
-    let gap =
-        (current_date.year - previous_date.year) * 12 + current_date.month - previous_date.month;
+    let gap = (i32::from(current_date.year) - i32::from(previous_date.year)) * 12
+        + i32::from(current_date.month)
+        - i32::from(previous_date.month);
     match gap {
         0 | 1 => Ok(gap),
         gap if gap > 1 => Err(MonthError::Jump {
