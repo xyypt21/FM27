@@ -32,11 +32,12 @@ Python 命令行的说明见 `python/README.md`。
 
 ## 自动构建
 
-`.github/workflows/build.yml` 在 Windows 上构建单文件 `fm27.exe`：
+`.github/workflows/build.yml` 在推送 `v*` 标签时，于 Windows 上构建单文件 `fm27.exe`，上传 `fm27-windows-x64` artifact，并创建附带该 exe 的 GitHub Release。例如：
 
-- 推送到 `main`：构建并上传 `fm27-windows-x64` artifact，保留 14 天；
-- 推送 `v*` 标签：另外创建 GitHub Release，并附上 `fm27.exe`；
-- 也可以在 Actions 页面手动运行 `Build`。
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
 
 本地构建仍然用 `python/build.ps1`。
 
