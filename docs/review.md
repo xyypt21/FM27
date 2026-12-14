@@ -27,6 +27,7 @@ git diff main...rust-only --stat
 - [ ] `Player.address()` / `kind()` 只给游戏层使用，字段本身私有
 - [ ] `Status` 用 `loaded` / `unloaded` 构造，不完整日期无法表示；`date_text()` 输出 `YYYY-MM-DD`
 - [ ] `Player::loan()` 只用 `"in"` / `"out"` / `None`，没有第三种值
+- [ ] `Player::new` 在构造时校验年龄、CA/PA 和 CA ≤ PA；越界测试才用 `new_unchecked`
 - [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA
 - [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 crate 内部的 `u16 / u8 / u8`
 - [ ] `model.rs` 的字段全部私有，外部只通过构造函数、getter 和 `set_*` 修改

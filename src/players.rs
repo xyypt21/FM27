@@ -18,7 +18,7 @@ use crate::Player;
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, PLAYABLE_RATING, POSITIONS, Session, read_name_entry};
 
-use crate::ability::{age_in_tenths, check_ability, validate_abilities};
+use crate::ability::{age_in_tenths, check_ability};
 use crate::memory::{read_u16, read_u32, read_u64, write_u16};
 
 /// 普通球员的类名，人员区块用偏移 0。
@@ -131,8 +131,6 @@ pub(crate) fn read_player(
     let loan = read_loan(session, object, shift, teams)?;
     let age =
         age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
-    validate_abilities(current_ability, potential_ability)
-        .map_err(|error| format!("player {uid}: {error}"))?;
     let mut player = Player::new(
         uid,
         format!("{first_name} {last_name}"),
@@ -140,7 +138,8 @@ pub(crate) fn read_player(
         current_ability,
         potential_ability,
         positions,
-    );
+    )
+    .map_err(|error| format!("player {uid}: {error}"))?;
     player.set_identity(object, Some(shift));
     player.set_loan(loan);
     Ok(Some(player))

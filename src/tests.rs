@@ -5,7 +5,8 @@
 
 use fmlibre_core::FmDate;
 
-use crate::ability::{age_in_tenths, validate_abilities};
+use crate::Player;
+use crate::ability::age_in_tenths;
 use crate::human::validate_unique;
 use crate::players::playable_positions;
 
@@ -85,13 +86,16 @@ fn clamps_february_29_in_non_leap_years() {
 
 #[test]
 fn accepts_abilities_from_one_to_two_hundred() {
-    assert!(validate_abilities(1, 1).is_ok());
-    assert!(validate_abilities(100, 100).is_ok());
-    assert!(validate_abilities(200, 200).is_ok());
-    assert!(validate_abilities(0, 200).is_err());
-    assert!(validate_abilities(201, 200).is_err());
-    assert!(validate_abilities(100, 0).is_err());
-    assert!(validate_abilities(100, 201).is_err());
+    let valid = |ca: u16, pa: u16| {
+        Player::new(1, "Player", 200, ca, pa, std::iter::empty::<&str>()).is_ok()
+    };
+    assert!(valid(1, 1));
+    assert!(valid(100, 100));
+    assert!(valid(200, 200));
+    assert!(!valid(0, 200));
+    assert!(!valid(201, 200));
+    assert!(!valid(100, 0));
+    assert!(!valid(100, 201));
     // CA 不能高于 PA。
-    assert!(validate_abilities(150, 100).is_err());
+    assert!(!valid(150, 100));
 }

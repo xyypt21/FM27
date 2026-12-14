@@ -29,7 +29,7 @@ fn ages() -> (i32, i32, i32, i32) {
 }
 
 fn player(uid: u32, age: u16, ca: u16, pa: u16) -> Player {
-    Player::new(
+    Player::new_unchecked(
         uid,
         format!("Player {uid}"),
         age,
@@ -47,12 +47,14 @@ fn rated_player(uid: u32, ca: u16, positions: &[&str], age: u16, pa: u16) -> Pla
         ca,
         pa,
         positions.iter().copied(),
-    );
+    )
+    .expect("valid player");
     rate(&[player], 1, ages()).pop().expect("rated player")
 }
 
 fn rated(uid: u32, eca: u16, epa: u16, position: &str) -> Player {
-    let mut player = Player::new(uid, format!("Player {uid}"), 200, 100, 200, [position]);
+    let mut player =
+        Player::new(uid, format!("Player {uid}"), 200, 100, 200, [position]).expect("valid player");
     player.set_projection(epa, epa, eca);
     player
 }

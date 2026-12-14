@@ -31,7 +31,7 @@ fn player(value: &Value) -> Player {
         .iter()
         .map(|position| position.as_str().expect("position").to_owned())
         .collect::<Vec<_>>();
-    let mut player = Player::new(
+    let mut player = Player::new_unchecked(
         uid,
         name,
         age_tenths,

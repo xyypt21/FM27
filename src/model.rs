@@ -110,8 +110,36 @@ pub struct Player {
 }
 
 impl Player {
-    /// 创建一名还没有计算上限、EPA 和 ECA 的球员。
+    /// 创建一名还没有计算上限、EPA 和 ECA 的球员，并校验年龄、CA 和 PA。
+    ///
+    /// 读取层和正常构造都应该用这个入口；测试需要故意构造越界值时用
+    /// [`Player::new_unchecked`]。
+    ///
+    /// # Errors
+    ///
+    /// 年龄不在 `1.0..=100.0`、CA/PA 不在 `1..=200`，或 CA 高于 PA 时返回错误。
     pub fn new(
+        uid: u32,
+        name: impl Into<String>,
+        age_tenths: u16,
+        current_ability: u16,
+        potential_ability: u16,
+        positions: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Result<Self, String> {
+        let player = Self::new_unchecked(
+            uid,
+            name,
+            age_tenths,
+            current_ability,
+            potential_ability,
+            positions,
+        );
+        player.validate()?;
+        Ok(player)
+    }
+
+    /// 创建球员但不校验数值，只给测试和已知合法的调用方使用。
+    pub fn new_unchecked(
         uid: u32,
         name: impl Into<String>,
         age_tenths: u16,

@@ -46,27 +46,6 @@ pub(crate) fn check_age(age: u16) -> Result<u16, String> {
     Ok(age)
 }
 
-/// 校验 CA 和 PA：都必须 `1..=200`，且 CA 不能高于 PA。
-///
-/// 读取球员时用一次，保证显示出来的能力值前后一致；写回前还会单独检查新 CA 和 PA。
-///
-/// # Errors
-///
-/// 任一值不在 `1..=200`，或 CA 高于 PA 时返回错误。
-pub(crate) fn validate_abilities(
-    current_ability: u16,
-    potential_ability: u16,
-) -> Result<(), String> {
-    check_ability(current_ability)?;
-    check_ability(potential_ability)?;
-    if current_ability > potential_ability {
-        return Err(format!(
-            "current ability {current_ability} is higher than potential ability {potential_ability}"
-        ));
-    }
-    Ok(())
-}
-
 /// 从出生日期到 `today` 的年龄，单位是十分之一年，截断到一位小数（不四舍五入）。
 ///
 /// 已满整岁直接用上游的 [`FmDate::age_on`]；不足一年的部分按“今年生日”和“今天”
