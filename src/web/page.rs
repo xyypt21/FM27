@@ -8,8 +8,8 @@ use crate::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Config, FORMATION_TOTAL}
 use crate::state::{Snapshot, formation_counts};
 
 /// 页面模板和样式，编译时嵌入。
-const PAGE: &str = include_str!("../assets/page.html");
-const STYLE: &str = include_str!("../assets/pico.css");
+const PAGE: &str = include_str!("../../assets/page.html");
+const STYLE: &str = include_str!("../../assets/pico.css");
 
 /// 把配置和快照渲染成完整 HTML。
 pub fn render(config: &Config, snapshot: &Snapshot) -> String {

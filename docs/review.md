@@ -38,7 +38,7 @@ git diff main...rust-only --stat
 - [ ] 只放不依赖游戏状态的纯格式化：`date_text(FmDate)` 和 `age_text(u16)`
 - [ ] 输出和迁移前一致：日期 `YYYY-MM-DD`，年龄一位小数
 
-### `src/config.rs`
+### `src/rules/config.rs`
 
 - [ ] 默认值：`delta = 1`，年龄 `(24, 22, 20, 18)`，阵型总和 11
 - [ ] `POSITIONS` 顺序固定为 15 个位置，输出顺序不随输入变化
@@ -48,7 +48,7 @@ git diff main...rust-only --stat
 - [ ] `Config::load` 在文件缺失或内容损坏时回退默认值
 - [ ] `Config::save` 输出缩进 2 空格，末尾有换行
 
-### `src/growth.rs`
+### `src/rules/growth.rs`
 
 - [ ] 年龄边界严格小于：`< 70`、`< 80`、`< 90`、`< growth`，`>= growth` 不修改
 - [ ] 月份公式是 `(growth_age * 10 - age) * 12 / 10`
@@ -57,7 +57,7 @@ git diff main...rust-only --stat
 - [ ] `expected_ca` 不超过 `ceiling`，且不低于当前 CA
 - [ ] `plan` 只保留 `new_ca > current_ability` 的条目，且不越过 `ceiling`
 
-### `src/lineup.rs`
+### `src/rules/lineup.rs`
 
 - [ ] 空位数量：GK 固定 2，其余 `2 * 人数 + 2`，人数为 0 的位置跳过
 - [ ] 候选排除租出球员
@@ -69,7 +69,7 @@ git diff main...rust-only --stat
 - [ ] Sell 条件：不在阵容表，且 `age >= growth_age`，或 `age >= ninety_age` 且 `EPA < Buy 阈值`
 - [ ] Sell 跳过租出球员，按年龄降序、同年龄按姓名
 
-### `src/monitor.rs`
+### `src/rules/monitor.rs`
 
 - [ ] `is_loaded` 要求年、月、存档计数都存在
 - [ ] 月份差 `0` / `1` 正常，大于 `1` 返回 `Jump`，小于 `0` 返回 `Back`
@@ -77,26 +77,26 @@ git diff main...rust-only --stat
 
 ## 2. 游戏层
 
-### `src/session.rs`
+### `src/game/session.rs`
 
 - [ ] `connect` 只读，`connect_writable` 才申请写权限
 - [ ] `status` 把日期格式化成 `YYYY-MM-DD`，存档计数转换失败时按 `None`
 - [ ] `players` 每名球员按 UID 只出现一次
 - [ ] `write_ca` 单条失败不影响其他条目，顺序和输入一致
 
-### `src/human.rs`、`src/club.rs`
+### `src/game/human.rs`、`src/game/club.rs`
 
 - [ ] 只沿游戏自己的指针定位俱乐部、球队和球员，不扫描总表
 - [ ] 训练经理 → 主控俱乐部 → 球队列表 → 关联球队的链路完整
 - [ ] 重复球队或球员会被检测到并报错
 
-### `src/players.rs`、`src/ability.rs`
+### `src/game/players.rs`、`src/game/ability.rs`
 
 - [ ] CA、PA、单次增量都在 `1..=200`，且 CA 不高于 PA
 - [ ] 年龄在 `1.0..=100.0`，不足一年按 365 天折算
 - [ ] 写入前复查 UID 和旧 CA，写入后再回读确认
 
-### `src/memory.rs`、`src/upstream.rs`
+### `src/game/memory.rs`、`src/game/upstream.rs`
 
 - [ ] 定宽读写的长度和地址检查完整
 - [ ] `upstream.rs` 只有上游代码，没有混入本地规则
@@ -109,7 +109,7 @@ git diff main...rust-only --stat
 - [ ] 配置文件固定在 exe 同目录的 `fm27.json`
 - [ ] 端口只绑定 `127.0.0.1:8765`
 
-### `src/watch.rs`、`src/controller.rs`
+### `src/app/watch.rs`、`src/app/controller.rs`
 
 - [ ] 每 10 秒轮询一次
 - [ ] 状态机顺序：等待 → 建立基线 → 换档 → 月份
@@ -118,14 +118,14 @@ git diff main...rust-only --stat
 - [ ] 写入失败记录 `watch error` 后以非零码退出
 - [ ] 连接或读取失败只记录一次，下一轮自动重试
 
-### `src/report.rs`、`src/state.rs`
+### `src/app/report.rs`、`src/web/state.rs`
 
 - [ ] 组合顺序是 `rate` → `build` → `buy` → `sell` → `plan`
 - [ ] `/api/state` 字段和 `golden.json` 快照一致
 - [ ] 日志最多保留 200 行
 - [ ] 快照和配置的读写都使用同一把锁
 
-### `src/page.rs`、`src/http.rs`
+### `src/web/page.rs`、`src/web/http.rs`
 
 - [ ] `$name` 占位符只替换已知名字，值先做 HTML 转义
 - [ ] `GET /`、`GET /api/state`、`POST /api/config` 与其他方法返回正确状态码
