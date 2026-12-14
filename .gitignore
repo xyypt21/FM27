@@ -1,5 +1,1 @@
-**/target
-**/*.exe
-/dist/
-# 源码或 exe 运行时生成的用户配置。
-fm27.json
+/target/
