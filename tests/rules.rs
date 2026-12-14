@@ -19,6 +19,7 @@ fn status(text: Option<&str>, loads: Option<i64>) -> Status {
                 u8::try_from(parts[2]).expect("day fits u8"),
                 loads,
             )
+            .expect("valid date")
         }
         None => Status::unloaded(loads),
     }
@@ -26,6 +27,15 @@ fn status(text: Option<&str>, loads: Option<i64>) -> Status {
 
 fn ages() -> (i32, i32, i32, i32) {
     DEFAULT_AGES
+}
+
+#[test]
+fn status_rejects_invalid_dates() {
+    assert!(Status::loaded(2024, 2, 29, None).is_some());
+    assert!(Status::loaded(2026, 2, 29, None).is_none());
+    assert!(Status::loaded(2026, 4, 31, None).is_none());
+    assert!(Status::loaded(2026, 13, 1, None).is_none());
+    assert!(Status::loaded(1900, 1, 1, None).is_none());
 }
 
 fn player(uid: u32, age: u16, ca: u16, pa: u16) -> Player {

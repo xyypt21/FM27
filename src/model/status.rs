@@ -14,6 +14,28 @@ pub(crate) struct Date {
     pub(crate) day: u8,
 }
 
+impl Date {
+    /// 用年月日创建日期，并检查它是否是真实存在的一天。
+    ///
+    /// 年份必须大于 1900；月份 `1..=12`；日不能超过当月的天数，闰年 2 月允许 29 日。
+    /// 规则和上游 `FmDate::from_raw` 一致，非法日期返回 `None`。
+    pub(crate) fn new(year: u16, month: u8, day: u8) -> Option<Self> {
+        let length = match month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if is_leap(year) => 29,
+            2 => 28,
+            _ => return None,
+        };
+        (year > 1900 && (1..=length).contains(&day)).then_some(Self { year, month, day })
+    }
+}
+
+/// 闰年规则：能被 4 整除但不能被 100 整除，或能被 400 整除。
+fn is_leap(year: u16) -> bool {
+    (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
+}
+
 impl std::fmt::Display for Date {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
@@ -34,12 +56,13 @@ pub struct Status {
 }
 
 impl Status {
-    /// 用完整日期和存档计数创建状态。
-    pub fn loaded(year: u16, month: u8, day: u8, loads: Option<i64>) -> Self {
-        Self {
-            date: Some(Date { year, month, day }),
+    /// 用完整日期和存档计数创建状态；日期不合法时返回 `None`。
+    pub fn loaded(year: u16, month: u8, day: u8, loads: Option<i64>) -> Option<Self> {
+        let date = Date::new(year, month, day)?;
+        Some(Self {
+            date: Some(date),
             loads,
-        }
+        })
     }
 
     /// 创建没有日期的状态。

@@ -18,6 +18,7 @@ fn status(text: Option<&str>, loads: Option<i64>) -> Status {
                 u8::try_from(parts[2]).expect("day fits u8"),
                 loads,
             )
+            .expect("valid date")
         }
         None => Status::unloaded(loads),
     }

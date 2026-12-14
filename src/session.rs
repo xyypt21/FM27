@@ -77,7 +77,8 @@ impl Game {
             .loads()
             .and_then(|value| i64::try_from(value).ok());
         match self.session.game_date() {
-            Some(date) => Status::loaded(date.year, date.month, date.day, loads),
+            Some(date) => Status::loaded(date.year, date.month, date.day, loads)
+                .unwrap_or_else(|| Status::unloaded(loads)),
             None => Status::unloaded(loads),
         }
     }
