@@ -164,7 +164,7 @@ impl State {
         changes.sort_by_key(|change| change.player.age);
         self.snapshot = Snapshot {
             status: Some(StatusView {
-                game_date: report.status.game_date.clone(),
+                game_date: report.status.date_text(),
                 loads: report.status.loads,
             }),
             buy_threshold: report.buy_threshold,

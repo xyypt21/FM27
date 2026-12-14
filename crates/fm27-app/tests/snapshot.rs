@@ -5,13 +5,13 @@ use std::path::PathBuf;
 
 use fm27_app::report::Report;
 use fm27_app::state::State;
-use fm27_core::{Config, Loan, Player, Status};
+use fm27_core::{Config, Date, Player, Status};
 use serde_json::Value;
 
-fn loan(value: &Value) -> Option<Loan> {
+fn loan(value: &Value) -> Option<&'static str> {
     match value.as_str() {
-        Some("in") => Some(Loan::In),
-        Some("out") => Some(Loan::Out),
+        Some("in") => Some("in"),
+        Some("out") => Some("out"),
         None => None,
         Some(other) => panic!("unknown loan {other:?}"),
     }
@@ -59,7 +59,14 @@ fn snapshot_matches_golden_file() {
             .iter()
             .map(player)
             .collect();
-        let status = Status::new(Some("2026-07-06".to_owned()), Some(1));
+        let status = Status::new(
+            Some(Date {
+                year: 2026,
+                month: 7,
+                day: 6,
+            }),
+            Some(1),
+        );
         let report = Report::from_players(status, &players, &config);
         let mut state = State::new(config, PathBuf::from("fm27.json"));
         state.publish(&report);

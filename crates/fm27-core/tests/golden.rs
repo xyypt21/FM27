@@ -5,13 +5,13 @@
 
 use std::fs;
 
-use fm27_core::{Config, Loan, Player, build, buy, plan, rate, sell};
+use fm27_core::{Config, Player, build, buy, plan, rate, sell};
 use serde_json::{Value, json};
 
-fn loan(value: &Value) -> Option<Loan> {
+fn loan(value: &Value) -> Option<&'static str> {
     match value.as_str() {
-        Some("in") => Some(Loan::In),
-        Some("out") => Some(Loan::Out),
+        Some("in") => Some("in"),
+        Some("out") => Some("out"),
         None => None,
         Some(other) => panic!("unknown loan {other:?}"),
     }
@@ -49,7 +49,7 @@ fn player_json(player: &Player) -> Value {
         "current_ability": player.current_ability,
         "potential_ability": player.potential_ability,
         "positions": player.positions,
-        "loan": player.loan.map(Loan::as_str),
+        "loan": player.loan,
         "ceiling": player.ceiling,
         "expected_pa": player.expected_pa,
         "expected_ca": player.expected_ca,

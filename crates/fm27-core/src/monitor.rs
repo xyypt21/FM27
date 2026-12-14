@@ -46,9 +46,9 @@ impl std::error::Error for MonthError {}
 
 /// 判断游戏是否已经读档。
 ///
-/// 年月和存档计数是一次读到的：年、月、存档计数都可用时才算已读档。
+/// 日期和存档计数都可用时才算已读档。
 pub fn is_loaded(status: &Status) -> bool {
-    status.year.is_some() && status.month.is_some() && status.loads.is_some()
+    status.date.is_some() && status.loads.is_some()
 }
 
 /// 返回月份前进的步数。
@@ -65,17 +65,19 @@ pub fn month_step(previous: &Status, current: &Status) -> Result<i32, MonthError
     if !(is_loaded(previous) && is_loaded(current)) {
         return Err(MonthError::NotLoaded);
     }
-    let gap = (current.year.unwrap() - previous.year.unwrap()) * 12 + current.month.unwrap()
-        - previous.month.unwrap();
+    let previous_date = previous.date.expect("loaded status has a date");
+    let current_date = current.date.expect("loaded status has a date");
+    let gap =
+        (current_date.year - previous_date.year) * 12 + current_date.month - previous_date.month;
     match gap {
         0 | 1 => Ok(gap),
         gap if gap > 1 => Err(MonthError::Jump {
-            previous: previous.game_date.clone().unwrap_or_default(),
-            current: current.game_date.clone().unwrap_or_default(),
+            previous: previous_date.to_string(),
+            current: current_date.to_string(),
         }),
         _ => Err(MonthError::Back {
-            previous: previous.game_date.clone().unwrap_or_default(),
-            current: current.game_date.clone().unwrap_or_default(),
+            previous: previous_date.to_string(),
+            current: current_date.to_string(),
         }),
     }
 }

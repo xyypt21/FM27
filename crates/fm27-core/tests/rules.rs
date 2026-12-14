@@ -1,10 +1,25 @@
 //! 规则层的单元测试，逐项对应 Python 版本的测试。
 
 use fm27_core::{
-    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation, Loan, MonthError, Player,
+    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Date, Formation, MonthError, Player,
     Status, build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
     validate_boost,
 };
+
+fn status(date: Option<&str>, loads: Option<i64>) -> Status {
+    let date = date.map(|text| {
+        let parts: Vec<i32> = text
+            .split('-')
+            .map(|part| part.parse().expect("date part"))
+            .collect();
+        Date {
+            year: parts[0],
+            month: parts[1],
+            day: parts[2],
+        }
+    });
+    Status::new(date, loads)
+}
 
 fn ages() -> (i32, i32, i32, i32) {
     DEFAULT_AGES
@@ -316,9 +331,9 @@ fn a_player_can_appear_in_several_positions() {
 #[test]
 fn build_leaves_out_players_loaned_to_another_club() {
     let mut loan_in = rated_player(3, 140, &["dc"], 200, 200);
-    loan_in.loan = Some(Loan::In);
+    loan_in.loan = Some("in");
     let mut loan_out = rated_player(2, 130, &["dc"], 200, 200);
-    loan_out.loan = Some(Loan::Out);
+    loan_out.loan = Some("out");
     let players = [rated_player(1, 120, &["dc"], 200, 200), loan_out, loan_in];
     let dc: Vec<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
@@ -545,7 +560,7 @@ fn sell_ignores_players_already_in_the_lineup() {
 #[test]
 fn sell_ignores_players_loaned_to_another_club() {
     let mut player = rated_player(1, 100, &["dc"], 240, 200);
-    player.loan = Some(Loan::Out);
+    player.loan = Some("out");
     let rows = sell_rows();
     let threshold = buy(&rows).0;
     assert!(sell(&[player], &rows, ages(), threshold).is_empty());
@@ -559,23 +574,22 @@ fn sell_needs_a_buy_threshold_for_the_ninety_age_rule() {
 
 #[test]
 fn status_requires_a_date_and_a_load_count() {
-    assert!(is_loaded(&Status::new(Some("2026-07-13".into()), Some(3))));
-    assert!(!is_loaded(&Status::new(None, Some(3))));
-    assert!(!is_loaded(&Status::new(Some("2026-07-13".into()), None)));
-    assert!(!is_loaded(&Status::new(Some("not a date".into()), Some(3))));
+    assert!(is_loaded(&status(Some("2026-07-13"), Some(3))));
+    assert!(!is_loaded(&status(None, Some(3))));
+    assert!(!is_loaded(&status(Some("2026-07-13"), None)));
 }
 
 #[test]
 fn status_measures_the_month_gap() {
-    let previous = Status::new(Some("2026-07-13".into()), Some(3));
+    let previous = status(Some("2026-07-13"), Some(3));
     assert_eq!(
-        month_step(&previous, &Status::new(Some("2026-08-13".into()), Some(3))),
+        month_step(&previous, &status(Some("2026-08-13"), Some(3))),
         Ok(1)
     );
     assert_eq!(
         month_step(
-            &Status::new(Some("2026-12-03".into()), Some(3)),
-            &Status::new(Some("2027-01-03".into()), Some(3))
+            &status(Some("2026-12-03"), Some(3)),
+            &status(Some("2027-01-03"), Some(3))
         ),
         Ok(1)
     );
@@ -585,16 +599,13 @@ fn status_measures_the_month_gap() {
 #[test]
 fn status_rejects_a_status_that_is_not_loaded() {
     assert_eq!(
-        month_step(
-            &Status::new(None, Some(3)),
-            &Status::new(Some("2026-08-13".into()), Some(3))
-        ),
+        month_step(&status(None, Some(3)), &status(Some("2026-08-13"), Some(3))),
         Err(MonthError::NotLoaded)
     );
     assert_eq!(
         month_step(
-            &Status::new(Some("2026-07-13".into()), Some(3)),
-            &Status::new(Some("2026-08-13".into()), None)
+            &status(Some("2026-07-13"), Some(3)),
+            &status(Some("2026-08-13"), None)
         ),
         Err(MonthError::NotLoaded)
     );
@@ -602,35 +613,29 @@ fn status_rejects_a_status_that_is_not_loaded() {
 
 #[test]
 fn status_detects_a_changed_save_counter() {
-    let previous = Status::new(Some("2026-07-13".into()), Some(7));
+    let previous = status(Some("2026-07-13"), Some(7));
     assert!(load_changed(
         &previous,
-        &Status::new(Some("2026-07-13".into()), Some(8))
+        &status(Some("2026-07-13"), Some(8))
     ));
     assert!(load_changed(
         &previous,
-        &Status::new(Some("2026-07-13".into()), Some(1))
+        &status(Some("2026-07-13"), Some(1))
     ));
     assert!(!load_changed(
         &previous,
-        &Status::new(Some("2026-07-13".into()), Some(7))
+        &status(Some("2026-07-13"), Some(7))
     ));
-    assert!(!load_changed(
-        &previous,
-        &Status::new(Some("2026-07-13".into()), None)
-    ));
-    assert!(!load_changed(
-        &Status::new(Some("2026-07-13".into()), None),
-        &previous
-    ));
+    assert!(!load_changed(&previous, &status(Some("2026-07-13"), None)));
+    assert!(!load_changed(&status(Some("2026-07-13"), None), &previous));
 }
 
 #[test]
 fn status_a_month_jump_is_an_error() {
     assert!(matches!(
         month_step(
-            &Status::new(Some("2026-07-13".into()), Some(3)),
-            &Status::new(Some("2026-09-13".into()), Some(3))
+            &status(Some("2026-07-13"), Some(3)),
+            &status(Some("2026-09-13"), Some(3))
         ),
         Err(MonthError::Jump { .. })
     ));
@@ -640,8 +645,8 @@ fn status_a_month_jump_is_an_error() {
 fn status_a_backwards_date_is_an_error() {
     assert!(matches!(
         month_step(
-            &Status::new(Some("2026-09-13".into()), Some(3)),
-            &Status::new(Some("2026-07-13".into()), Some(3))
+            &status(Some("2026-09-13"), Some(3)),
+            &status(Some("2026-07-13"), Some(3))
         ),
         Err(MonthError::Back { .. })
     ));

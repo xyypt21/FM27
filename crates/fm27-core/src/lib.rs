@@ -24,5 +24,5 @@ pub use growth::{Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, forecast, plan, rate
 pub use lineup::{
     BUY_BOTTOM_PERCENT, BuyRow, GK_SLOTS, LineupRow, SellRow, build, buy, sell, slots,
 };
-pub use model::{CaChange, Loan, Player, Status};
+pub use model::{CaChange, Date, LOAN_IN, LOAN_OUT, Player, Status};
 pub use monitor::{MonthError, is_loaded, load_changed, month_step};

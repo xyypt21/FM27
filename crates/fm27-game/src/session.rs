@@ -72,15 +72,16 @@ impl Game {
     /// 日期格式是 `YYYY-MM-DD`，同时解析出年月供月份比较使用。存档计数是上游的
     /// `u64`，超出 `i64` 的情况不可能出现，转换失败时按未读到处理。
     pub fn status(&self) -> Status {
-        let game_date = self
-            .session
-            .game_date()
-            .map(|date| format!("{:04}-{:02}-{:02}", date.year, date.month, date.day));
+        let date = self.session.game_date().map(|date| fm27_core::Date {
+            year: i32::from(date.year),
+            month: i32::from(date.month),
+            day: i32::from(date.day),
+        });
         let loads = self
             .session
             .loads()
             .and_then(|value| i64::try_from(value).ok());
-        Status::new(game_date, loads)
+        Status::new(date, loads)
     }
 
     /// 人类经理控制的所有球队的球员，每名球员按 UID 只出现一次。

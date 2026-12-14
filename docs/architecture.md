@@ -28,7 +28,7 @@ debug 产物是 `target/debug/fm27.exe`。游戏必须先加载存档；进程�
 | `growth.rs` | 年龄档上限、EPA、ECA 和增长计划。 |
 | `lineup.rs` | 阵容表、Buy 顺序和 Sell 候选。 |
 | `monitor.rs` | 读档判断、月份前进和存档切换。 |
-| `model.rs` | `Status`、`Player`、`CaChange` 和租借方向。 |
+| `model.rs` | `Status`、`Date`、`Player`、`CaChange` 和租借方向。 |
 
 规则测试分两层：`tests/rules.rs` 逐项覆盖规则，`tests/golden.rs` 读取 `tests/fixtures/golden.json`，和迁移前的实现逐字段对拍。fixture 是从旧实现生成后固定下来的对照数据，包含默认和自定义两组合成输入，以及 `roster.json` 里的一份匿名化真实名单。`fm27-app` 的 `tests/snapshot.rs` 用同一份 fixture 检查 `/api/state` 快照。
 

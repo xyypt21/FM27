@@ -6,11 +6,11 @@
 
 ## 0. 准备
 
-- [ ] `git status` 干净，或在已知分支上
-- [ ] `cargo fmt --all -- --check`
-- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
-- [ ] `cargo test --workspace`
-- [ ] 先读 `docs/architecture.md` 的模块图和边界
+- [x] `git status` 干净，或在已知分支上
+- [x] `cargo fmt --all -- --check`
+- [x] `cargo clippy --workspace --all-targets -- -D warnings`
+- [x] `cargo test --workspace`
+- [x] 先读 `docs/architecture.md` 的模块图和边界
 
 只想看本次改动时，先看 diff：
 
@@ -25,8 +25,8 @@ git diff main...rust-only --stat
 
 - [ ] `Player.age` 是十分之一年，`age_text()` 只做整除和小数位
 - [ ] `Player.address` / `kind` 只给游戏层使用
-- [ ] `Status::new` 只接受三段 `-` 分隔的日期，否则年月为 `None`
-- [ ] `Loan::In` / `Loan::Out` 和 `"in"` / `"out"` 一一对应
+- [ ] `Status` 的 `date` 是 `Option<Date>`，`date_text()` 输出 `YYYY-MM-DD`
+- [ ] `Player::loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
 
 ### `src/config.rs`
 
@@ -168,5 +168,5 @@ git diff main...rust-only --stat
 记录发现的问题和建议：
 
 | 位置 | 级别 | 说明 | 状态 |
-| --- | --- | --- | --- |
-|  |  |  |  |
+| ---- | ---- | ---- | ---- |
+|      |      |      |      |

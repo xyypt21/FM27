@@ -160,6 +160,6 @@ fn write_changes(game: &mut Option<Game>, changes: &[CaChange]) -> Result<usize,
 }
 
 /// 返回日志里的日期；已读档时总会有日期。
-fn date(status: &Status) -> &str {
-    status.game_date.as_deref().unwrap_or("unknown")
+fn date(status: &Status) -> String {
+    status.date_text().unwrap_or_else(|| "unknown".to_owned())
 }
