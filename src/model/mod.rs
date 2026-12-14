@@ -13,23 +13,11 @@
 //! `plan` 再把需要写入的球员变成 [`CaChange`]；`lineup` 和 `report` 只负责填充结果
 //! 结构。
 
-/// CA、PA 和单次 CA 增量的下限。
-pub const ABILITY_MIN: u16 = 1;
-
-/// CA、PA 和单次 CA 增量的上限。
-pub const ABILITY_MAX: u16 = 200;
-
-/// 年龄下限，单位整年。
-pub const AGE_MIN: u16 = 1;
-
-/// 年龄上限，单位整年。
-pub const AGE_MAX: u16 = 100;
-
 mod player;
 mod result;
 mod status;
 
-pub use player::Player;
+pub use player::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Loan, Player};
 pub use result::{BuyRow, CaChange, LineupRow, Report, SellRow};
 pub use status::Status;
-pub(crate) use status::format_date;
+pub(crate) use status::date_text;

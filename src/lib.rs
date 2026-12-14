@@ -35,7 +35,7 @@ pub use fmlibre_core::FmDate;
 pub use growth::{Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, forecast, plan, rate};
 pub use lineup::{BUY_BOTTOM_PERCENT, GK_SLOTS, build, buy, sell, slots};
 pub use model::{
-    ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, BuyRow, CaChange, LineupRow, Player, Report,
+    ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, BuyRow, CaChange, LineupRow, Loan, Player, Report,
     SellRow, Status,
 };
 pub use monitor::{MonthError, is_loaded, load_changed, month_step};

@@ -1,15 +1,23 @@
 //! 球员数据和数值校验。
 
-use super::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
+pub const ABILITY_MIN: u16 = 1;
+pub const ABILITY_MAX: u16 = 200;
+pub const AGE_MIN: u16 = 1;
+pub const AGE_MAX: u16 = 100;
+
+/// 租借方向。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loan {
+    /// 租入。
+    In,
+    /// 租出。
+    Out,
+}
 
 /// Rust 读出的球员。
 ///
 /// `age_tenths` 单位是十分之一年，由读取层按出生日期和游戏日期算好后填入。
-/// `ceiling`、`expected_pa` 和 `expected_ca` 由 [`crate::growth::rate`] 填入，
-/// 初始为 `0`。
-///
-/// 年龄和能力用无符号类型：内存里就是 `u16`，合法范围也非负。增长公式需要更宽的
-/// 中间值时在 [`crate::growth`] 内部转成 `i32`，算完再收回 `u16`。
+/// `ceiling`、`expected_pa` 和 `expected_ca` 由增长计算填入，初始为 `0`。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Player {
     /// 游戏里的球员 UID。
@@ -28,8 +36,8 @@ pub struct Player {
     pub potential_ability: u16,
     /// 能踢的位置，按评分从高到低。
     pub positions: Vec<String>,
-    /// 租借方向：`Some("in")` 租入，`Some("out")` 租出，`None` 不是租借。
-    pub loan: Option<&'static str>,
+    /// 租借方向；`None` 表示没有租借。
+    pub loan: Option<Loan>,
     /// 年龄档上限和 EPA 取小后的最终上限。
     pub ceiling: u16,
     /// 预期 PA（EPA）。
@@ -41,7 +49,7 @@ pub struct Player {
 impl Player {
     /// 返回一位小数的年龄，例如 `"24.5"`。
     ///
-    /// 只做整数除法和取模，不四舍五入；`240` 显示为 `"24.0"`。
+    /// 只做整数除法和取模，不四舍五入。
     pub fn age_text(&self) -> String {
         format!("{}.{}", self.age_tenths / 10, self.age_tenths % 10)
     }
@@ -53,26 +61,21 @@ impl Player {
 
     /// 判断球员是否被租到别的球队。
     pub fn is_loaned_out(&self) -> bool {
-        self.loan == Some("out")
+        self.loan == Some(Loan::Out)
     }
 
-    /// 检查数值字段是否在合法范围。
-    ///
-    /// 年龄必须在 `1.0..=100.0`，CA 和 PA 必须在 `1..=200`，且 CA 不能高于 PA。
-    /// 规则层默认信任输入；这个方法给读取边界和测试使用。
-    ///
-    /// # Errors
-    ///
-    /// 年龄、CA 或 PA 越界，或 CA 高于 PA 时返回一条可读说明。
+    /// 检查年龄、CA 和 PA 是否在合法范围。
     pub fn validate(&self) -> Result<(), String> {
         let age_min = AGE_MIN * 10;
         let age_max = AGE_MAX * 10;
+
         if !(age_min..=age_max).contains(&self.age_tenths) {
             return Err(format!(
                 "age {} is outside {AGE_MIN}.0..={AGE_MAX}.0",
                 self.age_text()
             ));
         }
+
         for (label, value) in [("CA", self.current_ability), ("PA", self.potential_ability)] {
             if !(ABILITY_MIN..=ABILITY_MAX).contains(&value) {
                 return Err(format!(
@@ -80,12 +83,14 @@ impl Player {
                 ));
             }
         }
+
         if self.current_ability > self.potential_ability {
             return Err(format!(
                 "CA {} is higher than PA {}",
                 self.current_ability, self.potential_ability
             ));
         }
+
         Ok(())
     }
 }

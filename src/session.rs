@@ -69,13 +69,12 @@ impl Game {
 
     /// 读取当前游戏日期和存档计数；读不到的字段是 `None`。
     ///
-    /// 日期来自上游的 `FmDate`。存档计数是上游的 `u64`，超出 `i64` 的情况不可能出现，
-    /// 转换失败时按未读到处理。
+    /// 日期来自上游的 `FmDate`。存档计数是上游的 `u64`，超出 `u16` 的情况按未读到处理。
     pub fn status(&self) -> Status {
         let loads = self
             .session
             .loads()
-            .and_then(|value| i64::try_from(value).ok());
+            .and_then(|value| u16::try_from(value).ok());
         Status {
             date: self.session.game_date(),
             loads,

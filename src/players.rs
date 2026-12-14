@@ -14,7 +14,7 @@
 //!
 //! 定宽读写见 [`crate::memory`]，CA/PA 校验和年龄计算见 [`crate::ability`]。
 
-use crate::Player;
+use crate::{Loan, Player};
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, PLAYABLE_RATING, POSITIONS, Session, read_name_entry};
 
@@ -78,7 +78,7 @@ fn read_loan(
     object: u64,
     shift: u64,
     teams: &[u64],
-) -> Result<Option<&'static str>, String> {
+) -> Result<Option<Loan>, String> {
     let Some(contract) = session
         .loan_contract(object, shift)
         .map_err(|error| error.to_string())?
@@ -86,7 +86,11 @@ fn read_loan(
         return Ok(None);
     };
     let team = read_u64(&session.process, contract + session.layout.contract.team)?;
-    Ok(Some(if teams.contains(&team) { "in" } else { "out" }))
+    Ok(Some(if teams.contains(&team) {
+        Loan::In
+    } else {
+        Loan::Out
+    }))
 }
 
 /// 把 `object` 当作球员读取：先按 RTTI 类名选择偏移，再读取字段。

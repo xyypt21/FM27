@@ -5,7 +5,7 @@
 use fm27_app::controller::{Action, Controller};
 use fm27_app::{FmDate, Status};
 
-fn status(text: Option<&str>, loads: Option<i64>) -> Status {
+fn status(text: Option<&str>, loads: Option<u16>) -> Status {
     Status {
         date: text.map(|text| {
             let parts: Vec<u16> = text

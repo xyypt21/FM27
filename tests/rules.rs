@@ -1,12 +1,12 @@
 //! 规则层的单元测试，逐项对应 Python 版本的测试。
 
 use fm27_app::{
-    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, FmDate, Formation, MonthError, Player,
-    Status, build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
-    validate_boost,
+    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, FmDate, Formation, Loan, MonthError,
+    Player, Status, build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell,
+    slots, validate_boost,
 };
 
-fn status(text: Option<&str>, loads: Option<i64>) -> Status {
+fn status(text: Option<&str>, loads: Option<u16>) -> Status {
     Status {
         date: text.map(|text| {
             let parts: Vec<u16> = text
@@ -374,9 +374,9 @@ fn a_player_can_appear_in_several_positions() {
 #[test]
 fn build_leaves_out_players_loaned_to_another_club() {
     let mut loan_in = rated_player(3, 140, &["dc"], 200, 200);
-    loan_in.loan = Some("in");
+    loan_in.loan = Some(Loan::In);
     let mut loan_out = rated_player(2, 130, &["dc"], 200, 200);
-    loan_out.loan = Some("out");
+    loan_out.loan = Some(Loan::Out);
     let players = [rated_player(1, 120, &["dc"], 200, 200), loan_out, loan_in];
     let dc: Vec<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
@@ -607,7 +607,7 @@ fn sell_ignores_players_already_in_the_lineup() {
 #[test]
 fn sell_ignores_players_loaned_to_another_club() {
     let mut player = rated_player(1, 100, &["dc"], 240, 200);
-    player.loan = Some("out");
+    player.loan = Some(Loan::Out);
     let rows = sell_rows();
     let threshold = buy(&rows).0;
     assert!(sell(&[player], &rows, ages(), threshold).is_empty());

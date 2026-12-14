@@ -21,7 +21,7 @@ pub struct StatusView {
     /// `YYYY-MM-DD`；未读档时为 `None`。
     pub game_date: Option<String>,
     /// 读过的存档数；未读档时为 `None`。
-    pub loads: Option<i64>,
+    pub loads: Option<u16>,
 }
 
 /// 快照里的 Buy 行。
@@ -164,7 +164,10 @@ impl State {
         changes.sort_by_key(|change| change.player.age_tenths);
         self.snapshot = Snapshot {
             status: Some(StatusView {
-                game_date: report.status.date_text(),
+                game_date: report
+                    .status
+                    .date
+                    .map(|date| crate::model::date_text(&date)),
                 loads: report.status.loads,
             }),
             buy_threshold: report.buy_threshold,
