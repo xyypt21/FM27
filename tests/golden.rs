@@ -31,36 +31,36 @@ fn player(value: &Value) -> Player {
         .iter()
         .map(|position| position.as_str().expect("position").to_owned())
         .collect::<Vec<_>>();
-    let mut player = Player::new_unchecked(
+    Player {
         uid,
         name,
+        address: value["address"].as_u64().expect("address"),
+        kind: value["kind"].as_u64(),
         age_tenths,
         current_ability,
         potential_ability,
         positions,
-    );
-    player.set_identity(
-        value["address"].as_u64().expect("address"),
-        value["kind"].as_u64(),
-    );
-    player.set_loan(loan(&value["loan"]));
-    player
+        loan: loan(&value["loan"]),
+        ceiling: 0,
+        expected_pa: 0,
+        expected_ca: 0,
+    }
 }
 
 fn player_json(player: &Player) -> Value {
     json!({
-        "uid": player.uid(),
-        "name": player.name(),
-        "address": player.address(),
-        "kind": player.kind(),
-        "age": player.age_tenths(),
-        "current_ability": player.current_ability(),
-        "potential_ability": player.potential_ability(),
-        "positions": player.positions(),
-        "loan": player.loan(),
-        "ceiling": player.ceiling(),
-        "expected_pa": player.expected_pa(),
-        "expected_ca": player.expected_ca(),
+        "uid": player.uid,
+        "name": player.name,
+        "address": player.address,
+        "kind": player.kind,
+        "age": player.age_tenths,
+        "current_ability": player.current_ability,
+        "potential_ability": player.potential_ability,
+        "positions": player.positions,
+        "loan": player.loan,
+        "ceiling": player.ceiling,
+        "expected_pa": player.expected_pa,
+        "expected_ca": player.expected_ca,
     })
 }
 
@@ -96,7 +96,7 @@ fn matches_golden_file() {
 
         let changes: Vec<Value> = plan(&rated, config.delta())
             .into_iter()
-            .map(|change| json!({"uid": change.player().uid(), "new_ca": change.new_ca()}))
+            .map(|change| json!({"uid": change.player.uid, "new_ca": change.new_ca}))
             .collect();
         assert_eq!(Value::Array(changes), scenario["plan"], "{name}: plan");
 
@@ -105,13 +105,13 @@ fn matches_golden_file() {
             .iter()
             .map(|row| {
                 json!({
-                    "position": row.position(),
-                    "slot": row.slot(),
-                    "uid": row.uid(),
-                    "name": row.name(),
-                    "age": row.age(),
-                    "expected_ca": row.expected_ca(),
-                    "expected_pa": row.expected_pa(),
+                    "position": row.position,
+                    "slot": row.slot,
+                    "uid": row.uid,
+                    "name": row.name,
+                    "age": row.age,
+                    "expected_ca": row.expected_ca,
+                    "expected_pa": row.expected_pa,
                 })
             })
             .collect();
@@ -124,7 +124,7 @@ fn matches_golden_file() {
         let (threshold, buys) = buy(&rows);
         let buys_json: Vec<Value> = buys
             .iter()
-            .map(|row| json!({"position": row.position(), "score": row.score()}))
+            .map(|row| json!({"position": row.position, "score": row.score}))
             .collect();
         assert_eq!(
             json!({"threshold": threshold, "rows": buys_json}),
@@ -137,11 +137,11 @@ fn matches_golden_file() {
             .iter()
             .map(|row| {
                 json!({
-                    "name": row.name(),
-                    "age": row.age(),
-                    "positions": row.positions(),
-                    "expected_ca": row.expected_ca(),
-                    "expected_pa": row.expected_pa(),
+                    "name": row.name,
+                    "age": row.age,
+                    "positions": row.positions,
+                    "expected_ca": row.expected_ca,
+                    "expected_pa": row.expected_pa,
                 })
             })
             .collect();

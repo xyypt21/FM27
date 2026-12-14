@@ -63,7 +63,7 @@ pub fn watch(state: Arc<RwLock<State>>) {
             }
         };
 
-        match controller.check(report.status()) {
+        match controller.check(&report.status) {
             Action::Wait => state
                 .write()
                 .expect("state lock")
@@ -71,13 +71,13 @@ pub fn watch(state: Arc<RwLock<State>>) {
             Action::StillWaiting => {}
             Action::Start => state.write().expect("state lock").log(format!(
                 "watching from {}; loaded {} players",
-                date(report.status()),
-                report.player_count()
+                date(&report.status),
+                report.player_count
             )),
             Action::Reload => state.write().expect("state lock").log(format!(
                 "save loaded; reloaded {} players, baseline reset to {}",
-                report.player_count(),
-                date(report.status())
+                report.player_count,
+                date(&report.status)
             )),
             Action::Nothing => {}
             Action::Reset(error) => state
@@ -111,8 +111,8 @@ fn read_report(state: &Arc<RwLock<State>>, game: Option<&Game>) -> Result<Report
 /// 空计划只记录一行日志。写入前建立读写会话，写完整批后恢复只读会话；恢复失败时保留
 /// 读写会话继续读取，只写标准错误。任一条写入失败视为致命错误，记录日志后退出。
 fn grow(state: &Arc<RwLock<State>>, game: &mut Option<Game>, report: &Report) {
-    let status = date(report.status());
-    if report.changes().is_empty() {
+    let status = date(&report.status);
+    if report.changes.is_empty() {
         state
             .write()
             .expect("state lock")
@@ -120,7 +120,7 @@ fn grow(state: &Arc<RwLock<State>>, game: &mut Option<Game>, report: &Report) {
         return;
     }
 
-    match write_changes(game, report.changes()) {
+    match write_changes(game, &report.changes) {
         Ok(written) => state
             .write()
             .expect("state lock")

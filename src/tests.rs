@@ -87,7 +87,22 @@ fn clamps_february_29_in_non_leap_years() {
 #[test]
 fn accepts_abilities_from_one_to_two_hundred() {
     let valid = |ca: u16, pa: u16| {
-        Player::new(1, "Player", 200, ca, pa, std::iter::empty::<&str>()).is_ok()
+        Player {
+            uid: 1,
+            name: "Player".to_owned(),
+            address: 0,
+            kind: Some(0),
+            age_tenths: 200,
+            current_ability: ca,
+            potential_ability: pa,
+            positions: Vec::new(),
+            loan: None,
+            ceiling: 0,
+            expected_pa: 0,
+            expected_ca: 0,
+        }
+        .validate()
+        .is_ok()
     };
     assert!(valid(1, 1));
     assert!(valid(100, 100));

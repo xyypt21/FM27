@@ -42,10 +42,10 @@ pub fn build(players: &[Player], formation: &Formation) -> Vec<LineupRow> {
         .collect();
     ranked.sort_by(|left, right| {
         right
-            .expected_ca()
-            .cmp(&left.expected_ca())
-            .then_with(|| right.expected_pa().cmp(&left.expected_pa()))
-            .then_with(|| left.name().cmp(right.name()))
+            .expected_ca
+            .cmp(&left.expected_ca)
+            .then_with(|| right.expected_pa.cmp(&left.expected_pa))
+            .then_with(|| left.name.cmp(&right.name))
     });
 
     let mut rows = Vec::new();
@@ -61,32 +61,32 @@ pub fn build(players: &[Player], formation: &Formation) -> Vec<LineupRow> {
             .collect();
         let mut selected: Vec<&Player> = eligible.iter().copied().take(capacity - 1).collect();
         if eligible.len() > selected.len() {
-            let chosen: HashSet<u32> = selected.iter().map(|player| player.uid()).collect();
+            let chosen: HashSet<u32> = selected.iter().map(|player| player.uid).collect();
             let mut by_epa = eligible.clone();
             by_epa.sort_by(|left, right| {
                 right
-                    .expected_pa()
-                    .cmp(&left.expected_pa())
-                    .then_with(|| right.expected_ca().cmp(&left.expected_ca()))
-                    .then_with(|| left.name().cmp(right.name()))
+                    .expected_pa
+                    .cmp(&left.expected_pa)
+                    .then_with(|| right.expected_ca.cmp(&left.expected_ca))
+                    .then_with(|| left.name.cmp(&right.name))
             });
             if let Some(wildcard) = by_epa
                 .into_iter()
-                .find(|player| !chosen.contains(&player.uid()))
+                .find(|player| !chosen.contains(&player.uid))
             {
                 selected.push(wildcard);
             }
         }
         for (index, player) in selected.into_iter().enumerate() {
-            rows.push(LineupRow::new(
-                position.to_owned(),
-                u16::try_from(index + 1).expect("slot fits u16"),
-                player.uid(),
-                player.name().to_owned(),
-                player.age_text(),
-                player.expected_ca(),
-                player.expected_pa(),
-            ));
+            rows.push(LineupRow {
+                position: position.to_owned(),
+                slot: u16::try_from(index + 1).expect("slot fits u16"),
+                uid: player.uid,
+                name: player.name.clone(),
+                age: player.age_text(),
+                expected_ca: player.expected_ca,
+                expected_pa: player.expected_pa,
+            });
         }
     }
     rows
@@ -106,23 +106,23 @@ pub fn buy(rows: &[LineupRow]) -> (Option<u16>, Vec<BuyRow>) {
     if rows.is_empty() {
         return (None, Vec::new());
     }
-    let mut epas: Vec<u16> = rows.iter().map(|row| row.expected_pa()).collect();
+    let mut epas: Vec<u16> = rows.iter().map(|row| row.expected_pa).collect();
     epas.sort_unstable();
     let threshold = epas[epas.len() * BUY_BOTTOM_PERCENT / 100];
     let mut scores: Vec<(String, u16)> = Vec::new();
     for row in rows {
         let index = match scores
             .iter()
-            .position(|(position, _)| position == row.position())
+            .position(|(position, _)| position == &row.position)
         {
             Some(index) => index,
             None => {
-                scores.push((row.position().to_owned(), 0));
+                scores.push((row.position.to_owned(), 0));
                 scores.len() - 1
             }
         };
-        if row.expected_pa() < threshold {
-            scores[index].1 += threshold - row.expected_pa();
+        if row.expected_pa < threshold {
+            scores[index].1 += threshold - row.expected_pa;
         }
     }
     scores.retain(|(_, score)| *score != 0);
@@ -131,7 +131,7 @@ pub fn buy(rows: &[LineupRow]) -> (Option<u16>, Vec<BuyRow>) {
         Some(threshold),
         scores
             .into_iter()
-            .map(|(position, score)| BuyRow::new(position, score))
+            .map(|(position, score)| BuyRow { position, score })
             .collect(),
     )
 }
@@ -146,34 +146,32 @@ pub fn sell(
     ages: Ages,
     threshold: Option<u16>,
 ) -> Vec<SellRow> {
-    let listed: HashSet<u32> = rows.iter().map(|row| row.uid()).collect();
+    let listed: HashSet<u32> = rows.iter().map(|row| row.uid).collect();
     let (growth_age, ninety_age, _, _) = ages;
     let mut candidates: Vec<&Player> = players
         .iter()
         .filter(|player| !player.is_loaned_out())
-        .filter(|player| !listed.contains(&player.uid()))
+        .filter(|player| !listed.contains(&player.uid))
         .filter(|player| {
-            i32::from(player.age_tenths()) >= growth_age * 10
-                || (i32::from(player.age_tenths()) >= ninety_age * 10
-                    && threshold.is_some_and(|threshold| player.expected_pa() < threshold))
+            i32::from(player.age_tenths) >= growth_age * 10
+                || (i32::from(player.age_tenths) >= ninety_age * 10
+                    && threshold.is_some_and(|threshold| player.expected_pa < threshold))
         })
         .collect();
     candidates.sort_by(|left, right| {
         right
-            .age_tenths()
-            .cmp(&left.age_tenths())
-            .then_with(|| left.name().cmp(right.name()))
+            .age_tenths
+            .cmp(&left.age_tenths)
+            .then_with(|| left.name.cmp(&right.name))
     });
     candidates
         .into_iter()
-        .map(|player| {
-            SellRow::new(
-                player.name().to_owned(),
-                player.age_text(),
-                player.positions().to_vec(),
-                player.expected_ca(),
-                player.expected_pa(),
-            )
+        .map(|player| SellRow {
+            name: player.name.clone(),
+            age: player.age_text(),
+            positions: player.positions.clone(),
+            expected_ca: player.expected_ca,
+            expected_pa: player.expected_pa,
         })
         .collect()
 }

@@ -31,20 +31,20 @@ fn player(value: &Value) -> Player {
         .iter()
         .map(|position| position.as_str().expect("position").to_owned())
         .collect::<Vec<_>>();
-    let mut player = Player::new_unchecked(
+    Player {
         uid,
         name,
+        address: value["address"].as_u64().expect("address"),
+        kind: value["kind"].as_u64(),
         age_tenths,
         current_ability,
         potential_ability,
         positions,
-    );
-    player.set_identity(
-        value["address"].as_u64().expect("address"),
-        value["kind"].as_u64(),
-    );
-    player.set_loan(loan(&value["loan"]));
-    player
+        loan: loan(&value["loan"]),
+        ceiling: 0,
+        expected_pa: 0,
+        expected_ca: 0,
+    }
 }
 
 #[test]

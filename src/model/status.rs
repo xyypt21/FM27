@@ -6,9 +6,9 @@ use fmlibre_core::FmDate;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     /// 游戏内日期；没有日期时为 `None`。
-    date: Option<FmDate>,
+    pub date: Option<FmDate>,
     /// 游戏启动以来读过的存档数；读不到时为 `None`。
-    loads: Option<i64>,
+    pub loads: Option<i64>,
 }
 
 impl Status {
@@ -32,21 +32,6 @@ impl Status {
     /// 返回 `YYYY-MM-DD`；没有日期时返回 `None`。
     pub fn date_text(&self) -> Option<String> {
         self.date.map(format_date)
-    }
-
-    /// 游戏启动以来读过的存档数；读不到时为 `None`。
-    pub fn loads(&self) -> Option<i64> {
-        self.loads
-    }
-
-    /// 内部使用的日期；没有日期时为 `None`。
-    pub(crate) fn date(&self) -> Option<FmDate> {
-        self.date
-    }
-
-    /// 是否读到了日期。
-    pub(crate) fn has_date(&self) -> bool {
-        self.date.is_some()
     }
 }
 

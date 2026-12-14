@@ -48,7 +48,7 @@ impl std::error::Error for MonthError {}
 ///
 /// 日期和存档计数都可用时才算已读档。
 pub fn is_loaded(status: &Status) -> bool {
-    status.has_date() && status.loads().is_some()
+    status.date.is_some() && status.loads.is_some()
 }
 
 /// 返回月份前进的步数。
@@ -65,8 +65,8 @@ pub fn month_step(previous: &Status, current: &Status) -> Result<i32, MonthError
     if !(is_loaded(previous) && is_loaded(current)) {
         return Err(MonthError::NotLoaded);
     }
-    let previous_date = previous.date().expect("loaded status has a date");
-    let current_date = current.date().expect("loaded status has a date");
+    let previous_date = previous.date.expect("loaded status has a date");
+    let current_date = current.date.expect("loaded status has a date");
     let gap = (i32::from(current_date.year) - i32::from(previous_date.year)) * 12
         + i32::from(current_date.month)
         - i32::from(previous_date.month);
@@ -88,5 +88,5 @@ pub fn month_step(previous: &Status, current: &Status) -> Result<i32, MonthError
 /// 两次状态都已读档且 `loads` 不相等时返回 `true`；任一次没有读档时无法判断，
 /// 返回 `false`。
 pub fn load_changed(previous: &Status, current: &Status) -> bool {
-    is_loaded(previous) && is_loaded(current) && previous.loads() != current.loads()
+    is_loaded(previous) && is_loaded(current) && previous.loads != current.loads
 }

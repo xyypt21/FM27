@@ -12,152 +12,33 @@ use super::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
 /// 中间值时在 [`crate::growth`] 内部转成 `i32`，算完再收回 `u16`。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Player {
-    uid: u32,
-    name: String,
-    address: u64,
-    kind: Option<u64>,
-    age_tenths: u16,
-    current_ability: u16,
-    potential_ability: u16,
-    positions: Vec<String>,
-    loan: Option<&'static str>,
-    ceiling: u16,
-    expected_pa: u16,
-    expected_ca: u16,
+    /// 游戏里的球员 UID。
+    pub uid: u32,
+    /// 名和姓用空格连接。
+    pub name: String,
+    /// 球员对象地址；只在当前游戏进程内有效。
+    pub address: u64,
+    /// 人员区块偏移：`0` 是普通球员，`248` 是球员兼教练，`None` 是灰人。
+    pub kind: Option<u64>,
+    /// 年龄，单位十分之一年。
+    pub age_tenths: u16,
+    /// 当前能力 CA。
+    pub current_ability: u16,
+    /// 潜在能力 PA。
+    pub potential_ability: u16,
+    /// 能踢的位置，按评分从高到低。
+    pub positions: Vec<String>,
+    /// 租借方向：`Some("in")` 租入，`Some("out")` 租出，`None` 不是租借。
+    pub loan: Option<&'static str>,
+    /// 年龄档上限和 EPA 取小后的最终上限。
+    pub ceiling: u16,
+    /// 预期 PA（EPA）。
+    pub expected_pa: u16,
+    /// 一年后的预期 CA（ECA）。
+    pub expected_ca: u16,
 }
 
 impl Player {
-    /// 创建一名还没有计算上限、EPA 和 ECA 的球员，并校验年龄、CA 和 PA。
-    ///
-    /// 读取层和正常构造都应该用这个入口；测试需要故意构造越界值时用
-    /// [`Player::new_unchecked`]。
-    ///
-    /// # Errors
-    ///
-    /// 年龄不在 `1.0..=100.0`、CA/PA 不在 `1..=200`，或 CA 高于 PA 时返回错误。
-    pub fn new(
-        uid: u32,
-        name: impl Into<String>,
-        age_tenths: u16,
-        current_ability: u16,
-        potential_ability: u16,
-        positions: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Result<Self, String> {
-        let player = Self::new_unchecked(
-            uid,
-            name,
-            age_tenths,
-            current_ability,
-            potential_ability,
-            positions,
-        );
-        player.validate()?;
-        Ok(player)
-    }
-
-    /// 创建球员但不校验数值，只给测试和已知合法的调用方使用。
-    pub fn new_unchecked(
-        uid: u32,
-        name: impl Into<String>,
-        age_tenths: u16,
-        current_ability: u16,
-        potential_ability: u16,
-        positions: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        Self {
-            uid,
-            name: name.into(),
-            address: 0,
-            kind: Some(0),
-            age_tenths,
-            current_ability,
-            potential_ability,
-            positions: positions.into_iter().map(Into::into).collect(),
-            loan: None,
-            ceiling: 0,
-            expected_pa: 0,
-            expected_ca: 0,
-        }
-    }
-
-    /// 游戏里的球员 UID。
-    pub fn uid(&self) -> u32 {
-        self.uid
-    }
-
-    /// 名和姓用空格连接。
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// 球员对象地址；只在当前游戏进程内有效。
-    pub fn address(&self) -> u64 {
-        self.address
-    }
-
-    /// 人员区块偏移：`0` 是普通球员，`248` 是球员兼教练，`None` 是灰人。
-    pub fn kind(&self) -> Option<u64> {
-        self.kind
-    }
-
-    /// 年龄，单位十分之一年。
-    pub fn age_tenths(&self) -> u16 {
-        self.age_tenths
-    }
-
-    /// 当前能力 CA。
-    pub fn current_ability(&self) -> u16 {
-        self.current_ability
-    }
-
-    /// 潜在能力 PA。
-    pub fn potential_ability(&self) -> u16 {
-        self.potential_ability
-    }
-
-    /// 能踢的位置，按评分从高到低。
-    pub fn positions(&self) -> &[String] {
-        &self.positions
-    }
-
-    /// 租借方向：`Some("in")` 租入，`Some("out")` 租出，`None` 不是租借。
-    pub fn loan(&self) -> Option<&'static str> {
-        self.loan
-    }
-
-    /// 年龄档上限和 EPA 取小后的最终上限。
-    pub fn ceiling(&self) -> u16 {
-        self.ceiling
-    }
-
-    /// 预期 PA（EPA）。
-    pub fn expected_pa(&self) -> u16 {
-        self.expected_pa
-    }
-
-    /// 一年后的预期 CA（ECA）。
-    pub fn expected_ca(&self) -> u16 {
-        self.expected_ca
-    }
-
-    /// 填入球员对象地址和人员区块偏移；只由读取层调用。
-    pub fn set_identity(&mut self, address: u64, kind: Option<u64>) {
-        self.address = address;
-        self.kind = kind;
-    }
-
-    /// 设置租借方向；只由读取层和测试调用。
-    pub fn set_loan(&mut self, loan: Option<&'static str>) {
-        self.loan = loan;
-    }
-
-    /// 填入增长预测；只由 [`crate::growth::rate`] 调用。
-    pub fn set_projection(&mut self, ceiling: u16, expected_pa: u16, expected_ca: u16) {
-        self.ceiling = ceiling;
-        self.expected_pa = expected_pa;
-        self.expected_ca = expected_ca;
-    }
-
     /// 返回一位小数的年龄，例如 `"24.5"`。
     ///
     /// 只做整数除法和取模，不四舍五入；`240` 显示为 `"24.0"`。

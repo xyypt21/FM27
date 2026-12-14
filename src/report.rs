@@ -9,15 +9,15 @@ use crate::{Config, Player, Status, build, buy, plan, rate, sell};
 impl Report {
     /// 未读档时的空结果。
     pub fn empty(status: Status) -> Self {
-        Self::new(
+        Self {
             status,
-            Vec::new(),
-            Vec::new(),
-            None,
-            Vec::new(),
-            Vec::new(),
-            0,
-        )
+            changes: Vec::new(),
+            lines: Vec::new(),
+            buy_threshold: None,
+            buys: Vec::new(),
+            sells: Vec::new(),
+            player_count: 0,
+        }
     }
 
     /// 用当前配置读取球员，算出增长计划、阵容、Buy 和 Sell。
@@ -28,15 +28,14 @@ impl Report {
         let rows = build(&rated, config.formation());
         let (buy_threshold, buys) = buy(&rows);
         let sells = sell(&rated, &rows, config.ages(), buy_threshold);
-        let player_count = rated.len();
-        Self::new(
+        Self {
             status,
-            plan(&rated, config.delta()),
-            rows,
+            changes: plan(&rated, config.delta()),
+            lines: rows,
             buy_threshold,
             buys,
             sells,
-            player_count,
-        )
+            player_count: rated.len(),
+        }
     }
 }
