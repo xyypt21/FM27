@@ -15,7 +15,7 @@ def report(
     sells: tuple[SellRow, ...] = (),
 ) -> Report:
     threshold, buys = buy(lines)
-    return Report(status, changes, lines, threshold, buys, sells)
+    return Report(status, changes, lines, threshold, buys, sells, 0)
 
 
 class FakeController:
