@@ -1,9 +1,9 @@
 //! 一轮读取结果：状态、增长计划、阵容、Buy 和 Sell。
 //!
-//! 这里只组合 [`fm27_core`] 的纯函数，不读游戏也不写 CA。读取层把球员交进来，
+//! 这里只组合 [`crate`] 的纯函数，不读游戏也不写 CA。读取层把球员交进来，
 //! 页面层再把 [`Report`] 转成快照。
 
-use fm27_core::{
+use crate::{
     BuyRow, CaChange, Config, LineupRow, Player, SellRow, Status, build, buy, plan, rate, sell,
 };
 

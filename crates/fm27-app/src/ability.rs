@@ -6,7 +6,7 @@
 //! 单位，截断到一位小数；不足一年的部分统一按 365 天折算，忽略闰年。这个近似只
 //! 影响小数部分，显示到一位小数时误差可接受。
 
-use fm27_core::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
+use crate::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
 use fmlibre_core::FmDate;
 
 /// 年龄小数部分按每年 365 天折算，忽略闰年；显示到一位小数时误差可接受。

@@ -14,7 +14,7 @@
 //!
 //! 定宽读写见 [`crate::memory`]，CA/PA 校验和年龄计算见 [`crate::ability`]。
 
-use fm27_core::Player;
+use crate::Player;
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, PLAYABLE_RATING, POSITIONS, Session, read_name_entry};
 

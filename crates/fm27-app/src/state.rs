@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use fm27_core::{Config, POSITIONS};
+use crate::{Config, POSITIONS};
 use serde::Serialize;
 
 use crate::page;

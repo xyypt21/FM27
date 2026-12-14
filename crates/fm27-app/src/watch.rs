@@ -11,8 +11,8 @@ use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 
-use fm27_core::{CaChange, Status, is_loaded};
-use fm27_game::Game;
+use crate::session::Game;
+use crate::{CaChange, Status, is_loaded};
 
 use crate::controller::{Action, Controller};
 use crate::report::Report;

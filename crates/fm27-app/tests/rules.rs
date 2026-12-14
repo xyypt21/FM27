@@ -1,6 +1,6 @@
 //! 规则层的单元测试，逐项对应 Python 版本的测试。
 
-use fm27_core::{
+use fm27_app::{
     Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation, MonthError, Player, Status,
     build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
     validate_boost,
@@ -225,7 +225,7 @@ fn plan_young_players_keep_growing_toward_epa() {
 #[test]
 fn default_formation_adds_up_to_eleven() {
     let total: u16 = DEFAULT_FORMATION.iter().map(|(_, count)| count).sum();
-    assert_eq!(u32::from(total), u32::from(fm27_core::FORMATION_TOTAL));
+    assert_eq!(u32::from(total), u32::from(fm27_app::FORMATION_TOTAL));
 }
 
 #[test]
@@ -463,8 +463,8 @@ fn build_returns_display_fields() {
     assert_eq!(entry.uid, 7);
 }
 
-fn lineup_row(position: &str, slot: u16, eca: u16, epa: u16) -> fm27_core::LineupRow {
-    fm27_core::LineupRow {
+fn lineup_row(position: &str, slot: u16, eca: u16, epa: u16) -> fm27_app::LineupRow {
+    fm27_app::LineupRow {
         position: position.to_owned(),
         slot,
         uid: 0,
@@ -494,11 +494,11 @@ fn buy_ranks_positions_by_their_deficit_below_the_threshold() {
     assert_eq!(
         ranked,
         [
-            fm27_core::BuyRow {
+            fm27_app::BuyRow {
                 position: "dc".into(),
                 score: 2
             },
-            fm27_core::BuyRow {
+            fm27_app::BuyRow {
                 position: "st".into(),
                 score: 1
             },
@@ -529,14 +529,14 @@ fn buy_leaves_out_rows_at_the_threshold() {
     assert_eq!(threshold, Some(101));
     assert_eq!(
         ranked,
-        [fm27_core::BuyRow {
+        [fm27_app::BuyRow {
             position: "dc".into(),
             score: 1
         }]
     );
 }
 
-fn sell_rows() -> Vec<fm27_core::LineupRow> {
+fn sell_rows() -> Vec<fm27_app::LineupRow> {
     (1..=10)
         .map(|slot| {
             let mut row = lineup_row("dc", slot, 200, 100 + slot);

@@ -9,10 +9,10 @@ use std::process::ExitCode;
 use std::sync::{Arc, RwLock};
 use std::thread;
 
+use fm27_app::Config;
 use fm27_app::http::{HOST, PORT, serve};
 use fm27_app::state::{State, config_path};
 use fm27_app::watch::watch;
-use fm27_core::Config;
 
 /// 锁文件名；实际路径由系统临时目录决定。
 const LOCK_FILE: &str = "fm27.lock";

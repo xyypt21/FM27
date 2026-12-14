@@ -1,19 +1,43 @@
-//! 纯 Rust 进程：页面、HTTP 和游戏监视。
+//! FM27 的纯 Rust 进程：规则、游戏读写、页面、HTTP 和监视。
 //!
-//! | 模块 | 职责 |
-//! | --- | --- |
-//! | [`controller`] | 月份状态机：等待、建立基线、换档和换月 |
-//! | [`report`] | 组合规则层，算出状态、增长计划、阵容、Buy 和 Sell |
-//! | [`state`] | 页面快照、配置、日志和 `fm27.json` 路径 |
-//! | [`page`] | 把快照和配置填进内嵌的 `page.html` |
-//! | [`http`] | `GET /`、`GET /api/state`、`POST /api/config` |
-//! | [`watch`] | 后台连接游戏、刷新快照并在换月时写入 CA |
+//! 规则层：`config`、`growth`、`lineup`、`monitor`、`model`，只做纯计算，不读游戏、不做
+//! HTTP。游戏层：`session` 是对外入口，`ability`、`club`、`human`、`memory`、`players`
+//! 和 `upstream` 负责进程读取和 CA 写入。应用层：`controller`、`http`、`page`、`report`、
+//! `state`、`watch` 和 `main` 负责页面、轮询和写入调度。
 //!
 //! 页面和 Pico CSS 在编译时嵌入，不依赖工作目录；`fm27.json` 放在可执行文件旁边。
 
+pub mod config;
 pub mod controller;
+pub mod growth;
 pub mod http;
+pub mod lineup;
+pub mod model;
+pub mod monitor;
 pub mod page;
 pub mod report;
 pub mod state;
 pub mod watch;
+
+mod ability;
+mod club;
+mod human;
+mod memory;
+mod players;
+mod session;
+mod upstream;
+
+pub use config::{
+    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, FORMATION_TOTAL, Formation,
+    POSITION_COUNT, POSITIONS, validate_boost,
+};
+pub use growth::{Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, forecast, plan, rate};
+pub use lineup::{
+    BUY_BOTTOM_PERCENT, BuyRow, GK_SLOTS, LineupRow, SellRow, build, buy, sell, slots,
+};
+pub use model::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, CaChange, Player, Status};
+pub use monitor::{MonthError, is_loaded, load_changed, month_step};
+pub use session::{Game, WriteResult};
+
+#[cfg(test)]
+mod tests;

@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
+use fm27_app::Config;
 use fm27_app::state::State;
-use fm27_core::Config;
 
 #[test]
 fn renders_every_placeholder() {

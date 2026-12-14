@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use fm27_app::report::Report;
 use fm27_app::state::State;
-use fm27_core::{Config, Player, Status};
+use fm27_app::{Config, Player, Status};
 use serde_json::Value;
 
 fn loan(value: &Value) -> Option<&'static str> {
@@ -45,7 +45,7 @@ fn player(value: &Value) -> Player {
 fn snapshot_matches_golden_file() {
     let text = fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../fm27-core/tests/fixtures/golden.json"
+        "/tests/fixtures/golden.json"
     ))
     .expect("read golden fixture");
     let document: Value = serde_json::from_str(&text).expect("parse golden fixture");

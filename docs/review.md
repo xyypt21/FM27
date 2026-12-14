@@ -19,7 +19,7 @@ git log --oneline main..rust-only
 git diff main...rust-only --stat
 ```
 
-## 1. 规则层 `fm27-core`
+## 1. 规则层
 
 ### `src/model.rs`
 
@@ -67,7 +67,7 @@ git diff main...rust-only --stat
 - [ ] 月份差 `0` / `1` 正常，大于 `1` 返回 `Jump`，小于 `0` 返回 `Back`
 - [ ] `load_changed` 只在两次都已读档且 `loads` 不同时返回 `true`
 
-## 2. 游戏层 `fm27-game`
+## 2. 游戏层
 
 ### `src/session.rs`
 
@@ -93,7 +93,7 @@ git diff main...rust-only --stat
 - [ ] 定宽读写的长度和地址检查完整
 - [ ] `upstream.rs` 只有上游代码，没有混入本地规则
 
-## 3. 应用层 `fm27-app`
+## 3. 应用层
 
 ### `src/main.rs`
 
@@ -135,8 +135,8 @@ git diff main...rust-only --stat
 
 ### 测试
 
-- [ ] `crates/fm27-core/tests/rules.rs` 覆盖年龄边界、Buy/Sell、阵型和配置
-- [ ] `crates/fm27-core/tests/golden.rs` 逐字段对比旧实现结果
+- [ ] `crates/fm27-app/tests/rules.rs` 覆盖年龄边界、Buy/Sell、阵型和配置
+- [ ] `crates/fm27-app/tests/golden.rs` 逐字段对比旧实现结果
 - [ ] `crates/fm27-app/tests/controller.rs` 覆盖等待、基线、换档、跳月和倒退
 - [ ] `crates/fm27-app/tests/http.rs` 覆盖三个路由和错误请求
 - [ ] `crates/fm27-app/tests/page.rs` 覆盖转义和空快照

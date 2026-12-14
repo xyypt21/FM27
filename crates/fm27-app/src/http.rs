@@ -9,7 +9,7 @@ use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 
-use fm27_core::Config;
+use crate::Config;
 use serde_json::{Value, json};
 
 use crate::state::State;

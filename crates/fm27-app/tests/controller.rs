@@ -1,9 +1,9 @@
 //! 月份状态机测试：等待、基线、换档、换月和异常重置。
 //!
-//! 这些测试不需要游戏，只构造 [`fm27_core::Status`] 并检查 [`Action`]。
+//! 这些测试不需要游戏，只构造 [`fm27_app::Status`] 并检查 [`Action`]。
 
+use fm27_app::Status;
 use fm27_app::controller::{Action, Controller};
-use fm27_core::Status;
 
 fn status(text: Option<&str>, loads: Option<i64>) -> Status {
     match text {
@@ -98,7 +98,7 @@ fn resets_the_baseline_when_the_month_jumps() {
     assert_eq!(check(&mut controller, &july), Action::Start);
     assert!(matches!(
         check(&mut controller, &september),
-        Action::Reset(fm27_core::monitor::MonthError::Jump { .. })
+        Action::Reset(fm27_app::monitor::MonthError::Jump { .. })
     ));
     assert_eq!(controller.baseline(), None);
     assert_eq!(check(&mut controller, &september), Action::Start);
@@ -113,7 +113,7 @@ fn resets_the_baseline_when_the_date_moves_back() {
     assert_eq!(check(&mut controller, &july), Action::Start);
     assert!(matches!(
         check(&mut controller, &june),
-        Action::Reset(fm27_core::monitor::MonthError::Back { .. })
+        Action::Reset(fm27_app::monitor::MonthError::Back { .. })
     ));
     assert_eq!(controller.baseline(), None);
 }

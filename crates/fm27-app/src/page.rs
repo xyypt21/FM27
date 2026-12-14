@@ -3,7 +3,7 @@
 //! 模板沿用 Python 版本的 `$name` 占位符；这里只替换已知名字，值先做 HTML 转义。
 //! `pico.css` 随二进制打包，页面离线可用。
 
-use fm27_core::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Config, FORMATION_TOTAL};
+use crate::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Config, FORMATION_TOTAL};
 
 use crate::state::{Snapshot, formation_counts};
 

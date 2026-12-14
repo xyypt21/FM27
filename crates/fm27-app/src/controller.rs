@@ -1,10 +1,10 @@
 //! 月份状态机：比较前后两次状态，决定等待、重读还是写入。
 //!
 //! 这里只保存基线和等待标记，不读游戏、不写 CA。轮询在 [`crate::watch`]，写入也由它
-//! 调用 [`fm27_game::Game`]；规则判断全部来自 [`fm27_core::monitor`]。
+//! 调用 [`crate::session::Game`]；规则判断全部来自 [`crate::monitor`]。
 
-use fm27_core::Status;
-use fm27_core::monitor::{MonthError, is_loaded, load_changed, month_step};
+use crate::Status;
+use crate::monitor::{MonthError, is_loaded, load_changed, month_step};
 
 /// 一轮检查后要执行的动作。
 #[derive(Clone, Debug, PartialEq, Eq)]

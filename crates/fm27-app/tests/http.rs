@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::thread;
 
+use fm27_app::Config;
 use fm27_app::http::serve;
 use fm27_app::state::State;
-use fm27_core::Config;
 use serde_json::Value;
 
 /// 启动一个只服务测试请求的服务器，返回地址和共享状态。

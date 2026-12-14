@@ -5,7 +5,7 @@
 
 use std::fs;
 
-use fm27_core::{Config, Player, build, buy, plan, rate, sell};
+use fm27_app::{Config, Player, build, buy, plan, rate, sell};
 use serde_json::{Value, json};
 
 fn loan(value: &Value) -> Option<&'static str> {

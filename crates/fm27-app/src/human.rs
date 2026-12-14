@@ -9,7 +9,7 @@
 //! [`crate::players::read_player`] 里返回 `None`，这里直接跳过。本模块只负责合并、
 //! 展开和重复检测，不解释球员字段。
 
-use fm27_core::Player;
+use crate::Player;
 use fmlibre_core::Session;
 
 use crate::club::{read_affiliated_teams, read_managed_club, read_team_list};

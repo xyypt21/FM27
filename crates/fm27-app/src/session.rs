@@ -7,7 +7,7 @@
 //! [`Game::connect`] 即可；写 CA 时用 [`Game::connect_writable`] 打开读写会话，写完
 //! 再重新连接一个只读会话。
 
-use fm27_core::{CaChange, Player, Status};
+use crate::{CaChange, Player, Status};
 use fmlibre_core::{ArraySource, Session, find_game};
 use fmlibre_mem::Process;
 
@@ -85,7 +85,7 @@ impl Game {
     /// 人类经理控制的所有球队的球员，每名球员按 UID 只出现一次。
     ///
     /// 返回的球员还没有增长规则需要的上限、EPA 和 ECA，由调用方用
-    /// [`fm27_core::rate`] 补齐。
+    /// [`crate::rate`] 补齐。
     ///
     /// # Errors
     ///
