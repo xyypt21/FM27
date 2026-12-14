@@ -32,3 +32,4 @@ mod status;
 pub use player::Player;
 pub use result::{BuyRow, CaChange, LineupRow, Report, SellRow};
 pub use status::Status;
+pub(crate) use status::format_date;
