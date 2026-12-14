@@ -30,6 +30,7 @@ debug 产物是 `target/debug/fm27.exe`。本地开发只构建 debug；release 
 ## 文档
 
 - [架构与模块](docs/architecture.md)
+- [代码检查清单](docs/review.md)
 - [发布流程](docs/release.md)
 
 每个模块的详细说明在源码的 `//!` 和 `///` 注释里，可生成文档：
