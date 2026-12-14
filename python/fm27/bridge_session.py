@@ -13,7 +13,7 @@ from .client import Bridge
 from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation
 from .growth import Ages
 from .lineup import BuyRow, LineupRow, SellRow
-from .records import CaChange, Player, Status, WriteResult
+from .records import CaChange, Status, WriteResult
 
 
 @dataclass(frozen=True)
@@ -110,30 +110,20 @@ class Session:
         """
         return self._connect().status()
 
-    def players(self) -> tuple[Player, ...]:
-        """读取当前球员，并按当前参数补上上限、EPA 和 ECA。
-
-        Returns:
-            带 `ceiling`、`expected_pa` 和 `expected_ca` 的球员。
-
-        Raises:
-            BridgeError: 桥启动或读取失败。
-            OSError: 桥进程的管道读写失败。
-        """
-        return growth.rate(self._connect().players(), self._delta, self._ages)
-
     def report(self, status: Status) -> Report:
-        """读取一次球员，返回状态、增长计划、阵容表和出售候选。
+        """读取一次球员，返回状态、增长计划、阵容表、Buy 和出售候选。
 
-        每名球员的 forecast 只在 `players` 里算一次，计划、阵容和出售候选共用。
+        每名球员的 forecast 只在这里算一次，计划、阵容、Buy 和出售候选共用。
 
         Args:
             status: 本轮读到的游戏状态，原样放进结果。
 
         Returns:
-            本轮的状态、增长计划、阵容位置行、出售候选和球员数。
+            本轮的状态、增长计划、阵容位置行、Buy、出售候选和球员数。
         """
-        players = self.players()
+        players = growth.rate(
+            self._connect().players(), self._delta, self._ages
+        )
         rows = lineup.build(players, self._formation)
         buy_threshold, buys = lineup.buy(rows)
         return Report(
