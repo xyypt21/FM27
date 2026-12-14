@@ -12,11 +12,23 @@ python -m PyInstaller `
     --clean `
     --onefile `
     --console `
+    --optimize 2 `
     --name fm27 `
     --distpath "$here\dist" `
     --workpath "$here\build" `
     --specpath "$here\build" `
     --paths "$here" `
+    --exclude-module hashlib `
+    --exclude-module decimal `
+    --exclude-module bz2 `
+    --exclude-module lzma `
+    --exclude-module compression.zstd `
+    --exclude-module unittest `
+    --exclude-module doctest `
+    --exclude-module pydoc `
+    --exclude-module tkinter `
+    --exclude-module sqlite3 `
+    --exclude-module xml `
     --add-binary "$root\rust\target\release\fm27-bridge.exe;." `
     --add-data "$here\fm27\page.html;fm27" `
     --add-data "$here\fm27\pico.css;fm27" `

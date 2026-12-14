@@ -56,6 +56,8 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 脚本先执行 `cargo build --release`，再用 PyInstaller 把 `fm27/main.py` 和 `fm27-bridge.exe` 打成一个文件，输出 `python/dist/fm27.exe`；最后用 pdoc 把 API 文档重新生成到 `python/docs/`。双击即可运行，目标机器不需要安装 Python 或 Rust。
 
+为控制体积，构建时做了两件事：Rust 桥的 release 档开启 LTO、`opt-level = "z"`、`panic = "abort"` 和 `strip`；PyInstaller 用 `--optimize 2`，并排除运行时不用的标准库模块（`hashlib`、`decimal`、`bz2`、`lzma`、`compression.zstd`、`unittest`、`doctest`、`pydoc`、`tkinter`、`sqlite3`、`xml`）。`unicodedata` 和 `ssl` 不能排除：`socket.getfqdn()` 和 `http.client` 在启动时就会用到它们。
+
 exe 保留控制台窗口：日志同时显示在终端和网页里，关闭窗口或按 `Ctrl+C` 停止。构建时需要 PyInstaller 和 pdoc：
 
 ```text
