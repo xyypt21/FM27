@@ -21,7 +21,7 @@ git diff main...rust-only --stat
 
 ## 1. 规则层
 
-### `src/model.rs`
+### `src/model/`
 
 - [ ] `Player.age_tenths` 是十分之一年，`age_text()` 只做整除和小数位
 - [ ] `Player.address()` / `kind()` 只给游戏层使用，字段本身私有
@@ -30,7 +30,7 @@ git diff main...rust-only --stat
 - [ ] `Player::new` 在构造时校验年龄、CA/PA 和 CA ≤ PA；越界测试才用 `new_unchecked`
 - [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA
 - [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 crate 内部的 `u16 / u8 / u8`
-- [ ] `model.rs` 的字段全部私有，外部只通过构造函数、getter 和 `set_*` 修改
+- [ ] `src/model/` 的字段全部私有，外部只通过构造函数、getter 和 `set_*` 修改
 - [ ] `LineupRow`、`BuyRow`、`SellRow` 和 `Report` 只保存数据，计算在 `lineup.rs` / `report.rs`
 
 ### `src/config.rs`
