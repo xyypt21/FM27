@@ -62,6 +62,24 @@ fn custom_formation(pairs: &[(&str, i32)]) -> Formation {
 }
 
 #[test]
+fn validate_checks_age_and_ability_ranges() {
+    assert!(player(1, 10, 1, 1).validate().is_ok());
+    assert!(player(1, 1000, 200, 200).validate().is_ok());
+
+    let age_low = player(1, 9, 100, 200).validate().unwrap_err();
+    assert!(age_low.contains("age 0.9"));
+    let age_high = player(1, 1001, 100, 200).validate().unwrap_err();
+    assert!(age_high.contains("age 100.1"));
+
+    let ca = player(1, 200, 0, 200).validate().unwrap_err();
+    assert!(ca.contains("CA 0"));
+    let pa = player(1, 200, 100, 201).validate().unwrap_err();
+    assert!(pa.contains("PA 201"));
+    let order = player(1, 200, 150, 100).validate().unwrap_err();
+    assert!(order.contains("higher than PA 100"));
+}
+
+#[test]
 fn growth_uses_age_tiers_on_the_decimal_age() {
     let ages = (23, 21, 19, 17);
     assert_eq!(forecast(169, 100, 100, 1, ages).0, 70);

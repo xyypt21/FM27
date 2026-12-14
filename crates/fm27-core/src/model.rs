@@ -4,6 +4,8 @@
 //! 补上 `ceiling`、`expected_pa` 和 `expected_ca`，`plan` 再把需要写入的球员
 //! 变成 [`CaChange`]。
 
+use crate::config::{ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN};
+
 /// 游戏内日期。
 ///
 /// 字段用 `i32`：`monitor` 比较月份时需要做有符号减法，日期倒退必须得到负数，用
@@ -126,6 +128,39 @@ impl Player {
     /// 判断球员是否被租到别的球队。
     pub fn is_loaned_out(&self) -> bool {
         self.loan == Some("out")
+    }
+
+    /// 检查数值字段是否在合法范围。
+    ///
+    /// 年龄必须在 `1.0..=100.0`，CA 和 PA 必须在 `1..=200`，且 CA 不能高于 PA。
+    /// 规则层默认信任输入；这个方法给读取边界和测试使用。
+    ///
+    /// # Errors
+    ///
+    /// 年龄、CA 或 PA 越界，或 CA 高于 PA 时返回一条可读说明。
+    pub fn validate(&self) -> Result<(), String> {
+        let age_min = AGE_MIN * 10;
+        let age_max = AGE_MAX * 10;
+        if !(age_min..=age_max).contains(&self.age) {
+            return Err(format!(
+                "age {} is outside {AGE_MIN}.0..={AGE_MAX}.0",
+                self.age_text()
+            ));
+        }
+        for (label, value) in [("CA", self.current_ability), ("PA", self.potential_ability)] {
+            if !(ABILITY_MIN..=ABILITY_MAX).contains(&value) {
+                return Err(format!(
+                    "{label} {value} is outside {ABILITY_MIN}..={ABILITY_MAX}"
+                ));
+            }
+        }
+        if self.current_ability > self.potential_ability {
+            return Err(format!(
+                "CA {} is higher than PA {}",
+                self.current_ability, self.potential_ability
+            ));
+        }
+        Ok(())
     }
 }
 
