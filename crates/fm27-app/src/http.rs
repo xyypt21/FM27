@@ -100,7 +100,7 @@ fn handle(mut stream: TcpStream, state: &Arc<RwLock<State>>) -> io::Result<()> {
 fn save_config(stream: &mut TcpStream, state: &Arc<RwLock<State>>, body: &[u8]) -> io::Result<()> {
     let config = serde_json::from_slice::<Value>(body)
         .map_err(|error| error.to_string())
-        .and_then(|value| Config::from_json(&value).map_err(|error| error.to_string()));
+        .and_then(|value| Config::from_json(&value));
     let config = match config {
         Ok(config) => config,
         Err(error) => {

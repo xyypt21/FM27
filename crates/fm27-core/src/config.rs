@@ -2,9 +2,8 @@
 //!
 //! 参数校验集中在这里：`delta` 和四个年龄档由 [`Config::new`] 检查，阵型由
 //! [`Formation`] 的构造函数检查。配置缺失或损坏时 [`Config::load`] 返回默认值，
-//! 和旧的 Python 实现一致。
+//! 和旧的 Python 实现一致。校验失败返回一条可读的说明字符串。
 
-use std::fmt;
 use std::fs;
 use std::path::Path;
 
@@ -56,30 +55,6 @@ pub const DEFAULT_FORMATION: Formation = Formation::from_counts([
     0, // wbr
 ]);
 
-/// 参数校验失败。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ConfigError(String);
-
-impl ConfigError {
-    /// 用一条说明创建错误。
-    pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
-    }
-
-    /// 返回错误说明。
-    pub fn message(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for ConfigError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for ConfigError {}
-
 /// 位置和人数。所有人数之和必须等于 [`FORMATION_TOTAL`]。
 ///
 /// 内部按 [`POSITIONS`] 的固定顺序保存，位置顺序与输入顺序无关，所以页面、
@@ -98,7 +73,7 @@ impl Formation {
     /// 用 `(位置, 人数)` 列表构造并校验。
     ///
     /// 位置大小写不敏感，未知位置、重复位置、负数或总人数不是 11 都返回错误。
-    pub fn from_pairs<I, S>(pairs: I) -> Result<Self, ConfigError>
+    pub fn from_pairs<I, S>(pairs: I) -> Result<Self, String>
     where
         I: IntoIterator<Item = (S, i32)>,
         S: AsRef<str>,
@@ -109,56 +84,43 @@ impl Formation {
             let name = position.as_ref().to_lowercase();
             let index = position_index(&name)?;
             if seen[index] {
-                return Err(ConfigError::new(format!(
-                    "duplicate formation position {name:?}"
-                )));
+                return Err(format!("duplicate formation position {name:?}"));
             }
             seen[index] = true;
             if count < 0 {
-                return Err(ConfigError::new(format!(
-                    "formation count for {name} is negative"
-                )));
+                return Err(format!("formation count for {name} is negative"));
             }
-            counts[index] = u16::try_from(count).map_err(|_| {
-                ConfigError::new(format!("formation count for {name} is too large"))
-            })?;
+            counts[index] = u16::try_from(count)
+                .map_err(|_| format!("formation count for {name} is too large"))?;
         }
         Self::from_array(counts)
     }
 
     /// 用 JSON 对象构造，缺失的位置按 0 处理。
-    pub fn from_json(value: &Value) -> Result<Self, ConfigError> {
+    fn from_json(value: &Value) -> Result<Self, String> {
         let object = value
             .as_object()
-            .ok_or_else(|| ConfigError::new("formation must be an object"))?;
+            .ok_or_else(|| "formation must be an object".to_owned())?;
         let mut counts = [0u16; POSITION_COUNT];
         for (position, raw) in object {
             let index = position_index(position)?;
             let count = raw.as_u64().ok_or_else(|| {
-                ConfigError::new(format!(
-                    "formation count for {position} must be a non-negative integer"
-                ))
+                format!("formation count for {position} must be a non-negative integer")
             })?;
-            counts[index] = u16::try_from(count).map_err(|_| {
-                ConfigError::new(format!("formation count for {position} is too large"))
-            })?;
+            counts[index] = u16::try_from(count)
+                .map_err(|_| format!("formation count for {position} is too large"))?;
         }
         Self::from_array(counts)
     }
 
-    fn from_array(counts: [u16; POSITION_COUNT]) -> Result<Self, ConfigError> {
+    fn from_array(counts: [u16; POSITION_COUNT]) -> Result<Self, String> {
         let total: u32 = counts.iter().map(|count| u32::from(*count)).sum();
         if total != u32::from(FORMATION_TOTAL) {
-            return Err(ConfigError::new(format!(
+            return Err(format!(
                 "formation must add up to {FORMATION_TOTAL}, got {total}"
-            )));
+            ));
         }
         Ok(Self { counts })
-    }
-
-    /// 返回按 [`POSITIONS`] 顺序排列的人数。
-    pub fn counts(&self) -> &[u16; POSITION_COUNT] {
-        &self.counts
     }
 
     /// 返回某个位置的人数；位置不认识时返回 `None`。
@@ -190,12 +152,12 @@ impl Default for Formation {
 }
 
 /// 把位置名转成 [`POSITIONS`] 里的下标，大小写不敏感。
-fn position_index(position: &str) -> Result<usize, ConfigError> {
+fn position_index(position: &str) -> Result<usize, String> {
     let lower = position.to_lowercase();
     POSITIONS
         .iter()
         .position(|candidate| *candidate == lower)
-        .ok_or_else(|| ConfigError::new(format!("unknown formation position {position:?}")))
+        .ok_or_else(|| format!("unknown formation position {position:?}"))
 }
 
 /// 增长参数和阵型。
@@ -211,10 +173,9 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// `delta` 不在 `1..=200`、年龄档不在 `1..=100`、不满足
-    /// `seventy_age <= eighty_age <= ninety_age <= growth_age`，或阵型不合法时
-    /// 返回错误。
-    pub fn new(delta: i32, ages: Ages, formation: Formation) -> Result<Self, ConfigError> {
+    /// `delta` 不在 `1..=200`、年龄档不在 `1..=100`，或不满足
+    /// `seventy_age <= eighty_age <= ninety_age <= growth_age` 时返回错误。
+    pub fn new(delta: i32, ages: Ages, formation: Formation) -> Result<Self, String> {
         validate_boost(delta, ages)?;
         Ok(Self {
             delta,
@@ -243,19 +204,19 @@ impl Config {
     /// # Errors
     ///
     /// JSON 不合法、缺少增长字段、字段类型不对或参数越界时返回错误。
-    pub fn from_json_str(text: &str) -> Result<Self, ConfigError> {
-        let value: Value = serde_json::from_str(text)
-            .map_err(|error| ConfigError::new(format!("invalid JSON: {error}")))?;
+    pub fn from_json_str(text: &str) -> Result<Self, String> {
+        let value: Value =
+            serde_json::from_str(text).map_err(|error| format!("invalid JSON: {error}"))?;
         Self::from_json(&value)
     }
 
     /// 从 JSON 对象构造并校验。
     ///
     /// `formation` 缺失时使用默认阵型，缺少的位置按 0 处理。
-    pub fn from_json(value: &Value) -> Result<Self, ConfigError> {
+    pub fn from_json(value: &Value) -> Result<Self, String> {
         let object = value
             .as_object()
-            .ok_or_else(|| ConfigError::new("config must be an object"))?;
+            .ok_or_else(|| "config must be an object".to_owned())?;
         let delta = required_int(object, "delta")?;
         let growth_age = required_int(object, "growth_age")?;
         let ninety_age = required_int(object, "ninety_age")?;
@@ -328,36 +289,32 @@ impl Default for Config {
 ///
 /// `delta` 不在 `1..=200`、任一档不在 `1..=100`，或不满足
 /// `seventy_age <= eighty_age <= ninety_age <= growth_age` 时返回错误。
-pub fn validate_boost(delta: i32, ages: Ages) -> Result<(), ConfigError> {
+pub fn validate_boost(delta: i32, ages: Ages) -> Result<(), String> {
     let (growth_age, ninety_age, eighty_age, seventy_age) = ages;
     if !(ABILITY_MIN..=ABILITY_MAX).contains(&delta) {
-        return Err(ConfigError::new(format!(
-            "{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}"
-        )));
+        return Err(format!("{delta} is outside {ABILITY_MIN}..={ABILITY_MAX}"));
     }
     for value in [growth_age, ninety_age, eighty_age, seventy_age] {
         if !(AGE_MIN..=AGE_MAX).contains(&value) {
-            return Err(ConfigError::new(format!(
-                "{value} is outside {AGE_MIN}..={AGE_MAX}"
-            )));
+            return Err(format!("{value} is outside {AGE_MIN}..={AGE_MAX}"));
         }
     }
     if !(seventy_age <= eighty_age && eighty_age <= ninety_age && ninety_age <= growth_age) {
-        return Err(ConfigError::new(format!(
+        return Err(format!(
             "age limits must satisfy seventy <= eighty <= ninety <= growth, got \
              {seventy_age}/{eighty_age}/{ninety_age}/{growth_age}"
-        )));
+        ));
     }
     Ok(())
 }
 
 /// 取 JSON 对象里的整数字段。
-fn required_int(object: &Map<String, Value>, key: &str) -> Result<i32, ConfigError> {
+fn required_int(object: &Map<String, Value>, key: &str) -> Result<i32, String> {
     let value = object
         .get(key)
-        .ok_or_else(|| ConfigError::new(format!("missing field {key:?}")))?;
+        .ok_or_else(|| format!("missing field {key:?}"))?;
     let number = value
         .as_i64()
-        .ok_or_else(|| ConfigError::new(format!("field {key:?} must be an integer")))?;
-    i32::try_from(number).map_err(|_| ConfigError::new(format!("field {key:?} is too large")))
+        .ok_or_else(|| format!("field {key:?} must be an integer"))?;
+    i32::try_from(number).map_err(|_| format!("field {key:?} is too large"))
 }

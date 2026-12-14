@@ -17,7 +17,7 @@ pub mod model;
 pub mod monitor;
 
 pub use config::{
-    ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Config, ConfigError, DEFAULT_AGES, DEFAULT_DELTA,
+    ABILITY_MAX, ABILITY_MIN, AGE_MAX, AGE_MIN, Config, DEFAULT_AGES, DEFAULT_DELTA,
     DEFAULT_FORMATION, FORMATION_TOTAL, Formation, POSITION_COUNT, POSITIONS, validate_boost,
 };
 pub use growth::{Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, forecast, plan, rate};

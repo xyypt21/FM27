@@ -188,34 +188,34 @@ fn plan_young_players_keep_growing_toward_epa() {
 
 #[test]
 fn default_formation_adds_up_to_eleven() {
-    let total: u16 = DEFAULT_FORMATION.counts().iter().sum();
+    let total: u16 = DEFAULT_FORMATION.iter().map(|(_, count)| count).sum();
     assert_eq!(u32::from(total), u32::from(fm27_core::FORMATION_TOTAL));
 }
 
 #[test]
 fn formation_rejects_a_wrong_total() {
     let error = Formation::from_pairs([("gk", 1), ("dc", 3)]).expect_err("wrong total");
-    assert!(error.message().contains("add up to 11"));
+    assert!(error.contains("add up to 11"));
 }
 
 #[test]
 fn formation_rejects_an_unknown_position() {
     let error = Formation::from_pairs([("gk", 1), ("dc", 3), ("mc", 2), ("st", 5), ("xx", 0)])
         .expect_err("unknown position");
-    assert!(error.message().contains("unknown"));
+    assert!(error.contains("unknown"));
 }
 
 #[test]
 fn formation_rejects_duplicates() {
     let error = Formation::from_pairs([("gk", 1), ("dc", 3), ("mc", 2), ("st", 5), ("st", 0)])
         .expect_err("duplicate");
-    assert!(error.message().contains("duplicate"));
+    assert!(error.contains("duplicate"));
 }
 
 #[test]
 fn formation_rejects_a_negative_count() {
     let error = Formation::from_pairs([("gk", 12), ("dc", -1)]).expect_err("negative");
-    assert!(error.message().contains("negative"));
+    assert!(error.contains("negative"));
 }
 
 #[test]
