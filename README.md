@@ -1,6 +1,7 @@
 # FM27
 
 [![CI](https://github.com/xyypt21/FM27/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xyypt21/FM27/actions/workflows/ci.yml)
+[![Build](https://github.com/xyypt21/FM27/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/xyypt21/FM27/actions/workflows/build.yml)
 
 Football Manager 27 的定向读取与修改工具。
 
@@ -28,6 +29,16 @@ python -m fm27
 ```
 
 Python 命令行的说明见 `python/README.md`。
+
+## 自动构建
+
+`.github/workflows/build.yml` 在 Windows 上构建单文件 `fm27.exe`：
+
+- 推送到 `main`：构建并上传 `fm27-windows-x64` artifact，保留 14 天；
+- 推送 `v*` 标签：另外创建 GitHub Release，并附上 `fm27.exe`；
+- 也可以在 Actions 页面手动运行 `Build`。
+
+本地构建仍然用 `python/build.ps1`。
 
 ## 许可证
 
