@@ -118,13 +118,13 @@ class Controller:
         self._baseline = report.status
         self._log(
             f"watching from {report.status.game_date}; "
-            f"loaded {report.players} players"
+            f"loaded {report.player_count} players"
         )
 
     def _reload(self, report: Report) -> None:
         """读档后重置基线。"""
         self._log(
-            f"save loaded; reloaded {report.players} players, "
+            f"save loaded; reloaded {report.player_count} players, "
             f"baseline reset to {report.status.game_date}"
         )
 

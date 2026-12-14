@@ -28,7 +28,7 @@ class Report:
         buy_threshold: Buy 的 EPA 阈值。
         buys: Buy 的位置补强顺序。
         sells: 出售候选。
-        players: 本轮读到的球员数。
+        player_count: 本轮读到的球员数。
     """
 
     status: Status
@@ -37,7 +37,12 @@ class Report:
     buy_threshold: int | None
     buys: tuple[BuyRow, ...]
     sells: tuple[SellRow, ...]
-    players: int
+    player_count: int
+
+    @classmethod
+    def empty(cls, status: Status) -> Report:
+        """返回未读档时的空结果。"""
+        return cls(status, (), (), None, (), (), 0)
 
 
 class Session:
@@ -108,12 +113,11 @@ class Session:
         Returns:
             本轮的状态、增长计划、阵容位置行、Buy、出售候选和球员数。
         """
-        status = self._connect().status()
+        bridge = self._connect()
+        status = bridge.status()
         if not is_loaded(status):
-            return Report(status, (), (), None, (), (), 0)
-        players = growth.rate(
-            self._connect().players(), self._delta, self._ages
-        )
+            return Report.empty(status)
+        players = growth.rate(bridge.players(), self._delta, self._ages)
         rows = lineup.build(players, self._formation)
         buy_threshold, buys = lineup.buy(rows)
         return Report(
@@ -123,7 +127,7 @@ class Session:
             buy_threshold=buy_threshold,
             buys=buys,
             sells=lineup.sell(players, rows, self._ages, buy_threshold),
-            players=len(players),
+            player_count=len(players),
         )
 
     def write(self, changes: tuple[CaChange, ...]) -> WriteResult:
