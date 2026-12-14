@@ -63,17 +63,7 @@ dependencies = [
 
 [[package]]
 name = "fm27-app"
-version = "0.1.0"
-dependencies = [
- "fm27-core",
- "fm27-game",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "fm27-bridge"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fm27-core",
  "fm27-game",
@@ -83,14 +73,14 @@ dependencies = [
 
 [[package]]
 name = "fm27-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "fm27-game"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fm27-core",
  "fmlibre-core",

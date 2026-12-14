@@ -1,4 +1,4 @@
-//! `fm27-rs.exe`：启动本地网页端和后台监视。
+//! `fm27.exe`：启动本地网页端和后台监视。
 
 use std::net::TcpListener;
 use std::process::ExitCode;
@@ -40,7 +40,7 @@ fn main() -> ExitCode {
     let watcher = Arc::clone(&state);
     thread::spawn(move || watch(watcher));
 
-    println!("fm27-rs: http://{HOST}:{PORT}");
+    println!("fm27: http://{HOST}:{PORT}");
     let result = serve(listener, state);
     drop(lock);
     if let Err(error) = result {

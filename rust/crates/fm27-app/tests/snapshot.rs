@@ -1,4 +1,4 @@
-//! `/api/state` 快照和 Python 旧实现的对拍测试。
+//! `/api/state` 快照和迁移前实现的对拍测试。
 
 use std::fs;
 use std::path::PathBuf;
@@ -40,7 +40,7 @@ fn player(value: &Value) -> Player {
 }
 
 #[test]
-fn snapshot_matches_python_golden_file() {
+fn snapshot_matches_golden_file() {
     let text = fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../fm27-core/tests/fixtures/golden.json"

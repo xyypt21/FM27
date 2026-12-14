@@ -1,9 +1,5 @@
 **/target
 **/*.exe
-__pycache__/
-*.pyc
-python/build/
-python/dist/
-python/docs/
-# 源码运行时生成的用户配置。
-python/fm27.json
+/dist/
+# 源码或 exe 运行时生成的用户配置。
+fm27.json

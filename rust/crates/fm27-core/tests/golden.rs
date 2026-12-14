@@ -1,7 +1,7 @@
-//! 和 Python 旧实现的对拍测试。
+//! 和迁移前实现对拍的 golden 测试。
 //!
-//! `python/tools/make_golden.py` 用 Python 规则跑一组固定输入，把结果写到
-//! `tests/fixtures/golden.json`。这里读取同一份文件，逐字段比较 Rust 的输出。
+//! `tests/fixtures/golden.json` 保存迁移前实现跑固定输入得到的结果。这里读取同一份
+//! 文件，逐字段比较 Rust 的输出。
 
 use std::fs;
 
@@ -57,7 +57,7 @@ fn player_json(player: &Player) -> Value {
 }
 
 #[test]
-fn matches_python_golden_file() {
+fn matches_golden_file() {
     let text = fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/golden.json"
