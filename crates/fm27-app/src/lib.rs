@@ -13,10 +13,7 @@
 
 pub mod controller;
 pub mod http;
-mod instance;
 pub mod page;
 pub mod report;
 pub mod state;
 pub mod watch;
-
-pub use instance::acquire;

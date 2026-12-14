@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use fm27_core::{Config, POSITIONS};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::page;
 use crate::report::Report;
@@ -16,7 +16,7 @@ use crate::report::Report;
 pub const LOG_LIMIT: usize = 200;
 
 /// 快照里的游戏状态。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StatusView {
     /// `YYYY-MM-DD`；未读档时为 `None`。
     pub game_date: Option<String>,
@@ -25,7 +25,7 @@ pub struct StatusView {
 }
 
 /// 快照里的 Buy 行。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BuyView {
     /// 小写位置键。
     pub position: String,
@@ -34,7 +34,7 @@ pub struct BuyView {
 }
 
 /// 快照里的 Sell 行。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SellView {
     /// 球员姓名。
     pub name: String,
@@ -49,7 +49,7 @@ pub struct SellView {
 }
 
 /// 快照里的增长预览行。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PreviewView {
     /// 球员姓名。
     pub name: String,
@@ -72,7 +72,7 @@ pub struct PreviewView {
 }
 
 /// 快照里的阵容行。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct LineupView {
     /// 小写位置键。
     pub position: String,
@@ -89,7 +89,7 @@ pub struct LineupView {
 }
 
 /// `/api/state` 返回的完整快照，字段顺序和旧的 Python 版本一致。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Snapshot {
     /// 本轮游戏状态；还没读过时为 `None`。
     pub status: Option<StatusView>,

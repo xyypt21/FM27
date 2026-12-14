@@ -70,7 +70,6 @@ write_ca(&[CaChange])     WriteResult
 | `page.rs` | 把配置和快照填进内嵌模板；`$name` 占位符和 HTML 转义。 |
 | `http.rs` | `GET /`、`GET /api/state`、`POST /api/config`，只监听 `127.0.0.1:8765`。 |
 | `watch.rs` | 后台按 10 秒轮询游戏；换月时用读写会话写入 CA，写完恢复只读会话。 |
-| `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个 `fm27`。 |
 
 页面测试在 `tests/page.rs` 和 `tests/snapshot.rs`，月份状态机在 `tests/controller.rs`，HTTP 测试在 `tests/http.rs`。
 
@@ -88,8 +87,7 @@ cargo doc --document-private-items --no-deps --open
 
 ```text
 fm27-app
-  main.rs
-    ├─ instance.rs            单实例锁
+  main.rs                    单实例锁、进程启动和 HTTP 服务
     ├─ watch.rs                后台轮询、月份判断和写入
     │    ├─ controller.rs      月份状态机
     │    ├─ fm27_game::Game
@@ -109,7 +107,7 @@ club.rs    ──► memory.rs, upstream.rs
 players.rs ──► memory.rs, ability.rs
 ```
 
-`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`session.rs` 是 `fm27-game` 的唯一对外入口。`fm27-app` 的 `report.rs` 组合规则层，`state.rs` 保存快照和配置，`page.rs` 渲染页面，`http.rs` 处理请求，`watch.rs` 驱动轮询，`controller.rs` 判断月份，`instance.rs` 限制单实例；`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
+`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`session.rs` 是 `fm27-game` 的唯一对外入口。`fm27-app` 的 `report.rs` 组合规则层，`state.rs` 保存快照和配置，`page.rs` 渲染页面，`http.rs` 处理请求，`watch.rs` 驱动轮询，`controller.rs` 判断月份，`main.rs` 持有单实例锁；`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
 
 推荐按下面的顺序阅读：
 
