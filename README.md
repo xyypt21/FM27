@@ -1,7 +1,7 @@
 # FM27
 
-[![CI](https://github.com/xyypt21/FM27/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xyypt21/FM27/actions/workflows/ci.yml)
-[![Release](https://github.com/xyypt21/FM27/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xyypt21/FM27/actions/workflows/release.yml)
+[![CI](https://github.com/xyypt21/fm27-growth/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xyypt21/fm27-growth/actions/workflows/ci.yml)
+[![Release](https://github.com/xyypt21/fm27-growth/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/xyypt21/fm27-growth/actions/workflows/release.yml)
 
 Football Manager 27 的定向读取与修改工具。单个 `fm27.exe` 同时提供本地网页和后台月份监视，不需要 Python，也不需要额外的桥进程。
 
