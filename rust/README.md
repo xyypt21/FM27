@@ -1,6 +1,9 @@
 # FM27 Rust
 
-`rust/` 是一个单独的 Rust crate，编译产物是 `fm27-bridge.exe`。它从标准输入逐行读 JSON 请求，读取游戏内存并写回 CA，再把 JSON 响应写到标准输出。增长规则和月份监视在 Python 端，不在这里。
+`rust/` 是一个 workspace，目前有两个 crate：
+
+- `crates/fm27-bridge`：编译产物是 `fm27-bridge.exe`。从标准输入逐行读 JSON 请求，读取游戏内存并写回 CA，再把 JSON 响应写到标准输出。`main` 分支使用它。
+- `crates/fm27-core`：纯规则层，负责配置、增长、阵容、Buy/Sell 和月份判断，不读游戏内存、不做 HTTP。`rust-only` 分支正在把 Python 的规则搬到这里。
 
 ## 构建与测试
 
@@ -12,11 +15,30 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时会自动以只读方式连接，执行 `write_ca` 时切成读写会话，写完再切回只读。
+桥的产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时会自动以只读方式连接，执行 `write_ca` 时切成读写会话，写完再切回只读。
 
-## `src` 文件
+## 规则层
 
-模块按职责拆分，不按行数拆分。
+`fm27-core` 的模块：
+
+| 文件 | 职责 |
+| --- | --- |
+| `config.rs` | 默认值、参数校验、阵型和 `fm27.json` 读写。 |
+| `growth.rs` | 年龄档上限、EPA、ECA 和增长计划。 |
+| `lineup.rs` | 阵容表、Buy 顺序和 Sell 候选。 |
+| `monitor.rs` | 读档判断、月份前进和存档切换。 |
+| `model.rs` | `Status`、`Player`、`CaChange` 和租借方向。 |
+
+规则测试分两层：`tests/rules.rs` 是 Python 单元测试的逐项移植，`tests/golden.rs` 读取 `tests/fixtures/golden.json`，和 Python 实现对拍。fixture 由 `python/tools/make_golden.py` 生成，其中包含默认和自定义两组合成数据，以及 `roster.json` 里的一份真实数据分布：
+
+```text
+python python/tools/capture_fixture.py   # 需要运行中的游戏，UID/姓名/地址会匿名化
+python python/tools/make_golden.py
+```
+
+## `fm27-bridge` 文件
+
+模块按职责拆分，不按行数拆分；路径都在 `crates/fm27-bridge/src/` 下。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -76,8 +98,8 @@ players.rs ──► memory.rs, ability.rs
 
 ## 边界
 
-- Rust 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；
+- `fm27-bridge` 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；规则在 `fm27-core`（以及 `main` 分支的 Python 端）；
 - 桥进程用临时目录里的锁文件限制单实例，第二个实例不连接游戏；
-- Python 通过一行一个 JSON 调用桥，协议见 [src/protocol.rs](src/protocol.rs)；
+- Python 通过一行一个 JSON 调用桥，协议见 [crates/fm27-bridge/src/protocol.rs](crates/fm27-bridge/src/protocol.rs)；
 - 读取只沿游戏自己的指针走，不扫描俱乐部总表、球员总表或插件内存；
 - 不读取用不到的字段，避免为无关数据承担失败风险。

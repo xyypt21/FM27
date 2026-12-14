@@ -1,0 +1,2749 @@
+{
+  "source": "python/fm27",
+  "scenarios": [
+    {
+      "name": "default",
+      "config": {
+        "delta": 1,
+        "growth_age": 24,
+        "ninety_age": 22,
+        "eighty_age": 20,
+        "seventy_age": 18,
+        "formation": {
+          "gk": 1,
+          "sw": 0,
+          "dl": 1,
+          "dc": 3,
+          "dr": 1,
+          "dm": 0,
+          "ml": 0,
+          "mc": 2,
+          "mr": 0,
+          "aml": 1,
+          "amc": 0,
+          "amr": 1,
+          "st": 1,
+          "wbl": 0,
+          "wbr": 0
+        }
+      },
+      "players": [
+        {
+          "uid": 1,
+          "name": "Young Striker",
+          "address": 4096,
+          "kind": 0,
+          "age": 179,
+          "current_ability": 80,
+          "potential_ability": 180,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 116,
+          "expected_pa": 116,
+          "expected_ca": 92
+        },
+        {
+          "uid": 2,
+          "name": "Bench Back",
+          "address": 8192,
+          "kind": 0,
+          "age": 180,
+          "current_ability": 100,
+          "potential_ability": 160,
+          "positions": [
+            "dc",
+            "dm"
+          ],
+          "loan": null,
+          "ceiling": 128,
+          "expected_pa": 136,
+          "expected_ca": 112
+        },
+        {
+          "uid": 3,
+          "name": "Ace Center",
+          "address": 12288,
+          "kind": 0,
+          "age": 199,
+          "current_ability": 120,
+          "potential_ability": 170,
+          "positions": [
+            "dc",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 136,
+          "expected_pa": 156,
+          "expected_ca": 132
+        },
+        {
+          "uid": 4,
+          "name": "Loan In",
+          "address": 16384,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 110,
+          "potential_ability": 150,
+          "positions": [
+            "dc"
+          ],
+          "loan": "in",
+          "ceiling": 135,
+          "expected_pa": 146,
+          "expected_ca": 122
+        },
+        {
+          "uid": 5,
+          "name": "Wide Mid",
+          "address": 20480,
+          "kind": 0,
+          "age": 219,
+          "current_ability": 130,
+          "potential_ability": 160,
+          "positions": [
+            "mc",
+            "aml"
+          ],
+          "loan": null,
+          "ceiling": 144,
+          "expected_pa": 155,
+          "expected_ca": 142
+        },
+        {
+          "uid": 6,
+          "name": "Old Mid",
+          "address": 24576,
+          "kind": 0,
+          "age": 220,
+          "current_ability": 140,
+          "potential_ability": 150,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 150,
+          "expected_pa": 150,
+          "expected_ca": 150
+        },
+        {
+          "uid": 7,
+          "name": "Keeper One",
+          "address": 28672,
+          "kind": 0,
+          "age": 239,
+          "current_ability": 150,
+          "potential_ability": 160,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 151,
+          "expected_pa": 151,
+          "expected_ca": 151
+        },
+        {
+          "uid": 8,
+          "name": "Keeper Two",
+          "address": 32768,
+          "kind": 0,
+          "age": 240,
+          "current_ability": 160,
+          "potential_ability": 200,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 160,
+          "expected_pa": 160,
+          "expected_ca": 160
+        },
+        {
+          "uid": 9,
+          "name": "Loan Out",
+          "address": 36864,
+          "kind": 0,
+          "age": 210,
+          "current_ability": 90,
+          "potential_ability": 200,
+          "positions": [
+            "dc"
+          ],
+          "loan": "out",
+          "ceiling": 126,
+          "expected_pa": 126,
+          "expected_ca": 102
+        },
+        {
+          "uid": 10,
+          "name": "Twin A",
+          "address": 40960,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 110,
+          "potential_ability": 140,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 126,
+          "expected_pa": 140,
+          "expected_ca": 122
+        },
+        {
+          "uid": 11,
+          "name": "Twin B",
+          "address": 45056,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 110,
+          "potential_ability": 140,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 126,
+          "expected_pa": 140,
+          "expected_ca": 122
+        },
+        {
+          "uid": 12,
+          "name": "High PA",
+          "address": 49152,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 100,
+          "potential_ability": 200,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 136,
+          "expected_pa": 136,
+          "expected_ca": 112
+        },
+        {
+          "uid": 13,
+          "name": "Low PA",
+          "address": 53248,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 150,
+          "potential_ability": 160,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 144,
+          "expected_pa": 160,
+          "expected_ca": 150
+        },
+        {
+          "uid": 14,
+          "name": "Wing Back",
+          "address": 57344,
+          "kind": 0,
+          "age": 210,
+          "current_ability": 105,
+          "potential_ability": 155,
+          "positions": [
+            "wbl",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 139,
+          "expected_pa": 141,
+          "expected_ca": 117
+        },
+        {
+          "uid": 15,
+          "name": "Attacking Mid",
+          "address": 61440,
+          "kind": 0,
+          "age": 205,
+          "current_ability": 125,
+          "potential_ability": 145,
+          "positions": [
+            "amc",
+            "amr"
+          ],
+          "loan": null,
+          "ceiling": 130,
+          "expected_pa": 145,
+          "expected_ca": 130
+        },
+        {
+          "uid": 16,
+          "name": "Defensive Mid",
+          "address": 65536,
+          "kind": 0,
+          "age": 215,
+          "current_ability": 115,
+          "potential_ability": 135,
+          "positions": [
+            "dm"
+          ],
+          "loan": null,
+          "ceiling": 121,
+          "expected_pa": 135,
+          "expected_ca": 121
+        }
+      ],
+      "plan": [
+        {
+          "uid": 1,
+          "new_ca": 81
+        },
+        {
+          "uid": 2,
+          "new_ca": 101
+        },
+        {
+          "uid": 3,
+          "new_ca": 121
+        },
+        {
+          "uid": 4,
+          "new_ca": 111
+        },
+        {
+          "uid": 5,
+          "new_ca": 131
+        },
+        {
+          "uid": 6,
+          "new_ca": 141
+        },
+        {
+          "uid": 7,
+          "new_ca": 151
+        },
+        {
+          "uid": 9,
+          "new_ca": 91
+        },
+        {
+          "uid": 10,
+          "new_ca": 111
+        },
+        {
+          "uid": 11,
+          "new_ca": 111
+        },
+        {
+          "uid": 12,
+          "new_ca": 101
+        },
+        {
+          "uid": 14,
+          "new_ca": 106
+        },
+        {
+          "uid": 15,
+          "new_ca": 126
+        },
+        {
+          "uid": 16,
+          "new_ca": 116
+        }
+      ],
+      "lineup": [
+        {
+          "position": "gk",
+          "slot": 1,
+          "uid": 8,
+          "name": "Keeper Two",
+          "age": "24.0",
+          "expected_ca": 160,
+          "expected_pa": 160
+        },
+        {
+          "position": "gk",
+          "slot": 2,
+          "uid": 7,
+          "name": "Keeper One",
+          "age": "23.9",
+          "expected_ca": 151,
+          "expected_pa": 151
+        },
+        {
+          "position": "dc",
+          "slot": 1,
+          "uid": 3,
+          "name": "Ace Center",
+          "age": "19.9",
+          "expected_ca": 132,
+          "expected_pa": 156
+        },
+        {
+          "position": "dc",
+          "slot": 2,
+          "uid": 4,
+          "name": "Loan In",
+          "age": "20.0",
+          "expected_ca": 122,
+          "expected_pa": 146
+        },
+        {
+          "position": "dc",
+          "slot": 3,
+          "uid": 2,
+          "name": "Bench Back",
+          "age": "18.0",
+          "expected_ca": 112,
+          "expected_pa": 136
+        },
+        {
+          "position": "mc",
+          "slot": 1,
+          "uid": 6,
+          "name": "Old Mid",
+          "age": "22.0",
+          "expected_ca": 150,
+          "expected_pa": 150
+        },
+        {
+          "position": "mc",
+          "slot": 2,
+          "uid": 5,
+          "name": "Wide Mid",
+          "age": "21.9",
+          "expected_ca": 142,
+          "expected_pa": 155
+        },
+        {
+          "position": "mc",
+          "slot": 3,
+          "uid": 3,
+          "name": "Ace Center",
+          "age": "19.9",
+          "expected_ca": 132,
+          "expected_pa": 156
+        },
+        {
+          "position": "mc",
+          "slot": 4,
+          "uid": 10,
+          "name": "Twin A",
+          "age": "20.0",
+          "expected_ca": 122,
+          "expected_pa": 140
+        },
+        {
+          "position": "mc",
+          "slot": 5,
+          "uid": 11,
+          "name": "Twin B",
+          "age": "20.0",
+          "expected_ca": 122,
+          "expected_pa": 140
+        },
+        {
+          "position": "aml",
+          "slot": 1,
+          "uid": 5,
+          "name": "Wide Mid",
+          "age": "21.9",
+          "expected_ca": 142,
+          "expected_pa": 155
+        },
+        {
+          "position": "amr",
+          "slot": 1,
+          "uid": 15,
+          "name": "Attacking Mid",
+          "age": "20.5",
+          "expected_ca": 130,
+          "expected_pa": 145
+        },
+        {
+          "position": "st",
+          "slot": 1,
+          "uid": 13,
+          "name": "Low PA",
+          "age": "20.0",
+          "expected_ca": 150,
+          "expected_pa": 160
+        },
+        {
+          "position": "st",
+          "slot": 2,
+          "uid": 12,
+          "name": "High PA",
+          "age": "20.0",
+          "expected_ca": 112,
+          "expected_pa": 136
+        },
+        {
+          "position": "st",
+          "slot": 3,
+          "uid": 1,
+          "name": "Young Striker",
+          "age": "17.9",
+          "expected_ca": 92,
+          "expected_pa": 116
+        }
+      ],
+      "buy": {
+        "threshold": 140,
+        "rows": [
+          {
+            "position": "st",
+            "score": 28
+          },
+          {
+            "position": "dc",
+            "score": 4
+          }
+        ]
+      },
+      "sell": []
+    },
+    {
+      "name": "custom",
+      "config": {
+        "delta": 3,
+        "growth_age": 23,
+        "ninety_age": 21,
+        "eighty_age": 19,
+        "seventy_age": 17,
+        "formation": {
+          "gk": 1,
+          "sw": 0,
+          "dl": 1,
+          "dc": 2,
+          "dr": 1,
+          "dm": 1,
+          "ml": 0,
+          "mc": 2,
+          "mr": 0,
+          "aml": 1,
+          "amc": 0,
+          "amr": 1,
+          "st": 1,
+          "wbl": 0,
+          "wbr": 0
+        }
+      },
+      "players": [
+        {
+          "uid": 1,
+          "name": "Sweeper",
+          "address": 4096,
+          "kind": 0,
+          "age": 169,
+          "current_ability": 70,
+          "potential_ability": 190,
+          "positions": [
+            "sw"
+          ],
+          "loan": null,
+          "ceiling": 133,
+          "expected_pa": 178,
+          "expected_ca": 106
+        },
+        {
+          "uid": 2,
+          "name": "Left Back",
+          "address": 8192,
+          "kind": 0,
+          "age": 170,
+          "current_ability": 95,
+          "potential_ability": 150,
+          "positions": [
+            "dl"
+          ],
+          "loan": null,
+          "ceiling": 120,
+          "expected_pa": 150,
+          "expected_ca": 120
+        },
+        {
+          "uid": 3,
+          "name": "Center Back",
+          "address": 12288,
+          "kind": 0,
+          "age": 189,
+          "current_ability": 120,
+          "potential_ability": 160,
+          "positions": [
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 128,
+          "expected_pa": 160,
+          "expected_ca": 128
+        },
+        {
+          "uid": 4,
+          "name": "Right Back",
+          "address": 16384,
+          "kind": 0,
+          "age": 190,
+          "current_ability": 130,
+          "potential_ability": 170,
+          "positions": [
+            "dr"
+          ],
+          "loan": null,
+          "ceiling": 153,
+          "expected_pa": 170,
+          "expected_ca": 153
+        },
+        {
+          "uid": 5,
+          "name": "Holding Mid",
+          "address": 20480,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 140,
+          "potential_ability": 180,
+          "positions": [
+            "dm",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 162,
+          "expected_pa": 180,
+          "expected_ca": 162
+        },
+        {
+          "uid": 6,
+          "name": "Central Mid",
+          "address": 24576,
+          "kind": 0,
+          "age": 210,
+          "current_ability": 150,
+          "potential_ability": 190,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 190,
+          "expected_pa": 190,
+          "expected_ca": 186
+        },
+        {
+          "uid": 7,
+          "name": "Left Wing",
+          "address": 28672,
+          "kind": 0,
+          "age": 219,
+          "current_ability": 160,
+          "potential_ability": 200,
+          "positions": [
+            "aml"
+          ],
+          "loan": null,
+          "ceiling": 199,
+          "expected_pa": 199,
+          "expected_ca": 196
+        },
+        {
+          "uid": 8,
+          "name": "Right Wing",
+          "address": 32768,
+          "kind": 0,
+          "age": 220,
+          "current_ability": 170,
+          "potential_ability": 210,
+          "positions": [
+            "amr"
+          ],
+          "loan": null,
+          "ceiling": 206,
+          "expected_pa": 206,
+          "expected_ca": 206
+        },
+        {
+          "uid": 9,
+          "name": "Target",
+          "address": 36864,
+          "kind": 0,
+          "age": 230,
+          "current_ability": 180,
+          "potential_ability": 220,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 180,
+          "expected_pa": 180,
+          "expected_ca": 180
+        },
+        {
+          "uid": 10,
+          "name": "Backup Keeper",
+          "address": 40960,
+          "kind": 0,
+          "age": 199,
+          "current_ability": 100,
+          "potential_ability": 140,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 126,
+          "expected_pa": 140,
+          "expected_ca": 126
+        }
+      ],
+      "plan": [
+        {
+          "uid": 1,
+          "new_ca": 73
+        },
+        {
+          "uid": 2,
+          "new_ca": 98
+        },
+        {
+          "uid": 3,
+          "new_ca": 123
+        },
+        {
+          "uid": 4,
+          "new_ca": 133
+        },
+        {
+          "uid": 5,
+          "new_ca": 143
+        },
+        {
+          "uid": 6,
+          "new_ca": 153
+        },
+        {
+          "uid": 7,
+          "new_ca": 163
+        },
+        {
+          "uid": 8,
+          "new_ca": 173
+        },
+        {
+          "uid": 10,
+          "new_ca": 103
+        }
+      ],
+      "lineup": [
+        {
+          "position": "gk",
+          "slot": 1,
+          "uid": 10,
+          "name": "Backup Keeper",
+          "age": "19.9",
+          "expected_ca": 126,
+          "expected_pa": 140
+        },
+        {
+          "position": "dl",
+          "slot": 1,
+          "uid": 2,
+          "name": "Left Back",
+          "age": "17.0",
+          "expected_ca": 120,
+          "expected_pa": 150
+        },
+        {
+          "position": "dc",
+          "slot": 1,
+          "uid": 3,
+          "name": "Center Back",
+          "age": "18.9",
+          "expected_ca": 128,
+          "expected_pa": 160
+        },
+        {
+          "position": "dr",
+          "slot": 1,
+          "uid": 4,
+          "name": "Right Back",
+          "age": "19.0",
+          "expected_ca": 153,
+          "expected_pa": 170
+        },
+        {
+          "position": "dm",
+          "slot": 1,
+          "uid": 5,
+          "name": "Holding Mid",
+          "age": "20.0",
+          "expected_ca": 162,
+          "expected_pa": 180
+        },
+        {
+          "position": "mc",
+          "slot": 1,
+          "uid": 6,
+          "name": "Central Mid",
+          "age": "21.0",
+          "expected_ca": 186,
+          "expected_pa": 190
+        },
+        {
+          "position": "mc",
+          "slot": 2,
+          "uid": 5,
+          "name": "Holding Mid",
+          "age": "20.0",
+          "expected_ca": 162,
+          "expected_pa": 180
+        },
+        {
+          "position": "aml",
+          "slot": 1,
+          "uid": 7,
+          "name": "Left Wing",
+          "age": "21.9",
+          "expected_ca": 196,
+          "expected_pa": 199
+        },
+        {
+          "position": "amr",
+          "slot": 1,
+          "uid": 8,
+          "name": "Right Wing",
+          "age": "22.0",
+          "expected_ca": 206,
+          "expected_pa": 206
+        },
+        {
+          "position": "st",
+          "slot": 1,
+          "uid": 9,
+          "name": "Target",
+          "age": "23.0",
+          "expected_ca": 180,
+          "expected_pa": 180
+        }
+      ],
+      "buy": {
+        "threshold": 160,
+        "rows": [
+          {
+            "position": "gk",
+            "score": 20
+          },
+          {
+            "position": "dl",
+            "score": 10
+          }
+        ]
+      },
+      "sell": []
+    },
+    {
+      "name": "roster",
+      "config": {
+        "delta": 1,
+        "growth_age": 24,
+        "ninety_age": 22,
+        "eighty_age": 20,
+        "seventy_age": 18,
+        "formation": {
+          "gk": 1,
+          "sw": 0,
+          "dl": 1,
+          "dc": 3,
+          "dr": 1,
+          "dm": 0,
+          "ml": 0,
+          "mc": 2,
+          "mr": 0,
+          "aml": 1,
+          "amc": 0,
+          "amr": 1,
+          "st": 1,
+          "wbl": 0,
+          "wbr": 0
+        }
+      },
+      "players": [
+        {
+          "uid": 1,
+          "name": "Player 01",
+          "address": 4096,
+          "kind": 0,
+          "age": 243,
+          "current_ability": 132,
+          "potential_ability": 142,
+          "positions": [
+            "dm",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 132,
+          "expected_pa": 132,
+          "expected_ca": 132
+        },
+        {
+          "uid": 2,
+          "name": "Player 02",
+          "address": 8192,
+          "kind": 0,
+          "age": 298,
+          "current_ability": 112,
+          "potential_ability": 115,
+          "positions": [
+            "dr",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 112,
+          "expected_pa": 112,
+          "expected_ca": 112
+        },
+        {
+          "uid": 3,
+          "name": "Player 03",
+          "address": 12288,
+          "kind": 0,
+          "age": 232,
+          "current_ability": 112,
+          "potential_ability": 128,
+          "positions": [
+            "dl",
+            "wbl",
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 121,
+          "expected_pa": 121,
+          "expected_ca": 121
+        },
+        {
+          "uid": 4,
+          "name": "Player 04",
+          "address": 16384,
+          "kind": 0,
+          "age": 225,
+          "current_ability": 132,
+          "potential_ability": 150,
+          "positions": [
+            "st",
+            "aml"
+          ],
+          "loan": null,
+          "ceiling": 150,
+          "expected_pa": 150,
+          "expected_ca": 144
+        },
+        {
+          "uid": 5,
+          "name": "Player 05",
+          "address": 20480,
+          "kind": 0,
+          "age": 272,
+          "current_ability": 118,
+          "potential_ability": 130,
+          "positions": [
+            "amr",
+            "amc",
+            "mr",
+            "aml"
+          ],
+          "loan": null,
+          "ceiling": 118,
+          "expected_pa": 118,
+          "expected_ca": 118
+        },
+        {
+          "uid": 6,
+          "name": "Player 06",
+          "address": 24576,
+          "kind": 0,
+          "age": 288,
+          "current_ability": 110,
+          "potential_ability": 120,
+          "positions": [
+            "st",
+            "aml",
+            "amr"
+          ],
+          "loan": "out",
+          "ceiling": 110,
+          "expected_pa": 110,
+          "expected_ca": 110
+        },
+        {
+          "uid": 7,
+          "name": "Player 07",
+          "address": 28672,
+          "kind": 0,
+          "age": 289,
+          "current_ability": 116,
+          "potential_ability": 120,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 116,
+          "expected_pa": 116,
+          "expected_ca": 116
+        },
+        {
+          "uid": 8,
+          "name": "Player 08",
+          "address": 32768,
+          "kind": 0,
+          "age": 352,
+          "current_ability": 112,
+          "potential_ability": 118,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 112,
+          "expected_pa": 112,
+          "expected_ca": 112
+        },
+        {
+          "uid": 9,
+          "name": "Player 09",
+          "address": 36864,
+          "kind": 0,
+          "age": 282,
+          "current_ability": 126,
+          "potential_ability": 136,
+          "positions": [
+            "amc",
+            "amr",
+            "mc",
+            "mr"
+          ],
+          "loan": null,
+          "ceiling": 126,
+          "expected_pa": 126,
+          "expected_ca": 126
+        },
+        {
+          "uid": 10,
+          "name": "Player 10",
+          "address": 40960,
+          "kind": 0,
+          "age": 260,
+          "current_ability": 123,
+          "potential_ability": 138,
+          "positions": [
+            "mc",
+            "dm",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 123,
+          "expected_pa": 123,
+          "expected_ca": 123
+        },
+        {
+          "uid": 11,
+          "name": "Player 11",
+          "address": 45056,
+          "kind": 0,
+          "age": 250,
+          "current_ability": 126,
+          "potential_ability": 135,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 126,
+          "expected_pa": 126,
+          "expected_ca": 126
+        },
+        {
+          "uid": 12,
+          "name": "Player 12",
+          "address": 49152,
+          "kind": 0,
+          "age": 342,
+          "current_ability": 110,
+          "potential_ability": 128,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 110,
+          "expected_pa": 110,
+          "expected_ca": 110
+        },
+        {
+          "uid": 13,
+          "name": "Player 13",
+          "address": 53248,
+          "kind": 0,
+          "age": 243,
+          "current_ability": 126,
+          "potential_ability": 138,
+          "positions": [
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 126,
+          "expected_pa": 126,
+          "expected_ca": 126
+        },
+        {
+          "uid": 14,
+          "name": "Player 14",
+          "address": 57344,
+          "kind": 0,
+          "age": 233,
+          "current_ability": 112,
+          "potential_ability": 128,
+          "positions": [
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 120,
+          "expected_pa": 120,
+          "expected_ca": 120
+        },
+        {
+          "uid": 15,
+          "name": "Player 15",
+          "address": 61440,
+          "kind": 0,
+          "age": 219,
+          "current_ability": 122,
+          "potential_ability": 142,
+          "positions": [
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 127,
+          "expected_pa": 142,
+          "expected_ca": 127
+        },
+        {
+          "uid": 16,
+          "name": "Player 16",
+          "address": 65536,
+          "kind": 0,
+          "age": 265,
+          "current_ability": 116,
+          "potential_ability": 125,
+          "positions": [
+            "st"
+          ],
+          "loan": "out",
+          "ceiling": 116,
+          "expected_pa": 116,
+          "expected_ca": 116
+        },
+        {
+          "uid": 17,
+          "name": "Player 17",
+          "address": 69632,
+          "kind": 0,
+          "age": 216,
+          "current_ability": 108,
+          "potential_ability": 136,
+          "positions": [
+            "aml",
+            "amc",
+            "ml",
+            "amr"
+          ],
+          "loan": null,
+          "ceiling": 122,
+          "expected_pa": 136,
+          "expected_ca": 120
+        },
+        {
+          "uid": 18,
+          "name": "Player 18",
+          "address": 73728,
+          "kind": 0,
+          "age": 214,
+          "current_ability": 118,
+          "potential_ability": 142,
+          "positions": [
+            "mc",
+            "dm"
+          ],
+          "loan": null,
+          "ceiling": 127,
+          "expected_pa": 142,
+          "expected_ca": 127
+        },
+        {
+          "uid": 19,
+          "name": "Player 19",
+          "address": 77824,
+          "kind": 0,
+          "age": 208,
+          "current_ability": 110,
+          "potential_ability": 135,
+          "positions": [
+            "wbr",
+            "dr",
+            "mr",
+            "amr"
+          ],
+          "loan": null,
+          "ceiling": 121,
+          "expected_pa": 135,
+          "expected_ca": 121
+        },
+        {
+          "uid": 20,
+          "name": "Player 20",
+          "address": 81920,
+          "kind": 0,
+          "age": 187,
+          "current_ability": 103,
+          "potential_ability": 150,
+          "positions": [
+            "dc",
+            "dl"
+          ],
+          "loan": null,
+          "ceiling": 120,
+          "expected_pa": 139,
+          "expected_ca": 115
+        },
+        {
+          "uid": 21,
+          "name": "Player 21",
+          "address": 86016,
+          "kind": 0,
+          "age": 191,
+          "current_ability": 116,
+          "potential_ability": 142,
+          "positions": [
+            "dl",
+            "wbl"
+          ],
+          "loan": null,
+          "ceiling": 113,
+          "expected_pa": 142,
+          "expected_ca": 116
+        },
+        {
+          "uid": 22,
+          "name": "Player 22",
+          "address": 90112,
+          "kind": 0,
+          "age": 212,
+          "current_ability": 118,
+          "potential_ability": 138,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 124,
+          "expected_pa": 138,
+          "expected_ca": 124
+        },
+        {
+          "uid": 23,
+          "name": "Player 23",
+          "address": 94208,
+          "kind": 0,
+          "age": 219,
+          "current_ability": 120,
+          "potential_ability": 140,
+          "positions": [
+            "dc",
+            "dl"
+          ],
+          "loan": "in",
+          "ceiling": 126,
+          "expected_pa": 140,
+          "expected_ca": 126
+        },
+        {
+          "uid": 24,
+          "name": "Player 24",
+          "address": 98304,
+          "kind": 0,
+          "age": 233,
+          "current_ability": 127,
+          "potential_ability": 142,
+          "positions": [
+            "aml",
+            "amc",
+            "st"
+          ],
+          "loan": "in",
+          "ceiling": 135,
+          "expected_pa": 135,
+          "expected_ca": 135
+        },
+        {
+          "uid": 25,
+          "name": "Player 25",
+          "address": 102400,
+          "kind": 0,
+          "age": 196,
+          "current_ability": 120,
+          "potential_ability": 144,
+          "positions": [
+            "mc",
+            "dm"
+          ],
+          "loan": "in",
+          "ceiling": 115,
+          "expected_pa": 144,
+          "expected_ca": 120
+        },
+        {
+          "uid": 26,
+          "name": "Player 26",
+          "address": 106496,
+          "kind": 0,
+          "age": 180,
+          "current_ability": 60,
+          "potential_ability": 86,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 68,
+          "expected_pa": 86,
+          "expected_ca": 68
+        },
+        {
+          "uid": 27,
+          "name": "Player 27",
+          "address": 110592,
+          "kind": 0,
+          "age": 183,
+          "current_ability": 65,
+          "potential_ability": 93,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 74,
+          "expected_pa": 93,
+          "expected_ca": 74
+        },
+        {
+          "uid": 28,
+          "name": "Player 28",
+          "address": 114688,
+          "kind": 0,
+          "age": 183,
+          "current_ability": 62,
+          "potential_ability": 100,
+          "positions": [
+            "dm",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 80,
+          "expected_pa": 98,
+          "expected_ca": 74
+        },
+        {
+          "uid": 29,
+          "name": "Player 29",
+          "address": 118784,
+          "kind": 0,
+          "age": 181,
+          "current_ability": 65,
+          "potential_ability": 92,
+          "positions": [
+            "dr",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 73,
+          "expected_pa": 92,
+          "expected_ca": 73
+        },
+        {
+          "uid": 30,
+          "name": "Player 30",
+          "address": 122880,
+          "kind": 0,
+          "age": 185,
+          "current_ability": 75,
+          "potential_ability": 115,
+          "positions": [
+            "mc",
+            "mr"
+          ],
+          "loan": null,
+          "ceiling": 92,
+          "expected_pa": 111,
+          "expected_ca": 87
+        },
+        {
+          "uid": 31,
+          "name": "Player 31",
+          "address": 126976,
+          "kind": 0,
+          "age": 184,
+          "current_ability": 77,
+          "potential_ability": 137,
+          "positions": [
+            "dr",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 109,
+          "expected_pa": 113,
+          "expected_ca": 89
+        },
+        {
+          "uid": 32,
+          "name": "Player 32",
+          "address": 131072,
+          "kind": 0,
+          "age": 184,
+          "current_ability": 67,
+          "potential_ability": 92,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 73,
+          "expected_pa": 92,
+          "expected_ca": 73
+        },
+        {
+          "uid": 33,
+          "name": "Player 33",
+          "address": 135168,
+          "kind": 0,
+          "age": 179,
+          "current_ability": 64,
+          "potential_ability": 83,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 58,
+          "expected_pa": 83,
+          "expected_ca": 64
+        },
+        {
+          "uid": 34,
+          "name": "Player 34",
+          "address": 139264,
+          "kind": 0,
+          "age": 184,
+          "current_ability": 65,
+          "potential_ability": 102,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 81,
+          "expected_pa": 101,
+          "expected_ca": 77
+        },
+        {
+          "uid": 35,
+          "name": "Player 35",
+          "address": 143360,
+          "kind": 0,
+          "age": 180,
+          "current_ability": 63,
+          "potential_ability": 90,
+          "positions": [
+            "dm",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 72,
+          "expected_pa": 90,
+          "expected_ca": 72
+        },
+        {
+          "uid": 36,
+          "name": "Player 36",
+          "address": 147456,
+          "kind": 0,
+          "age": 183,
+          "current_ability": 60,
+          "potential_ability": 97,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 77,
+          "expected_pa": 96,
+          "expected_ca": 72
+        },
+        {
+          "uid": 37,
+          "name": "Player 37",
+          "address": 151552,
+          "kind": 0,
+          "age": 180,
+          "current_ability": 70,
+          "potential_ability": 118,
+          "positions": [
+            "dl",
+            "dr"
+          ],
+          "loan": null,
+          "ceiling": 94,
+          "expected_pa": 106,
+          "expected_ca": 82
+        },
+        {
+          "uid": 38,
+          "name": "Player 38",
+          "address": 155648,
+          "kind": 0,
+          "age": 175,
+          "current_ability": 65,
+          "potential_ability": 96,
+          "positions": [
+            "amc",
+            "ml"
+          ],
+          "loan": null,
+          "ceiling": 67,
+          "expected_pa": 96,
+          "expected_ca": 67
+        },
+        {
+          "uid": 39,
+          "name": "Player 39",
+          "address": 159744,
+          "kind": 0,
+          "age": 242,
+          "current_ability": 100,
+          "potential_ability": 118,
+          "positions": [
+            "gk"
+          ],
+          "loan": "out",
+          "ceiling": 100,
+          "expected_pa": 100,
+          "expected_ca": 100
+        },
+        {
+          "uid": 40,
+          "name": "Player 40",
+          "address": 163840,
+          "kind": 0,
+          "age": 197,
+          "current_ability": 103,
+          "potential_ability": 150,
+          "positions": [
+            "wbr",
+            "mr",
+            "amr",
+            "dr"
+          ],
+          "loan": "out",
+          "ceiling": 120,
+          "expected_pa": 139,
+          "expected_ca": 115
+        },
+        {
+          "uid": 41,
+          "name": "Player 41",
+          "address": 167936,
+          "kind": 0,
+          "age": 214,
+          "current_ability": 104,
+          "potential_ability": 129,
+          "positions": [
+            "st",
+            "aml",
+            "amr"
+          ],
+          "loan": "out",
+          "ceiling": 116,
+          "expected_pa": 129,
+          "expected_ca": 116
+        },
+        {
+          "uid": 42,
+          "name": "Player 42",
+          "address": 172032,
+          "kind": 0,
+          "age": 204,
+          "current_ability": 100,
+          "potential_ability": 111,
+          "positions": [
+            "mc",
+            "dm",
+            "amc"
+          ],
+          "loan": "out",
+          "ceiling": 99,
+          "expected_pa": 111,
+          "expected_ca": 100
+        },
+        {
+          "uid": 43,
+          "name": "Player 43",
+          "address": 176128,
+          "kind": 0,
+          "age": 183,
+          "current_ability": 95,
+          "potential_ability": 150,
+          "positions": [
+            "st",
+            "amr"
+          ],
+          "loan": "out",
+          "ceiling": 120,
+          "expected_pa": 131,
+          "expected_ca": 107
+        },
+        {
+          "uid": 44,
+          "name": "Player 44",
+          "address": 180224,
+          "kind": 0,
+          "age": 173,
+          "current_ability": 95,
+          "potential_ability": 160,
+          "positions": [
+            "mc",
+            "dm",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 112,
+          "expected_pa": 131,
+          "expected_ca": 107
+        },
+        {
+          "uid": 45,
+          "name": "Player 45",
+          "address": 184320,
+          "kind": 0,
+          "age": 164,
+          "current_ability": 94,
+          "potential_ability": 170,
+          "positions": [
+            "mc",
+            "dm",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 119,
+          "expected_pa": 130,
+          "expected_ca": 106
+        },
+        {
+          "uid": 46,
+          "name": "Player 46",
+          "address": 188416,
+          "kind": 0,
+          "age": 323,
+          "current_ability": 91,
+          "potential_ability": 110,
+          "positions": [
+            "dc",
+            "dl",
+            "dr",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 91,
+          "expected_pa": 91,
+          "expected_ca": 91
+        },
+        {
+          "uid": 47,
+          "name": "Player 47",
+          "address": 192512,
+          "kind": 0,
+          "age": 302,
+          "current_ability": 96,
+          "potential_ability": 99,
+          "positions": [
+            "mc",
+            "amc",
+            "dm"
+          ],
+          "loan": null,
+          "ceiling": 96,
+          "expected_pa": 96,
+          "expected_ca": 96
+        },
+        {
+          "uid": 48,
+          "name": "Player 48",
+          "address": 196608,
+          "kind": 0,
+          "age": 295,
+          "current_ability": 70,
+          "potential_ability": 84,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 70,
+          "expected_pa": 70,
+          "expected_ca": 70
+        },
+        {
+          "uid": 49,
+          "name": "Player 49",
+          "address": 200704,
+          "kind": 0,
+          "age": 215,
+          "current_ability": 89,
+          "potential_ability": 117,
+          "positions": [
+            "mc",
+            "dm",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 105,
+          "expected_pa": 117,
+          "expected_ca": 101
+        },
+        {
+          "uid": 50,
+          "name": "Player 50",
+          "address": 204800,
+          "kind": 0,
+          "age": 207,
+          "current_ability": 93,
+          "potential_ability": 104,
+          "positions": [
+            "dm",
+            "mc",
+            "dc"
+          ],
+          "loan": "out",
+          "ceiling": 93,
+          "expected_pa": 104,
+          "expected_ca": 93
+        },
+        {
+          "uid": 51,
+          "name": "Player 51",
+          "address": 208896,
+          "kind": 0,
+          "age": 222,
+          "current_ability": 93,
+          "potential_ability": 111,
+          "positions": [
+            "aml",
+            "ml",
+            "amc",
+            "amr"
+          ],
+          "loan": null,
+          "ceiling": 111,
+          "expected_pa": 111,
+          "expected_ca": 105
+        },
+        {
+          "uid": 52,
+          "name": "Player 52",
+          "address": 212992,
+          "kind": 0,
+          "age": 199,
+          "current_ability": 82,
+          "potential_ability": 110,
+          "positions": [
+            "amr",
+            "mr"
+          ],
+          "loan": null,
+          "ceiling": 88,
+          "expected_pa": 110,
+          "expected_ca": 88
+        },
+        {
+          "uid": 53,
+          "name": "Player 53",
+          "address": 217088,
+          "kind": 0,
+          "age": 198,
+          "current_ability": 81,
+          "potential_ability": 106,
+          "positions": [
+            "dc",
+            "dr",
+            "dm"
+          ],
+          "loan": null,
+          "ceiling": 84,
+          "expected_pa": 106,
+          "expected_ca": 84
+        },
+        {
+          "uid": 54,
+          "name": "Player 54",
+          "address": 221184,
+          "kind": 0,
+          "age": 197,
+          "current_ability": 81,
+          "potential_ability": 106,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 84,
+          "expected_pa": 106,
+          "expected_ca": 84
+        },
+        {
+          "uid": 55,
+          "name": "Player 55",
+          "address": 225280,
+          "kind": 0,
+          "age": 197,
+          "current_ability": 73,
+          "potential_ability": 104,
+          "positions": [
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 83,
+          "expected_pa": 104,
+          "expected_ca": 83
+        },
+        {
+          "uid": 56,
+          "name": "Player 56",
+          "address": 229376,
+          "kind": 0,
+          "age": 203,
+          "current_ability": 90,
+          "potential_ability": 125,
+          "positions": [
+            "st",
+            "aml",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 112,
+          "expected_pa": 125,
+          "expected_ca": 102
+        },
+        {
+          "uid": 57,
+          "name": "Player 57",
+          "address": 233472,
+          "kind": 0,
+          "age": 193,
+          "current_ability": 80,
+          "potential_ability": 101,
+          "positions": [
+            "amc",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 80,
+          "expected_pa": 101,
+          "expected_ca": 80
+        },
+        {
+          "uid": 58,
+          "name": "Player 58",
+          "address": 237568,
+          "kind": 0,
+          "age": 190,
+          "current_ability": 83,
+          "potential_ability": 102,
+          "positions": [
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 81,
+          "expected_pa": 102,
+          "expected_ca": 83
+        },
+        {
+          "uid": 59,
+          "name": "Player 59",
+          "address": 241664,
+          "kind": 0,
+          "age": 197,
+          "current_ability": 82,
+          "potential_ability": 101,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 80,
+          "expected_pa": 101,
+          "expected_ca": 82
+        },
+        {
+          "uid": 60,
+          "name": "Player 60",
+          "address": 245760,
+          "kind": 0,
+          "age": 205,
+          "current_ability": 81,
+          "potential_ability": 115,
+          "positions": [
+            "aml",
+            "ml",
+            "amr"
+          ],
+          "loan": null,
+          "ceiling": 103,
+          "expected_pa": 115,
+          "expected_ca": 93
+        },
+        {
+          "uid": 61,
+          "name": "Player 61",
+          "address": 249856,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 70,
+          "potential_ability": 83,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 74,
+          "expected_pa": 83,
+          "expected_ca": 74
+        },
+        {
+          "uid": 62,
+          "name": "Player 62",
+          "address": 253952,
+          "kind": 0,
+          "age": 203,
+          "current_ability": 106,
+          "potential_ability": 132,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 118,
+          "expected_pa": 132,
+          "expected_ca": 118
+        },
+        {
+          "uid": 63,
+          "name": "Player 63",
+          "address": 258048,
+          "kind": 0,
+          "age": 224,
+          "current_ability": 90,
+          "potential_ability": 106,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 106,
+          "expected_pa": 106,
+          "expected_ca": 102
+        },
+        {
+          "uid": 64,
+          "name": "Player 64",
+          "address": 262144,
+          "kind": 0,
+          "age": 190,
+          "current_ability": 95,
+          "potential_ability": 117,
+          "positions": [
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 93,
+          "expected_pa": 117,
+          "expected_ca": 95
+        },
+        {
+          "uid": 65,
+          "name": "Player 65",
+          "address": 266240,
+          "kind": 0,
+          "age": 204,
+          "current_ability": 92,
+          "potential_ability": 128,
+          "positions": [
+            "st",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 115,
+          "expected_pa": 128,
+          "expected_ca": 104
+        },
+        {
+          "uid": 66,
+          "name": "Player 66",
+          "address": 270336,
+          "kind": 0,
+          "age": 200,
+          "current_ability": 94,
+          "potential_ability": 120,
+          "positions": [
+            "dr",
+            "dl",
+            "wbl",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 108,
+          "expected_pa": 120,
+          "expected_ca": 106
+        },
+        {
+          "uid": 67,
+          "name": "Player 67",
+          "address": 274432,
+          "kind": 0,
+          "age": 196,
+          "current_ability": 100,
+          "potential_ability": 117,
+          "positions": [
+            "dm",
+            "mc"
+          ],
+          "loan": null,
+          "ceiling": 93,
+          "expected_pa": 117,
+          "expected_ca": 100
+        },
+        {
+          "uid": 68,
+          "name": "Player 68",
+          "address": 278528,
+          "kind": 0,
+          "age": 206,
+          "current_ability": 100,
+          "potential_ability": 128,
+          "positions": [
+            "dc"
+          ],
+          "loan": null,
+          "ceiling": 115,
+          "expected_pa": 128,
+          "expected_ca": 112
+        },
+        {
+          "uid": 69,
+          "name": "Player 69",
+          "address": 282624,
+          "kind": 0,
+          "age": 193,
+          "current_ability": 86,
+          "potential_ability": 122,
+          "positions": [
+            "gk"
+          ],
+          "loan": null,
+          "ceiling": 97,
+          "expected_pa": 122,
+          "expected_ca": 97
+        },
+        {
+          "uid": 70,
+          "name": "Player 70",
+          "address": 286720,
+          "kind": 0,
+          "age": 186,
+          "current_ability": 75,
+          "potential_ability": 96,
+          "positions": [
+            "dl"
+          ],
+          "loan": null,
+          "ceiling": 76,
+          "expected_pa": 96,
+          "expected_ca": 76
+        },
+        {
+          "uid": 71,
+          "name": "Player 71",
+          "address": 290816,
+          "kind": 0,
+          "age": 187,
+          "current_ability": 76,
+          "potential_ability": 113,
+          "positions": [
+            "amc",
+            "st"
+          ],
+          "loan": null,
+          "ceiling": 90,
+          "expected_pa": 112,
+          "expected_ca": 88
+        },
+        {
+          "uid": 72,
+          "name": "Player 72",
+          "address": 294912,
+          "kind": 0,
+          "age": 187,
+          "current_ability": 79,
+          "potential_ability": 100,
+          "positions": [
+            "dl",
+            "wbl",
+            "ml"
+          ],
+          "loan": null,
+          "ceiling": 80,
+          "expected_pa": 100,
+          "expected_ca": 80
+        },
+        {
+          "uid": 73,
+          "name": "Player 73",
+          "address": 299008,
+          "kind": 0,
+          "age": 192,
+          "current_ability": 75,
+          "potential_ability": 91,
+          "positions": [
+            "dl",
+            "dr",
+            "dm",
+            "mc",
+            "wbl",
+            "wbr"
+          ],
+          "loan": null,
+          "ceiling": 72,
+          "expected_pa": 91,
+          "expected_ca": 75
+        },
+        {
+          "uid": 74,
+          "name": "Player 74",
+          "address": 303104,
+          "kind": 0,
+          "age": 191,
+          "current_ability": 77,
+          "potential_ability": 115,
+          "positions": [
+            "mc",
+            "dm",
+            "mr",
+            "amc"
+          ],
+          "loan": null,
+          "ceiling": 92,
+          "expected_pa": 113,
+          "expected_ca": 89
+        }
+      ],
+      "plan": [
+        {
+          "uid": 3,
+          "new_ca": 113
+        },
+        {
+          "uid": 4,
+          "new_ca": 133
+        },
+        {
+          "uid": 14,
+          "new_ca": 113
+        },
+        {
+          "uid": 15,
+          "new_ca": 123
+        },
+        {
+          "uid": 17,
+          "new_ca": 109
+        },
+        {
+          "uid": 18,
+          "new_ca": 119
+        },
+        {
+          "uid": 19,
+          "new_ca": 111
+        },
+        {
+          "uid": 20,
+          "new_ca": 104
+        },
+        {
+          "uid": 22,
+          "new_ca": 119
+        },
+        {
+          "uid": 23,
+          "new_ca": 121
+        },
+        {
+          "uid": 24,
+          "new_ca": 128
+        },
+        {
+          "uid": 26,
+          "new_ca": 61
+        },
+        {
+          "uid": 27,
+          "new_ca": 66
+        },
+        {
+          "uid": 28,
+          "new_ca": 63
+        },
+        {
+          "uid": 29,
+          "new_ca": 66
+        },
+        {
+          "uid": 30,
+          "new_ca": 76
+        },
+        {
+          "uid": 31,
+          "new_ca": 78
+        },
+        {
+          "uid": 32,
+          "new_ca": 68
+        },
+        {
+          "uid": 34,
+          "new_ca": 66
+        },
+        {
+          "uid": 35,
+          "new_ca": 64
+        },
+        {
+          "uid": 36,
+          "new_ca": 61
+        },
+        {
+          "uid": 37,
+          "new_ca": 71
+        },
+        {
+          "uid": 38,
+          "new_ca": 66
+        },
+        {
+          "uid": 40,
+          "new_ca": 104
+        },
+        {
+          "uid": 41,
+          "new_ca": 105
+        },
+        {
+          "uid": 43,
+          "new_ca": 96
+        },
+        {
+          "uid": 44,
+          "new_ca": 96
+        },
+        {
+          "uid": 45,
+          "new_ca": 95
+        },
+        {
+          "uid": 49,
+          "new_ca": 90
+        },
+        {
+          "uid": 51,
+          "new_ca": 94
+        },
+        {
+          "uid": 52,
+          "new_ca": 83
+        },
+        {
+          "uid": 53,
+          "new_ca": 82
+        },
+        {
+          "uid": 54,
+          "new_ca": 82
+        },
+        {
+          "uid": 55,
+          "new_ca": 74
+        },
+        {
+          "uid": 56,
+          "new_ca": 91
+        },
+        {
+          "uid": 60,
+          "new_ca": 82
+        },
+        {
+          "uid": 61,
+          "new_ca": 71
+        },
+        {
+          "uid": 62,
+          "new_ca": 107
+        },
+        {
+          "uid": 63,
+          "new_ca": 91
+        },
+        {
+          "uid": 65,
+          "new_ca": 93
+        },
+        {
+          "uid": 66,
+          "new_ca": 95
+        },
+        {
+          "uid": 68,
+          "new_ca": 101
+        },
+        {
+          "uid": 69,
+          "new_ca": 87
+        },
+        {
+          "uid": 70,
+          "new_ca": 76
+        },
+        {
+          "uid": 71,
+          "new_ca": 77
+        },
+        {
+          "uid": 72,
+          "new_ca": 80
+        },
+        {
+          "uid": 74,
+          "new_ca": 78
+        }
+      ],
+      "lineup": [
+        {
+          "position": "gk",
+          "slot": 1,
+          "uid": 11,
+          "name": "Player 11",
+          "age": "25.0",
+          "expected_ca": 126,
+          "expected_pa": 126
+        },
+        {
+          "position": "gk",
+          "slot": 2,
+          "uid": 62,
+          "name": "Player 62",
+          "age": "20.3",
+          "expected_ca": 118,
+          "expected_pa": 132
+        },
+        {
+          "position": "dl",
+          "slot": 1,
+          "uid": 23,
+          "name": "Player 23",
+          "age": "21.9",
+          "expected_ca": 126,
+          "expected_pa": 140
+        },
+        {
+          "position": "dl",
+          "slot": 2,
+          "uid": 3,
+          "name": "Player 03",
+          "age": "23.2",
+          "expected_ca": 121,
+          "expected_pa": 121
+        },
+        {
+          "position": "dl",
+          "slot": 3,
+          "uid": 21,
+          "name": "Player 21",
+          "age": "19.1",
+          "expected_ca": 116,
+          "expected_pa": 142
+        },
+        {
+          "position": "dl",
+          "slot": 4,
+          "uid": 20,
+          "name": "Player 20",
+          "age": "18.7",
+          "expected_ca": 115,
+          "expected_pa": 139
+        },
+        {
+          "position": "dc",
+          "slot": 1,
+          "uid": 15,
+          "name": "Player 15",
+          "age": "21.9",
+          "expected_ca": 127,
+          "expected_pa": 142
+        },
+        {
+          "position": "dc",
+          "slot": 2,
+          "uid": 23,
+          "name": "Player 23",
+          "age": "21.9",
+          "expected_ca": 126,
+          "expected_pa": 140
+        },
+        {
+          "position": "dc",
+          "slot": 3,
+          "uid": 13,
+          "name": "Player 13",
+          "age": "24.3",
+          "expected_ca": 126,
+          "expected_pa": 126
+        },
+        {
+          "position": "dc",
+          "slot": 4,
+          "uid": 3,
+          "name": "Player 03",
+          "age": "23.2",
+          "expected_ca": 121,
+          "expected_pa": 121
+        },
+        {
+          "position": "dc",
+          "slot": 5,
+          "uid": 14,
+          "name": "Player 14",
+          "age": "23.3",
+          "expected_ca": 120,
+          "expected_pa": 120
+        },
+        {
+          "position": "dc",
+          "slot": 6,
+          "uid": 20,
+          "name": "Player 20",
+          "age": "18.7",
+          "expected_ca": 115,
+          "expected_pa": 139
+        },
+        {
+          "position": "dc",
+          "slot": 7,
+          "uid": 68,
+          "name": "Player 68",
+          "age": "20.6",
+          "expected_ca": 112,
+          "expected_pa": 128
+        },
+        {
+          "position": "dc",
+          "slot": 8,
+          "uid": 53,
+          "name": "Player 53",
+          "age": "19.8",
+          "expected_ca": 84,
+          "expected_pa": 106
+        },
+        {
+          "position": "dr",
+          "slot": 1,
+          "uid": 19,
+          "name": "Player 19",
+          "age": "20.8",
+          "expected_ca": 121,
+          "expected_pa": 135
+        },
+        {
+          "position": "dr",
+          "slot": 2,
+          "uid": 2,
+          "name": "Player 02",
+          "age": "29.8",
+          "expected_ca": 112,
+          "expected_pa": 112
+        },
+        {
+          "position": "dr",
+          "slot": 3,
+          "uid": 66,
+          "name": "Player 66",
+          "age": "20.0",
+          "expected_ca": 106,
+          "expected_pa": 120
+        },
+        {
+          "position": "dr",
+          "slot": 4,
+          "uid": 31,
+          "name": "Player 31",
+          "age": "18.4",
+          "expected_ca": 89,
+          "expected_pa": 113
+        },
+        {
+          "position": "mc",
+          "slot": 1,
+          "uid": 1,
+          "name": "Player 01",
+          "age": "24.3",
+          "expected_ca": 132,
+          "expected_pa": 132
+        },
+        {
+          "position": "mc",
+          "slot": 2,
+          "uid": 18,
+          "name": "Player 18",
+          "age": "21.4",
+          "expected_ca": 127,
+          "expected_pa": 142
+        },
+        {
+          "position": "mc",
+          "slot": 3,
+          "uid": 9,
+          "name": "Player 09",
+          "age": "28.2",
+          "expected_ca": 126,
+          "expected_pa": 126
+        },
+        {
+          "position": "mc",
+          "slot": 4,
+          "uid": 10,
+          "name": "Player 10",
+          "age": "26.0",
+          "expected_ca": 123,
+          "expected_pa": 123
+        },
+        {
+          "position": "mc",
+          "slot": 5,
+          "uid": 25,
+          "name": "Player 25",
+          "age": "19.6",
+          "expected_ca": 120,
+          "expected_pa": 144
+        },
+        {
+          "position": "mc",
+          "slot": 6,
+          "uid": 44,
+          "name": "Player 44",
+          "age": "17.3",
+          "expected_ca": 107,
+          "expected_pa": 131
+        },
+        {
+          "position": "aml",
+          "slot": 1,
+          "uid": 4,
+          "name": "Player 04",
+          "age": "22.5",
+          "expected_ca": 144,
+          "expected_pa": 150
+        },
+        {
+          "position": "aml",
+          "slot": 2,
+          "uid": 24,
+          "name": "Player 24",
+          "age": "23.3",
+          "expected_ca": 135,
+          "expected_pa": 135
+        },
+        {
+          "position": "aml",
+          "slot": 3,
+          "uid": 17,
+          "name": "Player 17",
+          "age": "21.6",
+          "expected_ca": 120,
+          "expected_pa": 136
+        },
+        {
+          "position": "aml",
+          "slot": 4,
+          "uid": 56,
+          "name": "Player 56",
+          "age": "20.3",
+          "expected_ca": 102,
+          "expected_pa": 125
+        },
+        {
+          "position": "amr",
+          "slot": 1,
+          "uid": 9,
+          "name": "Player 09",
+          "age": "28.2",
+          "expected_ca": 126,
+          "expected_pa": 126
+        },
+        {
+          "position": "amr",
+          "slot": 2,
+          "uid": 19,
+          "name": "Player 19",
+          "age": "20.8",
+          "expected_ca": 121,
+          "expected_pa": 135
+        },
+        {
+          "position": "amr",
+          "slot": 3,
+          "uid": 17,
+          "name": "Player 17",
+          "age": "21.6",
+          "expected_ca": 120,
+          "expected_pa": 136
+        },
+        {
+          "position": "amr",
+          "slot": 4,
+          "uid": 5,
+          "name": "Player 05",
+          "age": "27.2",
+          "expected_ca": 118,
+          "expected_pa": 118
+        },
+        {
+          "position": "st",
+          "slot": 1,
+          "uid": 4,
+          "name": "Player 04",
+          "age": "22.5",
+          "expected_ca": 144,
+          "expected_pa": 150
+        },
+        {
+          "position": "st",
+          "slot": 2,
+          "uid": 24,
+          "name": "Player 24",
+          "age": "23.3",
+          "expected_ca": 135,
+          "expected_pa": 135
+        },
+        {
+          "position": "st",
+          "slot": 3,
+          "uid": 22,
+          "name": "Player 22",
+          "age": "21.2",
+          "expected_ca": 124,
+          "expected_pa": 138
+        },
+        {
+          "position": "st",
+          "slot": 4,
+          "uid": 65,
+          "name": "Player 65",
+          "age": "20.4",
+          "expected_ca": 104,
+          "expected_pa": 128
+        }
+      ],
+      "buy": {
+        "threshold": 121,
+        "rows": [
+          {
+            "position": "dr",
+            "score": 18
+          },
+          {
+            "position": "dc",
+            "score": 16
+          },
+          {
+            "position": "amr",
+            "score": 3
+          }
+        ]
+      },
+      "sell": [
+        {
+          "name": "Player 08",
+          "age": "35.2",
+          "positions": [
+            "st"
+          ],
+          "expected_ca": 112,
+          "expected_pa": 112
+        },
+        {
+          "name": "Player 12",
+          "age": "34.2",
+          "positions": [
+            "gk"
+          ],
+          "expected_ca": 110,
+          "expected_pa": 110
+        },
+        {
+          "name": "Player 46",
+          "age": "32.3",
+          "positions": [
+            "dc",
+            "dl",
+            "dr",
+            "wbr"
+          ],
+          "expected_ca": 91,
+          "expected_pa": 91
+        },
+        {
+          "name": "Player 47",
+          "age": "30.2",
+          "positions": [
+            "mc",
+            "amc",
+            "dm"
+          ],
+          "expected_ca": 96,
+          "expected_pa": 96
+        },
+        {
+          "name": "Player 48",
+          "age": "29.5",
+          "positions": [
+            "gk"
+          ],
+          "expected_ca": 70,
+          "expected_pa": 70
+        },
+        {
+          "name": "Player 07",
+          "age": "28.9",
+          "positions": [
+            "st"
+          ],
+          "expected_ca": 116,
+          "expected_pa": 116
+        },
+        {
+          "name": "Player 63",
+          "age": "22.4",
+          "positions": [
+            "gk"
+          ],
+          "expected_ca": 102,
+          "expected_pa": 106
+        },
+        {
+          "name": "Player 51",
+          "age": "22.2",
+          "positions": [
+            "aml",
+            "ml",
+            "amc",
+            "amr"
+          ],
+          "expected_ca": 105,
+          "expected_pa": 111
+        }
+      ]
+    }
+  ]
+}
