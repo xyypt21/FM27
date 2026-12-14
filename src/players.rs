@@ -135,23 +135,18 @@ pub(crate) fn read_player(
     let loan = read_loan(session, object, shift, teams)?;
     let age =
         age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
-    let player = Player {
+    let mut player = Player::new(
         uid,
-        name: format!("{first_name} {last_name}"),
-        address: object,
-        kind: Some(shift),
-        age_tenths: age,
+        format!("{first_name} {last_name}"),
+        age,
         current_ability,
         potential_ability,
         positions,
-        loan,
-        ceiling: 0,
-        expected_pa: 0,
-        expected_ca: 0,
-    };
-    player
-        .validate()
-        .map_err(|error| format!("player {uid}: {error}"))?;
+    )
+    .map_err(|error| format!("player {uid}: {error}"))?;
+    player.address = object;
+    player.kind = Some(shift);
+    player.loan = loan;
     Ok(Some(player))
 }
 

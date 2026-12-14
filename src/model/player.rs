@@ -47,6 +47,40 @@ pub struct Player {
 }
 
 impl Player {
+    /// 创建一名球员并校验年龄、CA 和 PA。
+    ///
+    /// 地址、人员区块偏移、租借状态和增长结果先留默认值，读取层按需再填。
+    /// 需要故意构造越界值的测试可以直接用结构体字面量。
+    ///
+    /// # Errors
+    ///
+    /// 年龄不在 `1.0..=100.0`、CA/PA 不在 `1..=200`，或 CA 高于 PA 时返回错误。
+    pub fn new(
+        uid: u32,
+        name: impl Into<String>,
+        age_tenths: u16,
+        current_ability: u16,
+        potential_ability: u16,
+        positions: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Result<Self, String> {
+        let player = Self {
+            uid,
+            name: name.into(),
+            address: 0,
+            kind: Some(0),
+            age_tenths,
+            current_ability,
+            potential_ability,
+            positions: positions.into_iter().map(Into::into).collect(),
+            loan: None,
+            ceiling: 0,
+            expected_pa: 0,
+            expected_ca: 0,
+        };
+        player.check()?;
+        Ok(player)
+    }
+
     /// 返回一位小数的年龄，例如 `"24.5"`。
     ///
     /// 只做整数除法和取模，不四舍五入。
@@ -65,7 +99,7 @@ impl Player {
     }
 
     /// 检查年龄、CA 和 PA 是否在合法范围。
-    pub fn validate(&self) -> Result<(), String> {
+    fn check(&self) -> Result<(), String> {
         let age_min = AGE_MIN * 10;
         let age_max = AGE_MAX * 10;
 

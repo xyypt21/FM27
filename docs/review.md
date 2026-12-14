@@ -27,7 +27,7 @@ git diff main...rust-only --stat
 - [ ] `Player.address` / `kind` 是公开字段，只有游戏层读写
 - [ ] `Status` 只有 `date` 和 `loads` 两个公开字段，日期直接用上游 `FmDate`，`date_text()` 输出 `YYYY-MM-DD`
 - [ ] `Player.loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
-- [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA，读取边界调用一次
+- [ ] `Player::new` 在构造时校验年龄 `1.0..=100.0`、CA/PA `1..=200` 和 CA ≤ PA；越界测试直接写结构体字面量
 - [ ] `Player` 的年龄和能力是非负 `u16`，`Status` 的日期是 `Option<FmDate>`
 - [ ] `src/model/` 的字段全部公开，直接构造和读取；只有 `validate`、`age_text`、`date_text` 等行为方法
 - [ ] `LineupRow`、`BuyRow`、`SellRow` 和 `Report` 只保存数据，计算在 `lineup.rs` / `report.rs`
