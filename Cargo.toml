@@ -29,9 +29,10 @@ serde_json = "1"
 debug = 0
 incremental = true
 
-# 发布产物优先体积；读取和写入的耗时可以忽略。
+# 发布设置沿用上游 FMLibreEditor：LTO、单个 codegen unit、strip 和 opt-level 3。
+# 比 opt-level = "z" 略大，但运行更快；体积上限仍由 CI 检查。
 [profile.release]
-opt-level = "z"
+opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
