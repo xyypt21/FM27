@@ -1,5 +1,7 @@
 # FM27
 
+[![CI](https://github.com/xyypt21/FM27/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xyypt21/FM27/actions/workflows/ci.yml)
+
 Football Manager 27 的定向读取与修改工具。
 
 ```text
@@ -22,7 +24,11 @@ cargo build
 cargo test
 
 cd ..\python
-python -m fm27 watch
+python -m fm27
 ```
 
 Python 命令行的说明见 `python/README.md`。
+
+## 许可证
+
+本项目以 GPL-3.0-or-later 发布，全文见 [LICENSE](LICENSE)。

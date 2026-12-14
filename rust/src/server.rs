@@ -18,9 +18,9 @@ use fmlibre_core::Session;
 use serde_json::Value;
 
 use crate::commands;
+use crate::game_session::{connect, connect_writable};
 use crate::instance;
 use crate::protocol::{Command, failure, success};
-use crate::game_session::{connect, connect_writable};
 
 /// 运行桥的主循环，直到标准输入关闭。
 pub(crate) fn run_bridge() {

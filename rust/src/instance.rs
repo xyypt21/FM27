@@ -24,6 +24,7 @@ pub(crate) fn acquire() -> Result<File, String> {
         .read(true)
         .write(true)
         .create(true)
+        .truncate(false)
         .open(&path)
         .map_err(|error| format!("could not open {}: {error}", path.display()))?;
     match file.try_lock() {
