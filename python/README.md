@@ -176,7 +176,7 @@ python/
 
 `client.py` 不包含 FM 读取逻辑；它只是 `rust/src/server.rs` 的客户端。`bridge_session.py` 管桥的生命周期和增长参数，`controller.py` 只决定什么时候读、什么时候写，增长规则只在 `growth.py` 里实现一份。`page.py` 只保存快照和渲染页面，`web.py` 只监听 `127.0.0.1` 并驱动轮询。
 
-每名球员的上限、EPA 和 ECA 在 `Session.report()` 里通过 `growth.rate` 只算一次，`growth.plan`、阵容表和 Sell 都直接读 `Player` 上的字段，刷新预览时不会重复计算。
+每名球员的上限、EPA 和 ECA 在 `Session.report()` 里通过 `growth.rate` 只算一次，`growth.plan`、阵容表和 Sell 都直接读 `Player` 上的字段，刷新预览时不会重复计算。`report()` 自己先读状态，未读档时直接返回空结果，不再单独调用 `status()`。
 
 `Controller.tick()` 每轮只读一次状态和一次球员，返回一个 `Report`，页面直接用它刷新；月份前进时也用同一份计划写入，不再重复读球员。Buy 也在 `Report` 里算一次，Sell 和页面共用同一个阈值。
 
@@ -191,7 +191,8 @@ main.py
        │    ├─ bridge_session.py
        │    │    ├─ client.py ──► protocol.py
        │    │    ├─ growth.py ──► records.py
-       │    │    └─ lineup.py ──► config.py ──► growth.py ──► records.py
+       │    │    ├─ lineup.py ──► config.py ──► growth.py ──► records.py
+       │    │    └─ monitor.py ─► records.py
        │    └─ monitor.py ─► records.py
        ├─ page.py ──► config.py
        └─ records.py

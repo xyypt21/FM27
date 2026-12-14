@@ -13,6 +13,7 @@ from .client import Bridge
 from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation
 from .growth import Ages
 from .lineup import BuyRow, LineupRow, SellRow
+from .monitor import is_loaded
 from .records import CaChange, Status, WriteResult
 
 
@@ -98,29 +99,18 @@ class Session:
             f"{seventy_age}/{eighty_age}/{ninety_age}/{growth_age}, {counts}"
         )
 
-    def status(self) -> Status:
-        """读取当前游戏日期和存档数。
+    def report(self) -> Report:
+        """读取状态和球员，返回增长计划、阵容表、Buy 和出售候选。
 
-        Returns:
-            当前 `Status`。
-
-        Raises:
-            BridgeError: 桥启动或读取失败。
-            OSError: 桥进程的管道读写失败。
-        """
-        return self._connect().status()
-
-    def report(self, status: Status) -> Report:
-        """读取一次球员，返回状态、增长计划、阵容表、Buy 和出售候选。
-
-        每名球员的 forecast 只在这里算一次，计划、阵容、Buy 和出售候选共用。
-
-        Args:
-            status: 本轮读到的游戏状态，原样放进结果。
+        未读档时只返回状态，不读球员。每名球员的 forecast 只在这里算一次，
+        计划、阵容、Buy 和出售候选共用。
 
         Returns:
             本轮的状态、增长计划、阵容位置行、Buy、出售候选和球员数。
         """
+        status = self._connect().status()
+        if not is_loaded(status):
+            return Report(status, (), (), None, (), (), 0)
         players = growth.rate(
             self._connect().players(), self._delta, self._ages
         )

@@ -85,13 +85,8 @@ class Controller:
             OSError: 桥进程的管道读写失败。
             RuntimeError: 有 CA 写入失败。
         """
-        status = self._session.status()
-        if is_loaded(status):
-            report = self._session.report(status)
-        else:
-            report = Report(status, (), (), None, (), (), 0)
-        try:
-            self._check_month(report)
+        report = self._session.report()
+        try:            self._check_month(report)
         except MonthError as error:
             self._baseline = None
             self._log(f"month check failed: {error}; baseline reset")
