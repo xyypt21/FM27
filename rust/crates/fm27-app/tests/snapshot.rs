@@ -1,0 +1,70 @@
+//! `/api/state` 快照和 Python 旧实现的对拍测试。
+
+use std::fs;
+use std::path::PathBuf;
+
+use fm27_app::report::Report;
+use fm27_app::state::State;
+use fm27_core::{Config, Loan, Player, Status};
+use serde_json::Value;
+
+fn loan(value: &Value) -> Option<Loan> {
+    match value.as_str() {
+        Some("in") => Some(Loan::In),
+        Some("out") => Some(Loan::Out),
+        None => None,
+        Some(other) => panic!("unknown loan {other:?}"),
+    }
+}
+
+fn player(value: &Value) -> Player {
+    Player {
+        uid: value["uid"].as_u64().expect("uid") as u32,
+        name: value["name"].as_str().expect("name").to_owned(),
+        address: value["address"].as_u64().expect("address"),
+        kind: value["kind"].as_u64(),
+        age: value["age"].as_i64().expect("age") as i32,
+        current_ability: value["current_ability"].as_i64().expect("ca") as i32,
+        potential_ability: value["potential_ability"].as_i64().expect("pa") as i32,
+        positions: value["positions"]
+            .as_array()
+            .expect("positions")
+            .iter()
+            .map(|position| position.as_str().expect("position").to_owned())
+            .collect(),
+        loan: loan(&value["loan"]),
+        ceiling: 0,
+        expected_pa: 0,
+        expected_ca: 0,
+    }
+}
+
+#[test]
+fn snapshot_matches_python_golden_file() {
+    let text = fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fm27-core/tests/fixtures/golden.json"
+    ))
+    .expect("read golden fixture");
+    let document: Value = serde_json::from_str(&text).expect("parse golden fixture");
+    let scenarios = document["scenarios"].as_array().expect("scenarios");
+
+    for scenario in scenarios {
+        let name = scenario["name"].as_str().expect("name");
+        let config = Config::from_json(&scenario["config"])
+            .unwrap_or_else(|error| panic!("{name}: config: {error}"));
+        let players: Vec<Player> = scenario["players"]
+            .as_array()
+            .expect("players")
+            .iter()
+            .map(player)
+            .collect();
+        let status = Status::new(Some("2026-07-06".to_owned()), Some(1));
+        let report = Report::from_players(status, &players, &config);
+        let mut state = State::new(config, PathBuf::from("fm27.json"));
+        state.publish(&report);
+
+        let actual = serde_json::to_value(state.snapshot()).expect("serialize snapshot");
+        assert_eq!(actual, scenario["snapshot"], "{name}: snapshot");
+    }
+}

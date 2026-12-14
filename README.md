@@ -10,13 +10,14 @@ rust/
   Cargo.toml        workspace 清单
   Cargo.lock
   crates/
+    fm27-app/       纯 Rust 进程：网页、HTTP 和监视
     fm27-bridge/    JSON 协议和单实例锁
     fm27-core/      配置、增长、阵容和月份规则
     fm27-game/      连接游戏、展开名单和写回 CA
 python/             Python 命令行：增长规则、自动写入、月份监视
 ```
 
-`rust-only` 分支正在把规则从 Python 搬到 `fm27-core`，最终目标是单独的 Rust 进程，不再需要桥和 Python。`main` 仍使用 `fm27-bridge` + Python。
+`rust-only` 分支正在把网页端搬到纯 Rust：`fm27-app` 已经能读游戏并渲染页面，M4 接上月份写入后就不再需要桥和 Python。`main` 仍使用 `fm27-bridge` + Python。
 
 - Rust 的文件作用和依赖顺序见 `rust/README.md`；
 - Rust 每个模块的详细说明在源码的 `//!` 和 `///` 注释里，用 `cargo doc --document-private-items --no-deps --open` 查看；

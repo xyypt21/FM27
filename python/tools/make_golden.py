@@ -1,8 +1,8 @@
 """生成 Rust 规则层对拍用的 golden fixture。
 
-脚本用 Python 的现有实现跑一批固定输入，把 `rate`、`plan`、`build`、`buy` 和
-`sell` 的结果写成 JSON。Rust 测试读取同一份文件，逐字段比较，确保
-`rust/crates/fm27-core` 和 `python/fm27` 的规则一致。
+脚本用 Python 的现有实现跑一批固定输入，把 `rate`、`plan`、`build`、`buy`、
+`sell` 和页面快照的结果写成 JSON。Rust 测试读取同一份文件，逐字段比较，确保
+`rust/crates/fm27-core`、`rust/crates/fm27-app` 和 `python/fm27` 的规则一致。
 
 在仓库根目录运行：
 
@@ -23,10 +23,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from fm27.bridge_session import Report  # noqa: E402
 from fm27.config import Config  # noqa: E402
 from fm27.growth import plan, rate  # noqa: E402
 from fm27.lineup import build, buy, sell  # noqa: E402
-from fm27.records import Player  # noqa: E402
+from fm27.page import State  # noqa: E402
+from fm27.records import Player, Status  # noqa: E402
 
 FIXTURES = (
     Path(__file__).resolve().parents[2]
@@ -108,6 +110,19 @@ def scenario(
     rows = build(rated, config.formation)
     threshold, buys = buy(rows)
     sells = sell(rated, rows, config.ages, threshold)
+    status = Status("2026-07-06", 1)
+    state = State(config)
+    state.publish(
+        Report(
+            status=status,
+            changes=changes,
+            lines=rows,
+            buy_threshold=threshold,
+            buys=buys,
+            sells=sells,
+            player_count=len(rated),
+        )
+    )
     return {
         "name": name,
         "config": config.to_dict(),
@@ -134,6 +149,7 @@ def scenario(
             }
             for row in sells
         ],
+        "snapshot": json.loads(json.dumps(state.snapshot, ensure_ascii=False)),
     }
 
 

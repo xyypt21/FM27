@@ -1,10 +1,11 @@
 # FM27 Rust
 
-`rust/` 是一个 workspace，目前有三个 crate：
+`rust/` 是一个 workspace，目前有四个 crate：
 
 - `crates/fm27-bridge`：编译产物是 `fm27-bridge.exe`。从标准输入逐行读 JSON 请求，读取游戏内存并写回 CA，再把 JSON 响应写到标准输出。`main` 分支使用它；现在它只保留单实例锁和 JSON 协议。
 - `crates/fm27-core`：纯规则层，负责配置、增长、阵容、Buy/Sell 和月份判断，不读游戏内存、不做 HTTP。
-- `crates/fm27-game`：游戏读写层，负责连接进程、读取状态、展开名单和写回 CA。`fm27-bridge` 和后续的纯 Rust 进程都通过它访问游戏。
+- `crates/fm27-game`：游戏读写层，负责连接进程、读取状态、展开名单和写回 CA。`fm27-bridge` 和 `fm27-app` 都通过它访问游戏。
+- `crates/fm27-app`：编译产物是 `fm27-rs.exe`。纯 Rust 进程，内嵌 `page.html` 和 Pico CSS，提供本地网页和 `/api/state`、`/api/config`。`rust-only` 分支的最终入口。
 
 ## 构建与测试
 
@@ -13,10 +14,10 @@
 ```text
 cargo build
 cargo test
-cargo clippy --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-桥的产物是 `rust/target/debug/fm27-bridge.exe`。游戏必须先加载存档；桥启动时会自动以只读方式连接，执行 `write_ca` 时切成读写会话，写完再切回只读。
+桥的产物是 `rust/target/debug/fm27-bridge.exe`，纯 Rust 进程是 `rust/target/debug/fm27-rs.exe`。游戏必须先加载存档；两个进程启动时都会自动以只读方式连接，写 CA 时切成读写会话，写完再切回只读。`fm27-rs.exe` 启动后打开 <http://127.0.0.1:8765>。本地开发只构建 debug，release 只在打包或发布时使用。
 
 ## 规则层
 
@@ -62,6 +63,21 @@ players()                 Vec<fm27_core::Player>
 write_ca(&[CaChange])     WriteResult
 ```
 
+## `fm27-app` 文件
+
+路径都在 `crates/fm27-app/src/` 下。`assets/` 里是编译时嵌入的 `page.html` 和 `pico.css`。
+
+| 文件 | 职责 |
+| --- | --- |
+| `main.rs` | 程序入口：读取或创建 `fm27.json`，绑定端口，启动监视线程和 HTTP 服务。 |
+| `report.rs` | 用 `fm27-core` 的纯函数算出状态、增长计划、阵容、Buy 和 Sell。 |
+| `state.rs` | 页面快照、当前配置、日志和 `fm27.json` 路径；快照 JSON 与旧的 Python 版本逐字段一致。 |
+| `page.rs` | 把配置和快照填进内嵌模板；`$name` 占位符和 HTML 转义。 |
+| `http.rs` | `GET /`、`GET /api/state`、`POST /api/config`，只监听 `127.0.0.1:8765`。 |
+| `watch.rs` | 后台按 10 秒轮询游戏；M3 只读并发布预览，M4 再加入月份写入。 |
+
+页面测试在 `tests/page.rs` 和 `tests/snapshot.rs`（和 Python 快照对拍），HTTP 测试在 `tests/http.rs`。
+
 ## `fm27-bridge` 文件
 
 路径都在 `crates/fm27-bridge/src/` 下。桥只保留协议和主循环，游戏读写全部转给 `fm27-game`。
@@ -81,13 +97,22 @@ write_ca(&[CaChange])     WriteResult
 cargo doc --document-private-items --no-deps --open
 ```
 
-入口页是 `target/doc/fm27_bridge/index.html`，各模块的说明在左侧导航里。`--document-private-items` 是必需的，因为 crate 内部项大多是 `pub(crate)`。
+入口页是 `target/doc/fm27_app/index.html`、`target/doc/fm27_game/index.html` 和 `target/doc/fm27_bridge/index.html`，各模块的说明在左侧导航里。`--document-private-items` 对 `fm27-game` 和 `fm27-bridge` 是必需的，因为 crate 内部项大多是 `pub(crate)`。
 
 ## 依赖顺序
 
 模块之间的 `use` 关系是单向的：
 
 ```text
+fm27-app
+  main.rs
+    ├─ watch.rs                后台轮询并发布快照
+    │    ├─ fm27_game::Game
+    │    └─ report.rs          规则层组合
+    └─ http.rs                 页面、快照和配置
+         └─ state.rs           快照、配置和日志
+              └─ page.rs       模板渲染
+
 fm27-bridge
   main.rs
     └─ server.rs                 主循环和分发
@@ -107,21 +132,24 @@ club.rs    ──► memory.rs, upstream.rs
 players.rs ──► memory.rs, ability.rs
 ```
 
-`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`session.rs` 是唯一对外入口。`fm27-bridge` 的 `protocol.rs` 定义 JSON 形状，`commands.rs` 转给 `Game`，`instance.rs` 限制单实例，`server.rs` 负责主循环和会话切换；`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
+`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`session.rs` 是 `fm27-game` 的唯一对外入口。`fm27-app` 的 `report.rs` 组合规则层，`state.rs` 保存快照和配置，`page.rs` 渲染页面，`http.rs` 处理请求，`watch.rs` 驱动轮询。`fm27-bridge` 的 `protocol.rs` 定义 JSON 形状，`commands.rs` 转给 `Game`，`instance.rs` 限制单实例，`server.rs` 负责主循环和会话切换；`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
 
 推荐按下面的顺序阅读：
 
-1. `fm27-game/src/session.rs`：连接、状态、名单和写入的总入口；
-2. `fm27-game/src/memory.rs`、`ability.rs`：读写原语和数值规则；
-3. `fm27-game/src/club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
-4. `fm27-bridge/src/protocol.rs`、`commands.rs`：协议和命令；
-5. `fm27-bridge/src/instance.rs`、`server.rs`：单实例锁、主循环和会话切换；
-6. `fm27-game/src/upstream.rs`：上游副本；
-7. 两个 crate 的 `tests.rs`：不需要游戏的测试。
+1. `fm27-app/src/main.rs`、`watch.rs`：进程启动和轮询；
+2. `fm27-game/src/session.rs`：连接、状态、名单和写入的总入口；
+3. `fm27-game/src/memory.rs`、`ability.rs`：读写原语和数值规则；
+4. `fm27-game/src/club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
+5. `fm27-app/src/report.rs`、`state.rs`、`page.rs`、`http.rs`：规则组合、快照、页面和 HTTP；
+6. `fm27-bridge/src/protocol.rs`、`commands.rs`：协议和命令；
+7. `fm27-bridge/src/instance.rs`、`server.rs`：单实例锁、主循环和会话切换；
+8. `fm27-game/src/upstream.rs`：上游副本；
+9. 各 crate 的 `tests.rs` 和 `tests/`：不需要游戏的测试。
 
 ## 边界
 
 - `fm27-game` 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；规则在 `fm27-core`（以及 `main` 分支的 Python 端）；
+- `fm27-app` 目前只读游戏并刷新页面，月份写入在 M4 接上；它的 `/api/state` 形状和 Python 版本一致；
 - 桥进程用临时目录里的锁文件限制单实例，第二个实例不连接游戏；
 - Python 通过一行一个 JSON 调用桥，协议见 [crates/fm27-bridge/src/protocol.rs](crates/fm27-bridge/src/protocol.rs)；
 - 读取只沿游戏自己的指针走，不扫描俱乐部总表、球员总表或插件内存；
