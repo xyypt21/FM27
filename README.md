@@ -10,8 +10,9 @@ rust/
   Cargo.toml        workspace 清单
   Cargo.lock
   crates/
-    fm27-bridge/    定向读取、CA 写入和 JSON 桥
+    fm27-bridge/    JSON 协议和单实例锁
     fm27-core/      配置、增长、阵容和月份规则
+    fm27-game/      连接游戏、展开名单和写回 CA
 python/             Python 命令行：增长规则、自动写入、月份监视
 ```
 

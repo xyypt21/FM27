@@ -10,6 +10,12 @@ license = "GPL-3.0-or-later"
 authors = ["FMLibreEditor contributors"]
 
 [workspace.dependencies]
+# 本地规则层：配置、增长、阵容和月份判断。
+fm27-core = { path = "crates/fm27-core" }
+
+# 游戏读取：定位进程、展开名单和写回 CA。
+fm27-game = { path = "crates/fm27-game" }
+
 # 上游 FMLibreEditor：layout、profile 与进程读取由它维护。
 fmlibre-core = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }
 fmlibre-mem = { git = "https://github.com/tozmoz/FMLibreEditor.git", branch = "main" }

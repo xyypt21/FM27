@@ -14,9 +14,9 @@
 //!
 //! 定宽读写见 [`crate::memory`]，CA/PA 校验和年龄计算见 [`crate::ability`]。
 
+use fm27_core::{Loan, Player};
 use fmlibre_core::rtti::{class_of, mangled};
 use fmlibre_core::{FmDate, PLAYABLE_RATING, POSITIONS, Session, read_name_entry};
-use serde::{Deserialize, Serialize};
 
 use crate::ability::{age_in_tenths, check_ability, validate_abilities};
 use crate::memory::{read_u16, read_u32, read_u64, write_u16};
@@ -29,44 +29,6 @@ const PLAYER_COACH_CLASS: &str = "db::ACTUAL_PLAYER_AND_NON_PLAYER";
 
 /// 虚拟球员（灰人）的类名；名单里可能出现，但没有真实能力字段。
 const VIRTUAL_PLAYER_CLASS: &str = "db::VIRTUAL_PLAYER";
-
-/// 球员的租借方向。
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum Loan {
-    /// 从其他俱乐部租入。
-    In,
-    /// 租出到其他俱乐部。
-    Out,
-}
-
-/// 名单里读出的球员；只包含这个工具需要的字段，可以显示，也可以直接从桥的 JSON 反序列化。
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-pub(crate) struct Player {
-    /// 名和姓用空格连接。
-    pub(crate) name: String,
-    /// 游戏里的球员 UID；同一名球员在名单里只应出现一次。
-    pub(crate) uid: u32,
-    /// 球员对象地址；只在本次进程内有效，写回 CA 时使用。
-    pub(crate) address: u64,
-    /// 人员区块偏移；普通球员是 `0`，球员兼教练是 `0xF8`。灰人不会出现在 `Player` 里，
-    /// 所以这里实际总是 `Some`。
-    pub(crate) kind: Option<u64>,
-    /// 年龄，单位十分之一年，例如 `230` 表示 23.0 岁。
-    pub(crate) age: u16,
-    /// 当前能力 CA，合法范围 `1..=200`。
-    pub(crate) current_ability: u16,
-    /// 潜在能力 PA，合法范围 `1..=200`，CA 不能高于它。
-    pub(crate) potential_ability: u16,
-    /// 能踢的位置，评分至少 `PLAYABLE_RATING`，按评分从高到低。
-    /// 写回 CA 时调用方不必回传，缺省为空。
-    #[serde(default)]
-    pub(crate) positions: Vec<String>,
-    /// 租借方向：`"in"` 是租入，`"out"` 是租出，`None` 不是租借。
-    /// 写回 CA 时调用方不必回传，缺省为 `None`。
-    #[serde(default)]
-    pub(crate) loan: Option<Loan>,
-}
 
 /// 读 RTTI 类名并返回人员区块偏移；灰人返回 `None`。
 ///
@@ -180,11 +142,14 @@ pub(crate) fn read_player(
         uid,
         address: object,
         kind: Some(shift),
-        age,
-        current_ability,
-        potential_ability,
+        age: i32::from(age),
+        current_ability: i32::from(current_ability),
+        potential_ability: i32::from(potential_ability),
         positions,
         loan,
+        ceiling: 0,
+        expected_pa: 0,
+        expected_ca: 0,
     }))
 }
 
@@ -203,11 +168,14 @@ pub(crate) fn read_player(
 pub(crate) fn write_player_ca(
     session: &Session,
     player: &Player,
-    new_ca: u16,
+    new_ca: i32,
 ) -> Result<(), String> {
     if !session.process.can_write() {
         return Err("the game was opened read-only".to_owned());
     }
+    let Ok(new_ca) = u16::try_from(new_ca) else {
+        return Err(format!("ability {new_ca} is outside 1..=200"));
+    };
     check_ability(new_ca)?;
     let (process, p) = (&session.process, &session.layout.player);
     let Some(shift) = player.kind else {
@@ -225,7 +193,7 @@ pub(crate) fn write_player_ca(
         ));
     }
     let current = read_u16(process, at(p.current_ability))?;
-    if current != player.current_ability {
+    if i32::from(current) != player.current_ability {
         return Err(format!(
             "player {}: CA changed from {} to {current}",
             player.uid, player.current_ability

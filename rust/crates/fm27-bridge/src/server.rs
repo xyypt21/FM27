@@ -1,6 +1,6 @@
 //! 桥的主循环和请求分发。
 //!
-//! 启动时先占住单实例锁，再用 [`crate::game_session::connect`] 建立只读会话，然后逐行读
+//! 启动时先占住单实例锁，再用 [`fm27_game::Game::connect`] 建立只读会话，然后逐行读
 //! 标准输入，交给 [`run`] 处理；空行忽略，关闭标准输入时退出。响应写到标准输出并
 //! 立即刷新。
 //!
@@ -14,11 +14,10 @@
 
 use std::io::{self, BufRead, BufWriter, Write};
 
-use fmlibre_core::Session;
+use fm27_game::Game;
 use serde_json::Value;
 
 use crate::commands;
-use crate::game_session::{connect, connect_writable};
 use crate::instance;
 use crate::protocol::{Command, failure, success};
 
@@ -35,8 +34,8 @@ pub(crate) fn run_bridge() {
             return;
         }
     };
-    let mut session = match connect() {
-        Ok(session) => session,
+    let mut game = match Game::connect() {
+        Ok(game) => game,
         Err(error) => {
             eprintln!("{error}");
             return;
@@ -50,7 +49,7 @@ pub(crate) fn run_bridge() {
         if line.trim().is_empty() {
             continue;
         }
-        let response = run(&mut session, &line);
+        let response = run(&mut game, &line);
         if writeln!(out, "{response}")
             .and_then(|()| out.flush())
             .is_err()
@@ -64,26 +63,25 @@ pub(crate) fn run_bridge() {
 ///
 /// 解析失败直接返回错误响应。`write_ca` 先换成读写会话，写完再切回只读；恢复失败
 /// 只写标准错误，不改变这次写入的结果，避免把已经写成功的内存报成失败。
-pub(crate) fn run(session: &mut Session, request: &str) -> Value {
+pub(crate) fn run(game: &mut Game, request: &str) -> Value {
     let command = match serde_json::from_str::<Command>(request) {
         Ok(command) => command,
         Err(error) => return failure(error.to_string()),
     };
     match command {
-        Command::Status => success(commands::status(session)),
-        Command::Players => match commands::players(session) {
+        Command::Status => success(commands::status(game)),
+        Command::Players => match commands::players(game) {
             Ok(data) => success(data),
             Err(error) => failure(error),
         },
         Command::WriteCa { changes } => {
-            let writable = match connect_writable() {
-                Ok(session) => session,
+            let writable = match Game::connect_writable() {
+                Ok(game) => game,
                 Err(error) => return failure(error),
             };
-            *session = writable;
-            let response = success(commands::write_ca(session, changes));
-            match connect() {
-                Ok(read_only) => *session = read_only,
+            let response = success(commands::write_ca(&writable, changes));
+            match Game::connect() {
+                Ok(read_only) => *game = read_only,
                 Err(error) => eprintln!("could not restore the read-only session: {error}"),
             }
             response

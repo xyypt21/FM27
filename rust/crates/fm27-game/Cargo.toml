@@ -1,0 +1,13 @@
+[package]
+name = "fm27-game"
+description = "FM27 的游戏读取：定位进程、展开名单和写回 CA"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+fm27-core.workspace = true
+fmlibre-core.workspace = true
+fmlibre-mem.workspace = true

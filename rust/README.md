@@ -1,9 +1,10 @@
 # FM27 Rust
 
-`rust/` 是一个 workspace，目前有两个 crate：
+`rust/` 是一个 workspace，目前有三个 crate：
 
-- `crates/fm27-bridge`：编译产物是 `fm27-bridge.exe`。从标准输入逐行读 JSON 请求，读取游戏内存并写回 CA，再把 JSON 响应写到标准输出。`main` 分支使用它。
-- `crates/fm27-core`：纯规则层，负责配置、增长、阵容、Buy/Sell 和月份判断，不读游戏内存、不做 HTTP。`rust-only` 分支正在把 Python 的规则搬到这里。
+- `crates/fm27-bridge`：编译产物是 `fm27-bridge.exe`。从标准输入逐行读 JSON 请求，读取游戏内存并写回 CA，再把 JSON 响应写到标准输出。`main` 分支使用它；现在它只保留单实例锁和 JSON 协议。
+- `crates/fm27-core`：纯规则层，负责配置、增长、阵容、Buy/Sell 和月份判断，不读游戏内存、不做 HTTP。
+- `crates/fm27-game`：游戏读写层，负责连接进程、读取状态、展开名单和写回 CA。`fm27-bridge` 和后续的纯 Rust 进程都通过它访问游戏。
 
 ## 构建与测试
 
@@ -36,25 +37,43 @@ python python/tools/capture_fixture.py   # 需要运行中的游戏，UID/姓名
 python python/tools/make_golden.py
 ```
 
-## `fm27-bridge` 文件
+## 游戏读写层
 
-模块按职责拆分，不按行数拆分；路径都在 `crates/fm27-bridge/src/` 下。
+`fm27-game` 的模块：
 
 | 文件 | 职责 |
 | --- | --- |
-| `main.rs` | 程序入口。声明模块，然后调用 `server::run_bridge()`。 |
+| `session.rs` | `Game`：连接进程、读取状态、展开名单、写回 CA；`WriteResult` 保存批量结果。 |
 | `memory.rs` | 定宽内存读写。不依赖本 crate 的其他模块。 |
 | `ability.rs` | CA/PA/年龄校验和年龄计算。不访问内存。 |
 | `upstream.rs` | 上游 `fmlibre-core` 私有代码的逐字副本，只把 `pub(crate)` 改成 `pub`。 |
 | `club.rs` | 俱乐部和球队定位：训练经理 → 主控俱乐部 → 球队列表和关联球队。 |
 | `players.rs` | 单个球员读取和 CA 写入。 |
 | `human.rs` | 人类经理层聚合：合并球队、展开名单、重复检测。 |
+| `tests.rs` | 不需要游戏的测试：重复检测、年龄计算、能力校验和位置映射。 |
+
+`Game` 的接口：
+
+```text
+Game::connect()           只读会话
+Game::connect_writable()  读写会话，只用于写 CA
+status()                  Status
+players()                 Vec<fm27_core::Player>
+write_ca(&[CaChange])     WriteResult
+```
+
+## `fm27-bridge` 文件
+
+路径都在 `crates/fm27-bridge/src/` 下。桥只保留协议和主循环，游戏读写全部转给 `fm27-game`。
+
+| 文件 | 职责 |
+| --- | --- |
+| `main.rs` | 程序入口。声明模块，然后调用 `server::run_bridge()`。 |
 | `instance.rs` | 单实例锁：用临时目录里的锁文件挡住第二个桥。 |
-| `protocol.rs` | 请求和响应的 JSON 形状、解析和编码。 |
-| `game_session.rs` | 查找并连接游戏进程，建立只读或读写会话。 |
-| `commands.rs` | 三个命令的实现：`status` 读取日期和存档数，`players` 和 `write_ca` 处理球员。 |
-| `server.rs` | JSON 主循环和请求分发。 |
-| `tests.rs` | 不需要游戏的测试。覆盖协议解析、非法请求、重复检测、年龄计算、能力校验和位置映射。 |
+| `protocol.rs` | 请求和响应的 JSON 形状、线上球员类型和到 `fm27-core` 的转换。 |
+| `commands.rs` | 三个命令的实现：`status`、`players` 和 `write_ca`。 |
+| `server.rs` | JSON 主循环和请求分发；写 CA 时切换读写会话。 |
+| `tests.rs` | 协议测试，不需要游戏。 |
 
 文档直接写在源码里：文件顶部用 `//!` 说明模块职责、流程和边界；函数、结构体和字段用 `///` 说明参数、返回值和失败行为；返回 `Result` 的函数另有 `# Errors` 段列出失败条件。生成并打开：
 
@@ -69,36 +88,40 @@ cargo doc --document-private-items --no-deps --open
 模块之间的 `use` 关系是单向的：
 
 ```text
-main.rs
-  └─ server.rs                 主循环和分发
-       ├─ instance.rs          单实例锁
-       ├─ game_session.rs      连接与游戏状态
-       ├─ protocol.rs          请求/响应 JSON
-       └─ commands.rs          三个命令
-            ├─ human.rs        俱乐部 → 球队 → 球员聚合
-            │    ├─ club.rs
-            │    └─ players.rs
-            └─ players.rs
+fm27-bridge
+  main.rs
+    └─ server.rs                 主循环和分发
+         ├─ instance.rs          单实例锁
+         ├─ protocol.rs          请求/响应 JSON
+         └─ commands.rs          三个命令
+              └─ fm27_game::Game
+
+fm27-game
+  session.rs
+    ├─ human.rs                俱乐部 → 球队 → 球员聚合
+    │    ├─ club.rs
+    │    └─ players.rs
+    └─ players.rs
 
 club.rs    ──► memory.rs, upstream.rs
 players.rs ──► memory.rs, ability.rs
 ```
 
-`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`protocol.rs` 定义 JSON 形状，`game_session.rs` 负责连接，`commands.rs` 实现命令，`instance.rs` 限制单实例，`server.rs` 负责主循环和会话切换。`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
+`memory.rs` 和 `ability.rs` 不依赖本 crate 的其他模块，是最底层的读写和校验。`club.rs` 在 `memory.rs` 之上定位俱乐部和球队。`players.rs` 把内存读写、能力校验和年龄计算组合成单个球员。`human.rs` 再组合俱乐部、球队和球员，负责聚合和重复检测。`session.rs` 是唯一对外入口。`fm27-bridge` 的 `protocol.rs` 定义 JSON 形状，`commands.rs` 转给 `Game`，`instance.rs` 限制单实例，`server.rs` 负责主循环和会话切换；`upstream.rs` 只被 `club.rs` 和 `human.rs` 使用。
 
 推荐按下面的顺序阅读：
 
-1. `main.rs`：入口和模块清单；
-2. `memory.rs`、`ability.rs`：读写原语和数值规则；
-3. `club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
-4. `protocol.rs`、`game_session.rs`、`commands.rs`：协议、连接和命令；
-5. `instance.rs`、`server.rs`：单实例锁、主循环和分发；
-6. `upstream.rs`：上游副本；
-7. `tests.rs`：不需要游戏的测试。
+1. `fm27-game/src/session.rs`：连接、状态、名单和写入的总入口；
+2. `fm27-game/src/memory.rs`、`ability.rs`：读写原语和数值规则；
+3. `fm27-game/src/club.rs`、`players.rs`、`human.rs`：俱乐部 → 球队 → 球员的展开；
+4. `fm27-bridge/src/protocol.rs`、`commands.rs`：协议和命令；
+5. `fm27-bridge/src/instance.rs`、`server.rs`：单实例锁、主循环和会话切换；
+6. `fm27-game/src/upstream.rs`：上游副本；
+7. 两个 crate 的 `tests.rs`：不需要游戏的测试。
 
 ## 边界
 
-- `fm27-bridge` 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；规则在 `fm27-core`（以及 `main` 分支的 Python 端）；
+- `fm27-game` 只负责定向读取和 CA 写入，不计算增长规则，也不判断月份；规则在 `fm27-core`（以及 `main` 分支的 Python 端）；
 - 桥进程用临时目录里的锁文件限制单实例，第二个实例不连接游戏；
 - Python 通过一行一个 JSON 调用桥，协议见 [crates/fm27-bridge/src/protocol.rs](crates/fm27-bridge/src/protocol.rs)；
 - 读取只沿游戏自己的指针走，不扫描俱乐部总表、球员总表或插件内存；
