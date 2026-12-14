@@ -78,7 +78,7 @@ class Controller:
         基线后继续，其他异常交给调用方退出程序。
 
         Returns:
-            本轮的状态、增长计划、阵容表、Buy、出售候选和球员数。
+            本轮的状态、增长计划、阵容表、Buy 和出售候选。
 
         Raises:
             BridgeError: 桥启动或读取失败。
@@ -116,16 +116,12 @@ class Controller:
     def _start_watching(self, report: Report) -> None:
         """首次读到日期：记录基线并记一行开始日志。"""
         self._baseline = report.status
-        self._log(
-            f"watching from {report.status.game_date}; "
-            f"loaded {report.player_count} players"
-        )
+        self._log(f"watching from {report.status.game_date}")
 
     def _reload(self, report: Report) -> None:
         """读档后重置基线。"""
         self._log(
-            f"save loaded; reloaded {report.player_count} players, "
-            f"baseline reset to {report.status.game_date}"
+            f"save loaded; baseline reset to {report.status.game_date}"
         )
 
     def _grow(self, report: Report) -> None:

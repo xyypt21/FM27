@@ -56,7 +56,7 @@ class ControllerTests(unittest.TestCase):
         bridge = FakeBridge()
         _, logs = controller_with(bridge)
 
-        self.assertIn("watching from 2026-07-13; loaded 1 players", logs)
+        self.assertIn("watching from 2026-07-13", logs)
 
     def test_tick_returns_the_status(self) -> None:
         bridge = FakeBridge()
@@ -87,7 +87,7 @@ class ControllerTests(unittest.TestCase):
             controller.tick()
 
         self.assertIn(
-            "save loaded; reloaded 1 players, baseline reset to 2026-07-13",
+            "save loaded; baseline reset to 2026-07-13",
             logs,
         )
         self.assertEqual(bridge.written, ())
@@ -150,7 +150,7 @@ class ControllerTests(unittest.TestCase):
 
         self.assertEqual(
             report,
-            Report(Status(None, None), (), (), None, (), (), 0),
+            Report(Status(None, None), (), (), None, (), ()),
         )
         self.assertEqual(bridge.written, ())
 
