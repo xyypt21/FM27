@@ -25,8 +25,7 @@ git diff main...rust-only --stat
 
 - [ ] `Player.age_tenths` 是十分之一年，`age_text()` 只做整除和小数位
 - [ ] `Player.address` / `kind` 是公开字段，只有游戏层读写
-- [ ] `Status` 用 `loaded` / `unloaded` 构造，不完整日期无法表示；`loaded` 拒绝非法日期，`date_text()` 输出 `YYYY-MM-DD`
-- [ ] `Status::loaded` 通过 `FmDate::from_number` 校验年份大于 1900、月份、当月天数和闰年 2 月
+- [ ] `Status` 只有 `date` 和 `loads` 两个公开字段，日期直接用上游 `FmDate`，`date_text()` 输出 `YYYY-MM-DD`
 - [ ] `Player.loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
 - [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA，读取边界调用一次
 - [ ] `Player` 的年龄和能力是非负 `u16`，`Status` 的日期是 `Option<FmDate>`

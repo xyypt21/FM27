@@ -1,41 +1,30 @@
 //! 规则层的单元测试，逐项对应 Python 版本的测试。
 
 use fm27_app::{
-    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation, MonthError, Player, Status,
-    build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
+    Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, FmDate, Formation, MonthError, Player,
+    Status, build, buy, forecast, is_loaded, load_changed, month_step, plan, rate, sell, slots,
     validate_boost,
 };
 
 fn status(text: Option<&str>, loads: Option<i64>) -> Status {
-    match text {
-        Some(text) => {
+    Status {
+        date: text.map(|text| {
             let parts: Vec<u16> = text
                 .split('-')
                 .map(|part| part.parse().expect("date part"))
                 .collect();
-            Status::loaded(
-                parts[0],
-                u8::try_from(parts[1]).expect("month fits u8"),
-                u8::try_from(parts[2]).expect("day fits u8"),
-                loads,
-            )
-            .expect("valid date")
-        }
-        None => Status::unloaded(loads),
+            FmDate {
+                year: parts[0],
+                month: u8::try_from(parts[1]).expect("month fits u8"),
+                day: u8::try_from(parts[2]).expect("day fits u8"),
+            }
+        }),
+        loads,
     }
 }
 
 fn ages() -> (i32, i32, i32, i32) {
     DEFAULT_AGES
-}
-
-#[test]
-fn status_rejects_invalid_dates() {
-    assert!(Status::loaded(2024, 2, 29, None).is_some());
-    assert!(Status::loaded(2026, 2, 29, None).is_none());
-    assert!(Status::loaded(2026, 4, 31, None).is_none());
-    assert!(Status::loaded(2026, 13, 1, None).is_none());
-    assert!(Status::loaded(1900, 1, 1, None).is_none());
 }
 
 fn player(uid: u32, age: u16, ca: u16, pa: u16) -> Player {

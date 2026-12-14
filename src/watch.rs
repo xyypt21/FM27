@@ -95,7 +95,10 @@ pub fn watch(state: Arc<RwLock<State>>) {
 /// 读取一轮状态和球员；未读档时返回空报告。
 fn read_report(state: &Arc<RwLock<State>>, game: Option<&Game>) -> Result<Report, String> {
     let Some(game) = game else {
-        return Ok(Report::empty(Status::unloaded(None)));
+        return Ok(Report::empty(Status {
+            date: None,
+            loads: None,
+        }));
     };
     let status = game.status();
     if !is_loaded(&status) {

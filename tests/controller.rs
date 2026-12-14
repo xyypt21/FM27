@@ -2,25 +2,23 @@
 //!
 //! 这些测试不需要游戏，只构造 [`fm27_app::Status`] 并检查 [`Action`]。
 
-use fm27_app::Status;
 use fm27_app::controller::{Action, Controller};
+use fm27_app::{FmDate, Status};
 
 fn status(text: Option<&str>, loads: Option<i64>) -> Status {
-    match text {
-        Some(text) => {
+    Status {
+        date: text.map(|text| {
             let parts: Vec<u16> = text
                 .split('-')
                 .map(|part| part.parse().expect("date part"))
                 .collect();
-            Status::loaded(
-                parts[0],
-                u8::try_from(parts[1]).expect("month fits u8"),
-                u8::try_from(parts[2]).expect("day fits u8"),
-                loads,
-            )
-            .expect("valid date")
-        }
-        None => Status::unloaded(loads),
+            FmDate {
+                year: parts[0],
+                month: u8::try_from(parts[1]).expect("month fits u8"),
+                day: u8::try_from(parts[2]).expect("day fits u8"),
+            }
+        }),
+        loads,
     }
 }
 

@@ -3,9 +3,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use fm27_app::Report;
 use fm27_app::state::State;
-use fm27_app::{Config, Player, Status};
+use fm27_app::{Config, FmDate, Player, Report, Status};
 use serde_json::Value;
 
 fn loan(value: &Value) -> Option<&'static str> {
@@ -67,7 +66,14 @@ fn snapshot_matches_golden_file() {
             .iter()
             .map(player)
             .collect();
-        let status = Status::loaded(2026, 7, 6, Some(1)).expect("valid date");
+        let status = Status {
+            date: Some(FmDate {
+                year: 2026,
+                month: 7,
+                day: 6,
+            }),
+            loads: Some(1),
+        };
         let report = Report::from_players(status, &players, &config);
         let mut state = State::new(config, PathBuf::from("fm27.json"));
         state.publish(&report);

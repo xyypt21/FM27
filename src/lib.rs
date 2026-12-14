@@ -31,6 +31,7 @@ pub use config::{
     Config, DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, FORMATION_TOTAL, Formation,
     POSITION_COUNT, POSITIONS, validate_boost,
 };
+pub use fmlibre_core::FmDate;
 pub use growth::{Ages, ECA_WINDOW_YEARS, EPA_HORIZON_YEARS, forecast, plan, rate};
 pub use lineup::{BUY_BOTTOM_PERCENT, GK_SLOTS, build, buy, sell, slots};
 pub use model::{
