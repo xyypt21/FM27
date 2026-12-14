@@ -9,6 +9,7 @@
 
 pub mod config;
 pub mod controller;
+pub mod format;
 pub mod growth;
 pub mod http;
 pub mod lineup;

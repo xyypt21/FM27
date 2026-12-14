@@ -73,12 +73,12 @@ pub fn month_step(previous: &Status, current: &Status) -> Result<i32, MonthError
     match gap {
         0 | 1 => Ok(gap),
         gap if gap > 1 => Err(MonthError::Jump {
-            previous: crate::model::date_text(&previous_date),
-            current: crate::model::date_text(&current_date),
+            previous: crate::format::date_text(previous_date),
+            current: crate::format::date_text(current_date),
         }),
         _ => Err(MonthError::Back {
-            previous: crate::model::date_text(&previous_date),
-            current: crate::model::date_text(&current_date),
+            previous: crate::format::date_text(previous_date),
+            current: crate::format::date_text(current_date),
         }),
     }
 }

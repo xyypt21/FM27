@@ -82,13 +82,6 @@ impl Player {
         Ok(player)
     }
 
-    /// 返回一位小数的年龄，例如 `"24.5"`。
-    ///
-    /// 只做整数除法和取模，不四舍五入。
-    pub fn age_text(&self) -> String {
-        format!("{}.{}", self.age_tenths / 10, self.age_tenths % 10)
-    }
-
     /// 判断球员是否能踢某个位置。
     pub fn plays(&self, position: &str) -> bool {
         self.positions.iter().any(|candidate| candidate == position)

@@ -83,7 +83,7 @@ pub fn build(players: &[Player], formation: &Formation) -> Vec<LineupRow> {
                 slot: u16::try_from(index + 1).expect("slot fits u16"),
                 uid: player.uid,
                 name: player.name.clone(),
-                age: player.age_text(),
+                age: crate::format::age_text(player.age_tenths),
                 expected_ca: player.expected_ca,
                 expected_pa: player.expected_pa,
             });
@@ -168,7 +168,7 @@ pub fn sell(
         .into_iter()
         .map(|player| SellRow {
             name: player.name.clone(),
-            age: player.age_text(),
+            age: crate::format::age_text(player.age_tenths),
             positions: player.positions.clone(),
             expected_ca: player.expected_ca,
             expected_pa: player.expected_pa,

@@ -23,15 +23,20 @@ git diff main...rust-only --stat
 
 ### `src/model/`
 
-- [ ] `Player.age_tenths` 是十分之一年，`age_text()` 只做整除和小数位
+- [ ] `Player.age_tenths` 是十分之一年，`format::age_text` 只做整除和小数位
 - [ ] `Player.address` / `kind` 是公开字段，只有游戏层读写
-- [ ] `Status` 只有 `date` 和 `loads` 两个公开字段，日期直接用上游 `FmDate`，`date_text()` 输出 `YYYY-MM-DD`
+- [ ] `Status` 只有 `date` 和 `loads` 两个公开字段，日期直接用上游 `FmDate`，显示走 `format::date_text`
 - [ ] `Player.loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
 - [ ] `Player::new` 在构造时校验年龄 `1.0..=100.0`、CA/PA `1..=200` 和 CA ≤ PA；越界测试直接写结构体字面量
 - [ ] `Player` 的年龄和能力是非负 `u16`，`Status` 的日期是 `Option<FmDate>`
 - [ ] `src/model/` 的字段全部公开，直接构造和读取；`Player` 保留 `new`、`check`、`forecast`、`rated` 等行为方法
 - [ ] 增长公式在 `Player::forecast` / `Player::rated` 里，`growth::forecast` / `growth::rate` 只是兼容入口
 - [ ] `LineupRow`、`BuyRow`、`SellRow` 和 `Report` 只保存数据，计算在 `lineup.rs` / `report.rs`
+
+### `src/format.rs`
+
+- [ ] 只放不依赖游戏状态的纯格式化：`date_text(FmDate)` 和 `age_text(u16)`
+- [ ] 输出和迁移前一致：日期 `YYYY-MM-DD`，年龄一位小数
 
 ### `src/config.rs`
 

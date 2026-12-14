@@ -23,4 +23,3 @@ pub use player::{
 };
 pub use result::{BuyRow, CaChange, LineupRow, Report, SellRow};
 pub use status::Status;
-pub(crate) use status::date_text;

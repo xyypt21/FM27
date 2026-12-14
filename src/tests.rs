@@ -85,6 +85,13 @@ fn clamps_february_29_in_non_leap_years() {
 }
 
 #[test]
+fn formats_dates_and_ages() {
+    assert_eq!(crate::format::date_text(date(2026, 7, 6)), "2026-07-06");
+    assert_eq!(crate::format::age_text(240), "24.0");
+    assert_eq!(crate::format::age_text(245), "24.5");
+}
+
+#[test]
 fn accepts_abilities_from_one_to_two_hundred() {
     let valid = |ca: u16, pa: u16| {
         Player::new(1, "Player", 200, ca, pa, std::iter::empty::<&str>()).is_ok()

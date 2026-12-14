@@ -166,6 +166,6 @@ fn write_changes(game: &mut Option<Game>, changes: &[CaChange]) -> Result<usize,
 fn date(status: &Status) -> String {
     status
         .date
-        .map(|date| crate::model::date_text(&date))
+        .map(crate::format::date_text)
         .unwrap_or_else(|| "unknown".to_owned())
 }

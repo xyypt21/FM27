@@ -164,10 +164,7 @@ impl State {
         changes.sort_by_key(|change| change.player.age_tenths);
         self.snapshot = Snapshot {
             status: Some(StatusView {
-                game_date: report
-                    .status
-                    .date
-                    .map(|date| crate::model::date_text(&date)),
+                game_date: report.status.date.map(crate::format::date_text),
                 loads: report.status.loads,
             }),
             buy_threshold: report.buy_threshold,
@@ -194,7 +191,7 @@ impl State {
                 .into_iter()
                 .map(|change| PreviewView {
                     name: change.player.name.to_owned(),
-                    age: change.player.age_text(),
+                    age: crate::format::age_text(change.player.age_tenths),
                     positions: change.player.positions.to_vec(),
                     current_ability: change.player.current_ability,
                     new_ca: change.new_ca,
