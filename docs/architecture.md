@@ -18,6 +18,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 debug 产物是 `target/debug/fm27.exe`。游戏必须先加载存档；进程启动时以只读方式连接，写 CA 时切成读写会话，写完再切回只读。启动后打开 <http://127.0.0.1:8765>。本地开发只构建 debug，release 由 CI 按[发布流程](release.md)构建。
 
+## 文档
+
+rustdoc 注释就是文档源，改完代码后按需重新生成：
+
+```text
+cargo doc --workspace --document-private-items --no-deps --open
+```
+
+`--document-private-items` 必须加，`fm27-game` 的模块大多是私有的。生成结果在 `target/doc/`，入口分别是 `fm27_core/index.html`、`fm27_game/index.html` 和 `fm27_app/index.html`。
+
 ## 规则层
 
 `fm27-core` 的模块：

@@ -5,6 +5,9 @@
 //! 变成 [`CaChange`]。
 
 /// 游戏内日期。
+///
+/// 字段用 `i32`：`monitor` 比较月份时需要做有符号减法，日期倒退必须得到负数，用
+/// `u16` 会在 debug 构建下下溢。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Date {
     /// 年份。
