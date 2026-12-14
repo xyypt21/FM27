@@ -46,7 +46,10 @@ pub(crate) fn read_players(session: &Session) -> Result<Vec<Player>, String> {
             }
         }
     }
-    let uids: Vec<u64> = roster.iter().map(|player| u64::from(player.uid)).collect();
+    let uids: Vec<u64> = roster
+        .iter()
+        .map(|player| u64::from(player.uid()))
+        .collect();
     validate_unique(&uids)?;
     Ok(roster)
 }

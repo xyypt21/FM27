@@ -52,12 +52,9 @@ fn rated_player(uid: u32, ca: u16, positions: &[&str], age: u16, pa: u16) -> Pla
 }
 
 fn rated(uid: u32, eca: u16, epa: u16, position: &str) -> Player {
-    Player {
-        ceiling: epa,
-        expected_pa: epa,
-        expected_ca: eca,
-        ..Player::new(uid, format!("Player {uid}"), 200, 100, 200, [position])
-    }
+    let mut player = Player::new(uid, format!("Player {uid}"), 200, 100, 200, [position]);
+    player.set_projection(epa, epa, eca);
+    player
 }
 
 fn custom_formation(pairs: &[(&str, i32)]) -> Formation {
@@ -143,9 +140,9 @@ fn expected_ca_uses_the_actual_months_under_one_year() {
 #[test]
 fn rate_fills_the_forecast_on_every_player() {
     let rated = rate(&[player(1, 170, 80, 180)], 1, ages());
-    assert_eq!(rated[0].ceiling, 116);
-    assert_eq!(rated[0].expected_pa, 116);
-    assert_eq!(rated[0].expected_ca, 92);
+    assert_eq!(rated[0].ceiling(), 116);
+    assert_eq!(rated[0].expected_pa(), 116);
+    assert_eq!(rated[0].expected_ca(), 92);
 }
 
 #[test]
@@ -156,11 +153,11 @@ fn rate_keeps_the_player_order_and_fields() {
         ages(),
     );
     assert_eq!(
-        rated.iter().map(|item| item.uid).collect::<Vec<_>>(),
+        rated.iter().map(|item| item.uid()).collect::<Vec<_>>(),
         [1, 2]
     );
-    assert_eq!(rated[1].current_ability, 50);
-    assert!(rated[1].positions.is_empty());
+    assert_eq!(rated[1].current_ability(), 50);
+    assert!(rated[1].positions().is_empty());
 }
 
 #[test]
@@ -176,12 +173,12 @@ fn plan_only_grows_below_the_ceiling() {
     assert_eq!(
         changes
             .iter()
-            .map(|change| change.player.uid)
+            .map(|change| change.player().uid())
             .collect::<Vec<_>>(),
         [1, 4]
     );
-    assert_eq!(changes[0].new_ca, 70);
-    assert_eq!(changes[1].new_ca, 52);
+    assert_eq!(changes[0].new_ca(), 70);
+    assert_eq!(changes[1].new_ca(), 52);
 }
 
 #[test]
@@ -200,10 +197,10 @@ fn plan_never_lowers_ca_above_the_ceiling() {
 fn plan_caps_old_players_at_the_expected_pa() {
     let players = [player(1, 235, 140, 180)];
     let changes = plan(&rate(&players, 1, ages()), 1);
-    assert_eq!(changes[0].player.expected_pa, 146);
-    assert_eq!(changes[0].player.ceiling, 146);
-    assert_eq!(changes[0].new_ca, 141);
-    assert_eq!(changes[0].player.expected_ca, 146);
+    assert_eq!(changes[0].player().expected_pa(), 146);
+    assert_eq!(changes[0].player().ceiling(), 146);
+    assert_eq!(changes[0].new_ca(), 141);
+    assert_eq!(changes[0].player().expected_ca(), 146);
 }
 
 #[test]
@@ -216,10 +213,10 @@ fn plan_does_not_grow_at_growth_age() {
 fn plan_young_players_keep_growing_toward_epa() {
     let players = [player(1, 170, 80, 180)];
     let changes = plan(&rate(&players, 1, ages()), 1);
-    assert_eq!(changes[0].player.expected_pa, 116);
-    assert_eq!(changes[0].player.ceiling, 116);
-    assert_eq!(changes[0].new_ca, 81);
-    assert_eq!(changes[0].player.expected_ca, 92);
+    assert_eq!(changes[0].player().expected_pa(), 116);
+    assert_eq!(changes[0].player().ceiling(), 116);
+    assert_eq!(changes[0].new_ca(), 81);
+    assert_eq!(changes[0].player().expected_ca(), 92);
 }
 
 #[test]
@@ -270,31 +267,34 @@ fn build_ranks_each_position_by_expected_ca() {
         rated_player(3, 90, &["gk"], 200, 200),
     ];
     let lines = build(&players, &DEFAULT_FORMATION);
-    let dc: Vec<_> = lines.iter().filter(|line| line.position == "dc").collect();
-    let gk: Vec<_> = lines.iter().filter(|line| line.position == "gk").collect();
+    let dc: Vec<_> = lines
+        .iter()
+        .filter(|line| line.position() == "dc")
+        .collect();
+    let gk: Vec<_> = lines
+        .iter()
+        .filter(|line| line.position() == "gk")
+        .collect();
     assert_eq!(
-        dc.iter()
-            .take(2)
-            .map(|row| row.name.as_str())
-            .collect::<Vec<_>>(),
+        dc.iter().take(2).map(|row| row.name()).collect::<Vec<_>>(),
         ["Player 2", "Player 1"]
     );
     assert_eq!(
         dc.iter()
             .take(2)
-            .map(|row| row.expected_ca)
+            .map(|row| row.expected_ca())
             .collect::<Vec<_>>(),
         [122, 112]
     );
     assert_eq!(
         dc.iter()
             .take(2)
-            .map(|row| row.expected_pa)
+            .map(|row| row.expected_pa())
             .collect::<Vec<_>>(),
         [146, 136]
     );
     assert_eq!(dc.len(), 2);
-    assert_eq!(gk[0].name, "Player 3");
+    assert_eq!(gk[0].name(), "Player 3");
 }
 
 #[test]
@@ -304,25 +304,25 @@ fn build_breaks_eca_ties_by_expected_pa() {
         rated_player(2, 110, &["dc"], 200, 200),
     ];
     let lines = build(&players, &DEFAULT_FORMATION);
-    let dc: Vec<_> = lines.iter().filter(|line| line.position == "dc").collect();
+    let dc: Vec<_> = lines
+        .iter()
+        .filter(|line| line.position() == "dc")
+        .collect();
     assert_eq!(
-        dc.iter()
-            .take(2)
-            .map(|row| row.name.as_str())
-            .collect::<Vec<_>>(),
+        dc.iter().take(2).map(|row| row.name()).collect::<Vec<_>>(),
         ["Player 2", "Player 1"]
     );
     assert_eq!(
         dc.iter()
             .take(2)
-            .map(|row| row.expected_ca)
+            .map(|row| row.expected_ca())
             .collect::<Vec<_>>(),
         [122, 122]
     );
     assert_eq!(
         dc.iter()
             .take(2)
-            .map(|row| row.expected_pa)
+            .map(|row| row.expected_pa())
             .collect::<Vec<_>>(),
         [146, 122]
     );
@@ -343,23 +343,29 @@ fn a_player_can_appear_in_several_positions() {
         .collect();
     let formation = Formation::from_pairs(pairs).expect("formation");
     let lines = build(&players, &formation);
-    let dc = lines.iter().find(|line| line.position == "dc").expect("dc");
-    let dm = lines.iter().find(|line| line.position == "dm").expect("dm");
-    assert_eq!(dc.name, dm.name);
-    assert_eq!(dc.expected_ca, dm.expected_ca);
+    let dc = lines
+        .iter()
+        .find(|line| line.position() == "dc")
+        .expect("dc");
+    let dm = lines
+        .iter()
+        .find(|line| line.position() == "dm")
+        .expect("dm");
+    assert_eq!(dc.name(), dm.name());
+    assert_eq!(dc.expected_ca(), dm.expected_ca());
 }
 
 #[test]
 fn build_leaves_out_players_loaned_to_another_club() {
     let mut loan_in = rated_player(3, 140, &["dc"], 200, 200);
-    loan_in.loan = Some("in");
+    loan_in.set_loan(Some("in"));
     let mut loan_out = rated_player(2, 130, &["dc"], 200, 200);
-    loan_out.loan = Some("out");
+    loan_out.set_loan(Some("out"));
     let players = [rated_player(1, 120, &["dc"], 200, 200), loan_out, loan_in];
     let dc: Vec<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .filter(|line| line.position == "dc")
-        .map(|line| line.name)
+        .filter(|line| line.position() == "dc")
+        .map(|line| line.name().to_owned())
         .collect();
     assert_eq!(dc, ["Player 3", "Player 1"]);
 }
@@ -369,10 +375,10 @@ fn build_old_players_keep_their_current_ability() {
     let players = [rated_player(1, 140, &["st"], 250, 200)];
     let st = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .find(|line| line.position == "st")
+        .find(|line| line.position() == "st")
         .expect("st");
-    assert_eq!(st.expected_ca, 140);
-    assert_eq!(st.expected_pa, 140);
+    assert_eq!(st.expected_ca(), 140);
+    assert_eq!(st.expected_pa(), 140);
 }
 
 #[test]
@@ -388,8 +394,8 @@ fn build_reserves_the_last_slot_for_the_best_epa_wildcard() {
     ];
     let mc: Vec<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .filter(|line| line.position == "mc")
-        .map(|line| line.name)
+        .filter(|line| line.position() == "mc")
+        .map(|line| line.name().to_owned())
         .collect();
     assert_eq!(
         mc,
@@ -412,8 +418,8 @@ fn build_epa_wildcard_does_not_repeat_an_eca_pick() {
     ];
     let mc: Vec<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .filter(|line| line.position == "mc")
-        .map(|line| line.name)
+        .filter(|line| line.position() == "mc")
+        .map(|line| line.name().to_owned())
         .collect();
     assert_eq!(
         mc,
@@ -428,10 +434,10 @@ fn build_returns_only_filled_slots() {
     let players = [rated_player(1, 100, &["dc"], 200, 200)];
     let dc: Vec<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .filter(|line| line.position == "dc")
+        .filter(|line| line.position() == "dc")
         .collect();
     assert_eq!(dc.len(), 1);
-    assert_eq!(dc[0].slot, 1);
+    assert_eq!(dc[0].slot(), 1);
 }
 
 #[test]
@@ -439,7 +445,7 @@ fn build_skips_positions_with_no_players_in_the_formation() {
     let players = [rated_player(1, 100, &["dc", "dm"], 200, 200)];
     let positions: std::collections::HashSet<_> = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .map(|line| line.position)
+        .map(|line| line.position().to_owned())
         .collect();
     assert_eq!(
         positions,
@@ -452,27 +458,27 @@ fn build_returns_display_fields() {
     let players = [rated_player(7, 110, &["dc"], 200, 200)];
     let entry = build(&players, &DEFAULT_FORMATION)
         .into_iter()
-        .find(|line| line.position == "dc")
+        .find(|line| line.position() == "dc")
         .expect("dc");
-    assert_eq!(entry.position, "dc");
-    assert_eq!(entry.slot, 1);
-    assert_eq!(entry.name, "Player 7");
-    assert_eq!(entry.age, "20.0");
-    assert_eq!(entry.expected_ca, 122);
-    assert_eq!(entry.expected_pa, 146);
-    assert_eq!(entry.uid, 7);
+    assert_eq!(entry.position(), "dc");
+    assert_eq!(entry.slot(), 1);
+    assert_eq!(entry.name(), "Player 7");
+    assert_eq!(entry.age(), "20.0");
+    assert_eq!(entry.expected_ca(), 122);
+    assert_eq!(entry.expected_pa(), 146);
+    assert_eq!(entry.uid(), 7);
 }
 
 fn lineup_row(position: &str, slot: u16, eca: u16, epa: u16) -> fm27_app::LineupRow {
-    fm27_app::LineupRow {
-        position: position.to_owned(),
+    fm27_app::LineupRow::new(
+        position,
         slot,
-        uid: 0,
-        name: format!("{position} {slot}"),
-        age: "20.0".to_owned(),
-        expected_ca: eca,
-        expected_pa: epa,
-    }
+        0,
+        format!("{position} {slot}"),
+        "20.0",
+        eca,
+        epa,
+    )
 }
 
 #[test]
@@ -494,14 +500,8 @@ fn buy_ranks_positions_by_their_deficit_below_the_threshold() {
     assert_eq!(
         ranked,
         [
-            fm27_app::BuyRow {
-                position: "dc".into(),
-                score: 2
-            },
-            fm27_app::BuyRow {
-                position: "st".into(),
-                score: 1
-            },
+            fm27_app::BuyRow::new("dc", 2),
+            fm27_app::BuyRow::new("st", 1),
         ]
     );
 }
@@ -527,21 +527,21 @@ fn buy_leaves_out_rows_at_the_threshold() {
     ];
     let (threshold, ranked) = buy(&rows);
     assert_eq!(threshold, Some(101));
-    assert_eq!(
-        ranked,
-        [fm27_app::BuyRow {
-            position: "dc".into(),
-            score: 1
-        }]
-    );
+    assert_eq!(ranked, [fm27_app::BuyRow::new("dc", 1)]);
 }
 
 fn sell_rows() -> Vec<fm27_app::LineupRow> {
     (1..=10)
         .map(|slot| {
-            let mut row = lineup_row("dc", slot, 200, 100 + slot);
-            row.uid = 100 + u32::from(slot);
-            row
+            fm27_app::LineupRow::new(
+                "dc",
+                slot,
+                100 + u32::from(slot),
+                format!("dc {slot}"),
+                "20.0",
+                200,
+                100 + slot,
+            )
         })
         .collect()
 }
@@ -559,15 +559,15 @@ fn sell_lists_old_players_outside_the_lineup() {
     let threshold = buy(&rows).0;
     let sells = sell(&players, &rows, ages(), threshold);
     assert_eq!(sells.len(), 2);
-    assert_eq!(sells[0].name, "Player 1");
-    assert_eq!(sells[0].age, "24.0");
-    assert_eq!(sells[0].positions, ["dc"]);
-    assert_eq!(sells[0].expected_ca, 100);
-    assert_eq!(sells[0].expected_pa, 100);
-    assert_eq!(sells[1].name, "Player 2");
-    assert_eq!(sells[1].age, "22.0");
-    assert_eq!(sells[1].expected_ca, 62);
-    assert_eq!(sells[1].expected_pa, 74);
+    assert_eq!(sells[0].name(), "Player 1");
+    assert_eq!(sells[0].age(), "24.0");
+    assert_eq!(sells[0].positions(), ["dc"]);
+    assert_eq!(sells[0].expected_ca(), 100);
+    assert_eq!(sells[0].expected_pa(), 100);
+    assert_eq!(sells[1].name(), "Player 2");
+    assert_eq!(sells[1].age(), "22.0");
+    assert_eq!(sells[1].expected_ca(), 62);
+    assert_eq!(sells[1].expected_pa(), 74);
 }
 
 #[test]
@@ -581,7 +581,7 @@ fn sell_ignores_players_already_in_the_lineup() {
 #[test]
 fn sell_ignores_players_loaned_to_another_club() {
     let mut player = rated_player(1, 100, &["dc"], 240, 200);
-    player.loan = Some("out");
+    player.set_loan(Some("out"));
     let rows = sell_rows();
     let threshold = buy(&rows).0;
     assert!(sell(&[player], &rows, ages(), threshold).is_empty());

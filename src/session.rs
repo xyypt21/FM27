@@ -101,9 +101,10 @@ impl Game {
     pub fn write_ca(&self, changes: &[CaChange]) -> WriteResult {
         let mut result = WriteResult::default();
         for change in changes {
-            match write_player_ca(&self.session, &change.player, change.new_ca) {
-                Ok(()) => result.written.push((change.player.uid, change.new_ca)),
-                Err(error) => result.failed.push((change.player.uid, error)),
+            let player = change.player();
+            match write_player_ca(&self.session, player, change.new_ca()) {
+                Ok(()) => result.written.push((player.uid(), change.new_ca())),
+                Err(error) => result.failed.push((player.uid(), error)),
             }
         }
         result

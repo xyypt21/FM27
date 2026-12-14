@@ -160,57 +160,57 @@ impl State {
 
     /// 用本轮结果替换状态、Buy、Sell、预览和阵容，保留日志。
     pub fn publish(&mut self, report: &Report) {
-        let mut changes: Vec<_> = report.changes.iter().collect();
-        changes.sort_by_key(|change| change.player.age_tenths);
+        let mut changes: Vec<_> = report.changes().iter().collect();
+        changes.sort_by_key(|change| change.player().age_tenths());
         self.snapshot = Snapshot {
             status: Some(StatusView {
-                game_date: report.status.date_text(),
-                loads: report.status.loads,
+                game_date: report.status().date_text(),
+                loads: report.status().loads(),
             }),
-            buy_threshold: report.buy_threshold,
+            buy_threshold: report.buy_threshold(),
             buy: report
-                .buys
+                .buys()
                 .iter()
                 .map(|entry| BuyView {
-                    position: entry.position.clone(),
-                    score: entry.score,
+                    position: entry.position().to_owned(),
+                    score: entry.score(),
                 })
                 .collect(),
             sell: report
-                .sells
+                .sells()
                 .iter()
                 .map(|entry| SellView {
-                    name: entry.name.clone(),
-                    age: entry.age.clone(),
-                    positions: entry.positions.clone(),
-                    expected_ca: entry.expected_ca,
-                    expected_pa: entry.expected_pa,
+                    name: entry.name().to_owned(),
+                    age: entry.age().to_owned(),
+                    positions: entry.positions().to_vec(),
+                    expected_ca: entry.expected_ca(),
+                    expected_pa: entry.expected_pa(),
                 })
                 .collect(),
             preview: changes
                 .into_iter()
                 .map(|change| PreviewView {
-                    name: change.player.name.clone(),
-                    age: change.player.age_text(),
-                    positions: change.player.positions.clone(),
-                    current_ability: change.player.current_ability,
-                    new_ca: change.new_ca,
-                    ceiling: change.player.ceiling,
-                    expected_pa: change.player.expected_pa,
-                    expected_ca: change.player.expected_ca,
-                    potential_ability: change.player.potential_ability,
+                    name: change.player().name().to_owned(),
+                    age: change.player().age_text(),
+                    positions: change.player().positions().to_vec(),
+                    current_ability: change.player().current_ability(),
+                    new_ca: change.new_ca(),
+                    ceiling: change.player().ceiling(),
+                    expected_pa: change.player().expected_pa(),
+                    expected_ca: change.player().expected_ca(),
+                    potential_ability: change.player().potential_ability(),
                 })
                 .collect(),
             lineup: report
-                .lines
+                .lines()
                 .iter()
                 .map(|line| LineupView {
-                    position: line.position.clone(),
-                    slot: line.slot,
-                    name: line.name.clone(),
-                    age: line.age.clone(),
-                    expected_ca: line.expected_ca,
-                    expected_pa: line.expected_pa,
+                    position: line.position().to_owned(),
+                    slot: line.slot(),
+                    name: line.name().to_owned(),
+                    age: line.age().to_owned(),
+                    expected_ca: line.expected_ca(),
+                    expected_pa: line.expected_pa(),
                 })
                 .collect(),
             logs: self.snapshot.logs.clone(),

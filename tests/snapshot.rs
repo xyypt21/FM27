@@ -18,27 +18,33 @@ fn loan(value: &Value) -> Option<&'static str> {
 }
 
 fn player(value: &Value) -> Player {
-    Player {
-        uid: value["uid"].as_u64().expect("uid") as u32,
-        name: value["name"].as_str().expect("name").to_owned(),
-        address: value["address"].as_u64().expect("address"),
-        kind: value["kind"].as_u64(),
-        age_tenths: u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16"),
-        current_ability: u16::try_from(value["current_ability"].as_u64().expect("ca"))
-            .expect("CA fits u16"),
-        potential_ability: u16::try_from(value["potential_ability"].as_u64().expect("pa"))
-            .expect("PA fits u16"),
-        positions: value["positions"]
-            .as_array()
-            .expect("positions")
-            .iter()
-            .map(|position| position.as_str().expect("position").to_owned())
-            .collect(),
-        loan: loan(&value["loan"]),
-        ceiling: 0,
-        expected_pa: 0,
-        expected_ca: 0,
-    }
+    let uid = value["uid"].as_u64().expect("uid") as u32;
+    let name = value["name"].as_str().expect("name").to_owned();
+    let age_tenths = u16::try_from(value["age"].as_u64().expect("age")).expect("age fits u16");
+    let current_ability =
+        u16::try_from(value["current_ability"].as_u64().expect("ca")).expect("CA fits u16");
+    let potential_ability =
+        u16::try_from(value["potential_ability"].as_u64().expect("pa")).expect("PA fits u16");
+    let positions = value["positions"]
+        .as_array()
+        .expect("positions")
+        .iter()
+        .map(|position| position.as_str().expect("position").to_owned())
+        .collect::<Vec<_>>();
+    let mut player = Player::new(
+        uid,
+        name,
+        age_tenths,
+        current_ability,
+        potential_ability,
+        positions,
+    );
+    player.set_identity(
+        value["address"].as_u64().expect("address"),
+        value["kind"].as_u64(),
+    );
+    player.set_loan(loan(&value["loan"]));
+    player
 }
 
 #[test]

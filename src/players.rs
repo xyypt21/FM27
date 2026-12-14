@@ -133,20 +133,17 @@ pub(crate) fn read_player(
         age_in_tenths(date_of_birth, today).map_err(|error| format!("player {uid}: {error}"))?;
     validate_abilities(current_ability, potential_ability)
         .map_err(|error| format!("player {uid}: {error}"))?;
-    Ok(Some(Player {
-        name: format!("{first_name} {last_name}"),
+    let mut player = Player::new(
         uid,
-        address: object,
-        kind: Some(shift),
-        age_tenths: age,
+        format!("{first_name} {last_name}"),
+        age,
         current_ability,
         potential_ability,
         positions,
-        loan,
-        ceiling: 0,
-        expected_pa: 0,
-        expected_ca: 0,
-    }))
+    );
+    player.set_identity(object, Some(shift));
+    player.set_loan(loan);
+    Ok(Some(player))
 }
 
 /// 写回 CA：用球员读取时记下的地址和人员区块偏移定位字段，新 CA 不能高于 PA，
@@ -171,32 +168,34 @@ pub(crate) fn write_player_ca(
     }
     check_ability(new_ca)?;
     let (process, p) = (&session.process, &session.layout.player);
-    let Some(shift) = player.kind else {
+    let Some(shift) = player.kind() else {
         return Err(format!(
             "player {}: virtual players have no ability fields",
-            player.uid
+            player.uid()
         ));
     };
-    let at = |offset| player.address + p.at(offset, shift);
+    let at = |offset| player.address() + p.at(offset, shift);
     let uid = read_u32(process, at(p.uid))?;
-    if uid != player.uid {
+    if uid != player.uid() {
         return Err(format!(
             "player {}: the object at {:#x} now has UID {uid}",
-            player.uid, player.address
+            player.uid(),
+            player.address()
         ));
     }
     let current = read_u16(process, at(p.current_ability))?;
-    if current != player.current_ability {
+    if current != player.current_ability() {
         return Err(format!(
             "player {}: CA changed from {} to {current}",
-            player.uid, player.current_ability
+            player.uid(),
+            player.current_ability()
         ));
     }
     let potential = read_u16(process, at(p.potential_ability))?;
     if new_ca > potential {
         return Err(format!(
             "player {}: new CA {new_ca} is higher than PA {potential}",
-            player.uid
+            player.uid()
         ));
     }
     let ca_at = at(p.current_ability);
@@ -205,7 +204,7 @@ pub(crate) fn write_player_ca(
     if after != new_ca {
         return Err(format!(
             "player {}: wrote CA {new_ca}, read back {after}",
-            player.uid
+            player.uid()
         ));
     }
     Ok(())
