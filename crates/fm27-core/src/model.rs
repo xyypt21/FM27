@@ -54,6 +54,9 @@ impl Status {
 /// `age` 单位是十分之一年，由读取层按出生日期和游戏日期算好后填入。
 /// `ceiling`、`expected_pa` 和 `expected_ca` 由 [`crate::growth::rate`] 填入，
 /// 初始为 `0`。
+///
+/// 年龄和能力统一用 `i32`：内存里是 `u16`，但规则层要做 `current + delta * months`
+/// 这类运算，并和 `i32` 的配置参数比较；收窄成 `u16` 只会在读写边界增加来回转换。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Player {
     /// 游戏里的球员 UID。
