@@ -11,6 +11,7 @@ import time
 from html import escape
 from pathlib import Path
 from string import Template
+from typing import TYPE_CHECKING
 
 from .config import (
     ABILITY_MAX,
@@ -21,8 +22,9 @@ from .config import (
     POSITIONS,
     Config,
 )
-from .lineup import LineupRow, SellRow, buy
-from .records import CaChange, Status
+
+if TYPE_CHECKING:
+    from .bridge_session import Report
 
 # 页面只展示最近这些行日志。
 LOG_LIMIT = 200
@@ -71,21 +73,15 @@ class State:
             "logs": (*logs, line)[-LOG_LIMIT:],
         }
 
-    def publish(
-        self,
-        status: Status,
-        changes: tuple[CaChange, ...],
-        lines: tuple[LineupRow, ...] = (),
-        sells: tuple[SellRow, ...] = (),
-    ) -> None:
+    def publish(self, report: Report) -> None:
         """用本轮状态、Buy、Sell、增长预览和阵容表替换快照。"""
-        buy_threshold, buys = buy(lines)
+        status = report.status
         self.snapshot = {
             "status": {"game_date": status.game_date, "loads": status.loads},
-            "buy_threshold": buy_threshold,
+            "buy_threshold": report.buy_threshold,
             "buy": [
                 {"position": entry.position, "score": entry.score}
-                for entry in buys
+                for entry in report.buys
             ],
             "sell": [
                 {
@@ -95,7 +91,7 @@ class State:
                     "expected_ca": entry.expected_ca,
                     "expected_pa": entry.expected_pa,
                 }
-                for entry in sells
+                for entry in report.sells
             ],
             "preview": [
                 {
@@ -109,7 +105,7 @@ class State:
                     "expected_ca": change.expected_ca,
                     "potential_ability": change.potential_ability,
                 }
-                for change in sorted(changes, key=lambda change: change.age)
+                for change in sorted(report.changes, key=lambda change: change.age)
             ],
             "lineup": [
                 {
@@ -120,7 +116,7 @@ class State:
                     "expected_ca": line.expected_ca,
                     "expected_pa": line.expected_pa,
                 }
-                for line in lines
+                for line in report.lines
             ],
             "logs": self.snapshot["logs"],
         }

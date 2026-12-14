@@ -178,7 +178,7 @@ python/
 
 每名球员的上限、EPA 和 ECA 在 `Session.players()` 里通过 `growth.rate` 只算一次，`growth.plan` 和阵容表都直接读 `Player` 上的字段，刷新预览时不会重复计算。
 
-`Controller.tick()` 每轮只读一次状态和一次球员，返回一个 `Report`，页面直接用它刷新；月份前进时也用同一份计划写入，不再重复读球员。
+`Controller.tick()` 每轮只读一次状态和一次球员，返回一个 `Report`，页面直接用它刷新；月份前进时也用同一份计划写入，不再重复读球员。Buy 也在 `Report` 里算一次，Sell 和页面共用同一个阈值。
 
 ## 依赖顺序
 
@@ -193,7 +193,7 @@ main.py
        │    │    ├─ growth.py ──► records.py
        │    │    └─ lineup.py ──► config.py ──► growth.py ──► records.py
        │    └─ monitor.py ─► records.py
-       ├─ page.py ──► config.py, lineup.py ──► records.py
+       ├─ page.py ──► config.py
        └─ records.py
 
 __main__.py

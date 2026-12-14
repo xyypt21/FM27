@@ -148,7 +148,10 @@ class ControllerTests(unittest.TestCase):
             controller = Controller(logs.append)
             report = controller.tick()
 
-        self.assertEqual(report, Report(Status(None, None), (), (), (), 0))
+        self.assertEqual(
+            report,
+            Report(Status(None, None), (), (), None, (), (), 0),
+        )
         self.assertEqual(bridge.written, ())
 
     def test_tick_starts_the_bridge(self) -> None:

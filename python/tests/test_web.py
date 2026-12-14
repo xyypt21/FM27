@@ -2,9 +2,20 @@ import threading
 import unittest
 
 from fm27 import page, web
+from fm27.bridge_session import Report
 from fm27.config import DEFAULT_AGES, POSITIONS, Config
-from fm27.lineup import LineupRow, SellRow
+from fm27.lineup import LineupRow, SellRow, buy
 from fm27.records import CaChange, Status
+
+
+def report(
+    status: Status,
+    changes: tuple[CaChange, ...] = (),
+    lines: tuple[LineupRow, ...] = (),
+    sells: tuple[SellRow, ...] = (),
+) -> Report:
+    threshold, buys = buy(lines)
+    return Report(status, changes, lines, threshold, buys, sells, 0)
 
 
 class FakeController:
@@ -73,7 +84,7 @@ class WebStateTests(unittest.TestCase):
             )
         )
 
-        self.state.publish(Status("2026-07-13", 1), (), rows)
+        self.state.publish(report(Status("2026-07-13", 1), (), rows))
 
         self.assertEqual(self.state.snapshot["buy_threshold"], 101)
         self.assertEqual(
@@ -94,7 +105,7 @@ class WebStateTests(unittest.TestCase):
             ),
         )
 
-        self.state.publish(Status("2026-07-13", 1), (), (), sells)
+        self.state.publish(report(Status("2026-07-13", 1), (), (), sells))
 
         self.assertEqual(
             self.state.snapshot["sell"],
@@ -110,7 +121,7 @@ class WebStateTests(unittest.TestCase):
         )
 
     def test_publish_exposes_status(self) -> None:
-        self.state.publish(Status("2026-07-13", 1), ())
+        self.state.publish(report(Status("2026-07-13", 1), ()))
 
         snapshot = self.state.snapshot
 
@@ -130,7 +141,7 @@ class WebStateTests(unittest.TestCase):
             ),
         )
 
-        self.state.publish(Status("2026-07-13", 1), (), rows)
+        self.state.publish(report(Status("2026-07-13", 1), (), rows))
 
         self.assertEqual(
             self.state.snapshot["lineup"],
@@ -176,7 +187,7 @@ class WebStateTests(unittest.TestCase):
             expected_ca=112,
         )
 
-        self.state.publish(Status("2026-07-13", 1), (older, younger))
+        self.state.publish(report(Status("2026-07-13", 1), (older, younger)))
 
         preview = self.state.snapshot["preview"]
         self.assertEqual([row["age"] for row in preview], ["18.0", "24.0"])

@@ -78,7 +78,7 @@ class Controller:
         基线后继续，其他异常交给调用方退出程序。
 
         Returns:
-            本轮的状态、增长计划、阵容表、出售候选和球员数。
+            本轮的状态、增长计划、阵容表、Buy、出售候选和球员数。
 
         Raises:
             BridgeError: 桥启动或读取失败。
@@ -89,7 +89,7 @@ class Controller:
         if is_loaded(status):
             report = self._session.report(status)
         else:
-            report = Report(status, (), (), (), 0)
+            report = Report(status, (), (), None, (), (), 0)
         try:
             self._check_month(report)
         except MonthError as error:

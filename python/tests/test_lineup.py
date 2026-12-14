@@ -329,7 +329,8 @@ class SellTests(unittest.TestCase):
             player(5, 100, ("dc",), age=180),
         )
 
-        sells = sell(players, self.rows(), ages())
+        rows = self.rows()
+        sells = sell(players, rows, ages(), buy(rows)[0])
 
         self.assertEqual(
             sells,
@@ -342,17 +343,19 @@ class SellTests(unittest.TestCase):
     def test_ignores_players_already_in_the_lineup(self) -> None:
         players = (player(101, 100, ("dc",), age=240),)
 
-        self.assertEqual(sell(players, self.rows(), ages()), ())
+        rows = self.rows()
+        self.assertEqual(sell(players, rows, ages(), buy(rows)[0]), ())
 
     def test_ignores_players_loaned_to_another_club(self) -> None:
         players = (player(1, 100, ("dc",), age=240, loan="out"),)
 
-        self.assertEqual(sell(players, self.rows(), ages()), ())
+        rows = self.rows()
+        self.assertEqual(sell(players, rows, ages(), buy(rows)[0]), ())
 
     def test_needs_a_buy_threshold_for_the_ninety_age_rule(self) -> None:
         players = (player(2, 100, ("dc",), age=220),)
 
-        self.assertEqual(sell(players, (), ages()), ())
+        self.assertEqual(sell(players, (), ages(), None), ())
 
 
 if __name__ == "__main__":

@@ -203,23 +203,24 @@ def sell(
     players: Iterable[Player],
     rows: Iterable[LineupRow],
     ages: Ages,
+    threshold: int | None,
 ) -> tuple[SellRow, ...]:
     """列出不在阵容表里、可以考虑出售的球员。
 
-    条件是年龄达到 `growth_age`，或者年龄达到 `ninety_age` 且 EPA 低于 Buy
-    阈值；租出的球员不列出。结果按年龄从大到小排列，同年龄按姓名排列。
+    条件是年龄达到 `growth_age`，或者年龄达到 `ninety_age` 且 EPA 低于
+    `threshold`；租出的球员不列出。结果按年龄从大到小排列，同年龄按姓名排列。
 
     Args:
         players: 全部球员，已经过 `growth.rate`。
         rows: `build` 返回的阵容表行。
         ages: `(growth_age, ninety_age, eighty_age, seventy_age)`。
+        threshold: `buy` 返回的 EPA 阈值；没有阵容行时为 `None`。
 
     Returns:
         出售候选行；没有候选时是空元组。
     """
     rows = tuple(rows)
     listed = {row.uid for row in rows}
-    threshold = buy(rows)[0]
     growth_age, ninety_age, _, _ = ages
     candidates = [
         player

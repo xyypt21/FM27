@@ -12,7 +12,7 @@ from . import growth, lineup
 from .client import Bridge
 from .config import DEFAULT_AGES, DEFAULT_DELTA, DEFAULT_FORMATION, Formation
 from .growth import Ages
-from .lineup import LineupRow, SellRow
+from .lineup import BuyRow, LineupRow, SellRow
 from .records import CaChange, Player, Status, WriteResult
 
 
@@ -24,6 +24,8 @@ class Report:
         status: 本轮读到的游戏状态。
         changes: 本月的增长计划。
         lines: 阵容表行。
+        buy_threshold: Buy 的 EPA 阈值。
+        buys: Buy 的位置补强顺序。
         sells: 出售候选。
         players: 本轮读到的球员数。
     """
@@ -31,6 +33,8 @@ class Report:
     status: Status
     changes: tuple[CaChange, ...]
     lines: tuple[LineupRow, ...]
+    buy_threshold: int | None
+    buys: tuple[BuyRow, ...]
     sells: tuple[SellRow, ...]
     players: int
 
@@ -131,11 +135,14 @@ class Session:
         """
         players = self.players()
         rows = lineup.build(players, self._formation)
+        buy_threshold, buys = lineup.buy(rows)
         return Report(
             status=status,
             changes=growth.plan(players, self._delta),
             lines=rows,
-            sells=lineup.sell(players, rows, self._ages),
+            buy_threshold=buy_threshold,
+            buys=buys,
+            sells=lineup.sell(players, rows, self._ages, buy_threshold),
             players=len(players),
         )
 
