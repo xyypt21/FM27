@@ -28,7 +28,8 @@ git diff main...rust-only --stat
 - [ ] `Status` 用 `loaded` / `unloaded` 构造，不完整日期无法表示；`date_text()` 输出 `YYYY-MM-DD`
 - [ ] `Player.loan` 只用 `"in"` / `"out"` / `None`，没有第三种值
 - [ ] `Player::validate` 拒绝年龄 `1.0..=100.0`、CA/PA `1..=200` 之外的值和 CA > PA
-- [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 core 内部的 `u16 / u8 / u8`
+- [ ] `Player` 的年龄和能力是非负 `u16`，`Date` 是 crate 内部的 `u16 / u8 / u8`
+- [ ] `LineupRow`、`BuyRow`、`SellRow` 和 `Report` 只保存数据，计算在 `lineup.rs` / `report.rs`
 
 ### `src/config.rs`
 

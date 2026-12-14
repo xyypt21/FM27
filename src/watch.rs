@@ -14,8 +14,8 @@ use std::time::Duration;
 use crate::session::Game;
 use crate::{CaChange, Status, is_loaded};
 
+use crate::Report;
 use crate::controller::{Action, Controller};
-use crate::report::Report;
 use crate::state::State;
 
 /// 轮询间隔，和 Python 版本的 `POLL_INTERVAL_MS` 一致。

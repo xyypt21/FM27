@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use crate::{Config, POSITIONS};
 use serde::Serialize;
 
+use crate::Report;
 use crate::page;
-use crate::report::Report;
 
 /// 页面只展示最近这些行日志。
 pub const LOG_LIMIT: usize = 200;

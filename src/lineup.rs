@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use crate::config::Formation;
 use crate::growth::Ages;
-use crate::model::Player;
+use crate::model::{BuyRow, LineupRow, Player, SellRow};
 
 /// 门将固定占两个空位。
 pub const GK_SLOTS: u16 = 2;
@@ -29,25 +29,6 @@ pub fn slots(position: &str, count: u16) -> u16 {
     } else {
         2 * count + 2
     }
-}
-
-/// 阵容表里的一行，对应一个有球员的位置空位。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LineupRow {
-    /// 小写位置键。
-    pub position: String,
-    /// 这个位置里的第几个空位，从 1 开始。
-    pub slot: u16,
-    /// 球员 UID，用来判断球员是否已经在阵容表里。
-    pub uid: u32,
-    /// 球员姓名。
-    pub name: String,
-    /// 一位小数的年龄。
-    pub age: String,
-    /// 一年后的预期 CA（ECA）。
-    pub expected_ca: u16,
-    /// 预期 PA（EPA）。
-    pub expected_pa: u16,
 }
 
 /// 按阵型填入每个位置排好序的候选。
@@ -111,15 +92,6 @@ pub fn build(players: &[Player], formation: &Formation) -> Vec<LineupRow> {
     rows
 }
 
-/// Buy 表里的一行。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BuyRow {
-    /// 小写位置键。
-    pub position: String,
-    /// 低于阈值的球员缺口之和，越大越需要补强。
-    pub score: u16,
-}
-
 /// 按阵容表的 EPA 分布给出各位置的补强顺序。
 ///
 /// 阈值取 EPA 最低的约 20%：把 EPA 从小到大排列，取第
@@ -162,21 +134,6 @@ pub fn buy(rows: &[LineupRow]) -> (Option<u16>, Vec<BuyRow>) {
             .map(|(position, score)| BuyRow { position, score })
             .collect(),
     )
-}
-
-/// Sell 表里的一行。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SellRow {
-    /// 球员姓名。
-    pub name: String,
-    /// 一位小数的年龄。
-    pub age: String,
-    /// 能踢的位置。
-    pub positions: Vec<String>,
-    /// 一年后的预期 CA（ECA）。
-    pub expected_ca: u16,
-    /// 预期 PA（EPA）。
-    pub expected_pa: u16,
 }
 
 /// 列出不在阵容表里、可以考虑出售的球员。

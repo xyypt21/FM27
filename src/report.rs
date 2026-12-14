@@ -3,28 +3,8 @@
 //! 这里只组合 [`crate`] 的纯函数，不读游戏也不写 CA。读取层把球员交进来，
 //! 页面层再把 [`Report`] 转成快照。
 
-use crate::{
-    BuyRow, CaChange, Config, LineupRow, Player, SellRow, Status, build, buy, plan, rate, sell,
-};
-
-/// 一次轮询读到的状态和页面数据。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Report {
-    /// 本轮读到的游戏状态。
-    pub status: Status,
-    /// 本月的增长计划。
-    pub changes: Vec<CaChange>,
-    /// 阵容表行。
-    pub lines: Vec<LineupRow>,
-    /// Buy 的 EPA 阈值。
-    pub buy_threshold: Option<u16>,
-    /// Buy 的位置补强顺序。
-    pub buys: Vec<BuyRow>,
-    /// 出售候选。
-    pub sells: Vec<SellRow>,
-    /// 本轮读到的球员数。
-    pub player_count: usize,
-}
+use crate::model::Report;
+use crate::{Config, Player, Status, build, buy, plan, rate, sell};
 
 impl Report {
     /// 未读档时的空结果。

@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use fm27_app::report::Report;
+use fm27_app::Report;
 use fm27_app::state::State;
 use fm27_app::{Config, Player, Status};
 use serde_json::Value;
