@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 先编译出 exe 并保留为 artifact；发布 job 再取回来，写进草稿 Release。
+  windows:
+    name: Windows exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+
+      # 标签必须和 workspace 版本一致，避免 v0.2.0 的标签打出 0.3.0 的 exe。
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") {
+              throw "The tag ${{ github.ref_name }} does not match the workspace version $version (Cargo.toml)."
+          }
+
+      - name: Build exe
+        shell: pwsh
+        run: |
+          cargo build --release -p fm27-app
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/fm27.exe dist/fm27.exe -Force
+          $size = (Get-Item dist/fm27.exe).Length
+          $limit = 2MB
+          if ($size -gt $limit) {
+              throw "fm27.exe is $size bytes; the limit is $limit bytes"
+          }
+          Write-Output ("built: dist/fm27.exe ({0:N0} bytes)" -f $size)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fm27-windows-x64
+          path: dist/fm27.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  # 只在版本标签上运行：确认该提交的 CI 已通过，然后创建草稿 Release。
+  # 草稿由维护者检查后手动发布，和上游 FMLibreEditor 的做法一致。
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 60); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | "\(.status)/\(.conclusion)"] | join(" ")')
+            case " $runs " in
+              *" completed/success "*)
+                echo "CI passed for $GITHUB_SHA."
+                exit 0
+                ;;
+              *" queued/"* | *" in_progress/"* | *" waiting/"* | *" pending/"* | *" requested/"*)
+                echo "CI is still running for $GITHUB_SHA ($runs)."
+                sleep 30
+                ;;
+              *)
+                echo "::error::CI has not passed for $GITHUB_SHA (${runs:-no run}). Run it on the tag (gh workflow run ci.yml --ref $GITHUB_REF_NAME), then run this job again."
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::CI did not finish for $GITHUB_SHA within 30 minutes."
+          exit 1
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fm27-windows-x64
+          path: out
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          out/fm27.exe
+          --draft --title "FM27 ${{ github.ref_name }}"
+          --notes-file docs/release-notes.md

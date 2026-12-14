@@ -1,4 +1,4 @@
-# FM27 Rust
+# 架构与模块
 
 `crates/` 是一个 workspace，有三个 crate：
 
@@ -16,7 +16,7 @@ cargo test
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-debug 产物是 `target/debug/fm27.exe`。游戏必须先加载存档；进程启动时以只读方式连接，写 CA 时切成读写会话，写完再切回只读。启动后打开 <http://127.0.0.1:8765>。本地开发只构建 debug，release 只在打包或发布时使用。
+debug 产物是 `target/debug/fm27.exe`。游戏必须先加载存档；进程启动时以只读方式连接，写 CA 时切成读写会话，写完再切回只读。启动后打开 <http://127.0.0.1:8765>。本地开发只构建 debug，release 由 CI 按[发布流程](release.md)构建。
 
 ## 规则层
 

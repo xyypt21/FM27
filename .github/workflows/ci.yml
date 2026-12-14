@@ -27,11 +27,11 @@ jobs:
         with:
           workspaces: .
 
-      - name: Format
-        run: cargo fmt --check
+      - name: Formatting
+        run: cargo fmt --all -- --check
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Test
+      - name: Tests
         run: cargo test --workspace
