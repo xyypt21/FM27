@@ -57,7 +57,7 @@ pub struct LineupRow {
 pub fn build(players: &[Player], formation: &Formation) -> Vec<LineupRow> {
     let mut ranked: Vec<&Player> = players
         .iter()
-        .filter(|player| player.loan != Some(crate::model::LOAN_OUT))
+        .filter(|player| !player.is_loaned_out())
         .collect();
     ranked.sort_by(|left, right| {
         right
@@ -193,7 +193,7 @@ pub fn sell(
     let (growth_age, ninety_age, _, _) = ages;
     let mut candidates: Vec<&Player> = players
         .iter()
-        .filter(|player| player.loan != Some(crate::model::LOAN_OUT))
+        .filter(|player| !player.is_loaned_out())
         .filter(|player| !listed.contains(&player.uid))
         .filter(|player| {
             player.age >= growth_age * 10

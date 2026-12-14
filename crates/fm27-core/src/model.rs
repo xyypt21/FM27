@@ -4,12 +4,6 @@
 //! 补上 `ceiling`、`expected_pa` 和 `expected_ca`，`plan` 再把需要写入的球员
 //! 变成 [`CaChange`]。
 
-/// `Player::loan` 里的租入值。
-pub const LOAN_IN: &str = "in";
-
-/// `Player::loan` 里的租出值。
-pub const LOAN_OUT: &str = "out";
-
 /// 游戏内日期。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Date {
@@ -121,6 +115,11 @@ impl Player {
     /// 判断球员是否能踢某个位置。
     pub fn plays(&self, position: &str) -> bool {
         self.positions.iter().any(|candidate| candidate == position)
+    }
+
+    /// 判断球员是否被租到别的球队。
+    pub fn is_loaned_out(&self) -> bool {
+        self.loan == Some("out")
     }
 }
 
